@@ -112,7 +112,7 @@ Three faces, all bundled in `client/assets/fonts`:
 | Class       | Size / line height  | Use                                      |
 | ----------- | ------------------- | ---------------------------------------- |
 | `text-xs`   | 0.75rem / 1.1rem    | Badges, timestamps                       |
-| `text-sm`   | 0.85rem / 1.3rem    | Descriptions, hints, labels, table text  |
+| `text-sm`   | 0.85rem / 1.3125rem | Descriptions, hints, labels, table text  |
 | `text-base` | 0.9375rem / 1.45rem | Body text, setting names, buttons        |
 | `text-lg`   | 1.08rem / 1.4rem    | Group headings (Cinzel, `gold`)          |
 | `text-xl`   | 1.25rem / 1.3rem    | Dialog titles                            |

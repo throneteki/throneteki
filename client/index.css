@@ -65,7 +65,9 @@
     --text-xs: calc(var(--font-scale, var(--text-scale, 1)) * var(--step-xs, 0.75rem));
     --text-xs--line-height: calc(var(--font-scale, var(--text-scale, 1)) * var(--lead-xs, 1.1rem));
     --text-sm: calc(var(--font-scale, var(--text-scale, 1)) * var(--step-sm, 0.85rem));
-    --text-sm--line-height: calc(var(--font-scale, var(--text-scale, 1)) * var(--lead-sm, 1.3rem));
+    --text-sm--line-height: calc(
+        var(--font-scale, var(--text-scale, 1)) * var(--lead-sm, 1.3125rem)
+    );
     --text-base: calc(var(--font-scale, var(--text-scale, 1)) * var(--step-base, 0.9375rem));
     --text-base--line-height: calc(
         var(--font-scale, var(--text-scale, 1)) * var(--lead-base, 1.45rem)
