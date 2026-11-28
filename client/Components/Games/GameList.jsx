@@ -149,17 +149,29 @@ const OpenGame = ({ game, canJoin, canWatch, isAdmin, onJoin, onWatch, onRemove 
 
 // A player's agenda as a card, with any further agendas (banners) fanned behind it and the faction as a badge on
 // its corner. Hidden agendas (a private game) leave the faction on its own, in the same space.
-const Seat = ({ player }) => {
+const Seat = ({ player, mirrored = false }) => {
     const agendas = player.agendas?.filter(Boolean) ?? [];
 
     return (
-        <span className='flex min-w-0 items-center gap-1.5 sm:gap-2.5'>
-            <span className='relative flex min-w-[2.35rem] shrink-0 py-0.5 sm:w-[2.9rem]'>
+        <span
+            className={classNames('flex min-w-0 items-center gap-1.5 lg:gap-2.5', {
+                'flex-row-reverse': mirrored
+            })}
+        >
+            <span
+                className={classNames(
+                    'relative flex min-w-[2.35rem] shrink-0 py-0.5 lg:w-[2.9rem]',
+                    { 'flex-row-reverse': mirrored }
+                )}
+            >
                 {agendas.length > 0 ? (
                     agendas.map((code, index) => (
                         <span
                             key={code}
-                            className={classNames('relative', index > 0 && '-ml-5')}
+                            className={classNames(
+                                'relative',
+                                index > 0 && (mirrored ? '-mr-5' : '-ml-5')
+                            )}
                             style={{ zIndex: agendas.length - index }}
                         >
                             <CardHoverable code={code}>
@@ -178,8 +190,15 @@ const Seat = ({ player }) => {
                         className={classNames(
                             'absolute flex items-center justify-center rounded-full',
                             agendas.length > 0
-                                ? 'bottom-0 left-[1.05rem] z-10 h-5 w-5 border border-gold-hair bg-panel text-[0.8rem]'
-                                : 'inset-y-0 left-0 w-[1.8rem] text-lg'
+                                ? 'bottom-0 z-10 h-5 w-5 border border-gold-hair bg-panel text-[0.8rem]'
+                                : 'inset-y-0 w-[1.8rem] text-lg',
+                            agendas.length > 0
+                                ? mirrored
+                                    ? 'right-[1.05rem]'
+                                    : 'left-[1.05rem]'
+                                : mirrored
+                                  ? 'right-0'
+                                  : 'left-0'
                         )}
                     >
                         <ThronesIcon icon={player.faction} />
@@ -198,8 +217,8 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
     const isJoust = players.length === 2;
 
     return (
-        <li className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-gold-hair py-2.5 sm:col-span-4 sm:px-1 sm:grid-cols-subgrid'>
-            <div className='col-span-2 grid min-w-0 grid-cols-2 items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] gap-y-1.5 sm:col-span-1 sm:gap-x-3'>
+        <li className='grid grid-cols-1 items-center gap-y-1.5 border-b border-gold-hair py-2.5 lg:col-span-4 lg:grid-cols-subgrid lg:px-1 lg:py-2.5'>
+            <div className='grid min-w-0 grid-cols-2 items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] gap-y-1.5 lg:gap-x-3'>
                 {players.map((player, index) => (
                     <React.Fragment key={player.name}>
                         {index === 1 && isJoust && (
@@ -213,33 +232,50 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
                                 index % 2 === 0 ? 'col-start-1' : 'col-start-2 sm:col-start-3'
                             )}
                         >
-                            <Seat player={player} />
+                            <Seat player={player} mirrored={index % 2 === 0} />
                         </span>
                     </React.Fragment>
                 ))}
             </div>
-            <div className='col-start-1 row-start-2 min-w-0 sm:col-start-auto sm:row-start-auto'>
-                <div className='flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2.5'>
+            <div className='min-w-0'>
+                <div className='flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 lg:flex-nowrap lg:justify-start lg:gap-2.5'>
                     <TypeAndFormat game={game} />
-                    <span className='truncate text-sm text-ink-dim'>{game.name}</span>
+                    <span className='max-w-full truncate text-sm text-ink-dim'>{game.name}</span>
                 </div>
-                <GameDetails game={game} isAdmin={isAdmin} showType={false} className='mt-1' />
+                <GameDetails
+                    game={game}
+                    isAdmin={isAdmin}
+                    showType={false}
+                    className='mt-1 justify-center lg:justify-start'
+                />
             </div>
-            <span className='hidden text-xs tabular-nums text-ink-faint sm:block'>
+            <span className='hidden text-xs tabular-nums text-ink-faint lg:block'>
                 {gameAge(game.createdAt)}
             </span>
-            <div className='col-start-2 row-start-2 flex items-center justify-end gap-1 sm:col-start-auto sm:row-start-auto'>
-                {isAdmin && (
-                    <Button size='sm' variant='ghost' className='text-danger' onPress={onRemove}>
-                        Remove
-                    </Button>
-                )}
-                {canWatch && (
-                    <GameActionButton size='sm' quiet onPress={onWatch}>
-                        Watch
-                    </GameActionButton>
-                )}
-            </div>
+            {(isAdmin || canWatch) && (
+                <div className='flex items-center justify-center gap-1 lg:justify-end'>
+                    {isAdmin && (
+                        <Button
+                            size='sm'
+                            variant='ghost'
+                            className='text-danger max-lg:h-7 max-lg:px-2.5 max-lg:text-sm'
+                            onPress={onRemove}
+                        >
+                            Remove
+                        </Button>
+                    )}
+                    {canWatch && (
+                        <GameActionButton
+                            size='sm'
+                            quiet
+                            className='max-lg:h-7 max-lg:px-2.5 max-lg:text-sm'
+                            onPress={onWatch}
+                        >
+                            Watch
+                        </GameActionButton>
+                    )}
+                </div>
+            )}
         </li>
     );
 };
@@ -358,7 +394,7 @@ const GameList = ({ gameFilter, games, onJoinOrWatch = () => true }) => {
             {inProgress.length > 0 && (
                 <section className='flex flex-col gap-2'>
                     <SectionHeading count={inProgress.length}>Being played</SectionHeading>
-                    <ul className='border-t border-gold-hair sm:grid sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_4.5rem_minmax(7.5rem,max-content)] sm:gap-x-4'>
+                    <ul className='border-t border-gold-hair lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_4.5rem_max-content] lg:gap-x-4'>
                         {inProgress.map((game) => (
                             <GameInProgress key={game.id} game={game} {...handlers(game)} />
                         ))}
