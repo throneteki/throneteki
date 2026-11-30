@@ -751,11 +751,7 @@ const AdaptiveGameBoardLayout = ({
                 '--ui-scale': `calc(var(--text-scale, 1) * ${promptBoost})`
             }}
         >
-            {promptBar(
-                'panel',
-                'rounded-r-md border border-l-0 shadow-[0_6px_18px_rgba(0,0,0,0.6)]',
-                true
-            )}
+            {promptBar('panel', 'rounded-r-md border shadow-[0_6px_18px_rgba(0,0,0,0.6)]', true)}
         </div>
     );
     const midline = !floatingPrompt && (

@@ -565,9 +565,15 @@ const PromptBar = ({
             <OneLine lines={dock}>
                 {promptText}
                 {selection && selection.selected > 0 && (
-                    <span className='ml-2 whitespace-nowrap rounded-full border border-gold-line px-2 text-sm text-gold'>
-                        {`${selection.selected} selected`}
-                    </span>
+                    <>
+                        {' '}
+                        <span className='ml-1 inline-block whitespace-nowrap rounded-full border border-gold-line px-1.5 text-xs text-gold'>
+                            <span className='inline-block min-w-[0.68em] text-center'>
+                                {selection.selected}
+                            </span>{' '}
+                            selected
+                        </span>
+                    </>
                 )}
             </OneLine>
         </div>
