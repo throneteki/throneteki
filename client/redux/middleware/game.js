@@ -32,7 +32,7 @@ import {
 } from '../reducers/game';
 import { receiveClearGameState, receiveGameState } from '../reducers/lobby';
 import { patchGameState } from '../../../shared/gameStateDiff';
-import { addClockSample, resetClockSync } from '../../clockSync';
+import { addClockSample, dropClockSamples, resetClockSync } from '../../clockSync';
 import { serverWait } from '../../Components/GameBoard/serverWait';
 import {
     applyPredictions,
@@ -196,6 +196,7 @@ const gameMiddleware = (store) => {
             left = false;
             lag = simulatedLag();
             resetPredictions();
+            resetClockSync();
 
             socket = io(`${action.payload.url}`, {
                 path: `/${action.payload.name}/socket.io`,
@@ -219,8 +220,8 @@ const gameMiddleware = (store) => {
             };
 
             socket.on(GameEvent.Connected, () => {
-                // This may be another game node, with a different clock, so a few quick pings find its time
-                resetClockSync();
+                // The node may have restarted, or be a different one, so a few quick pings find its time
+                dropClockSamples();
                 [0, 250, 1000, 2000].forEach((wait) => setTimeout(ping, wait));
                 dispatch(gameConnected());
             });

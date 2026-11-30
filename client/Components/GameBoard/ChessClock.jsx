@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPause, faPlay, faStop, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { clockAt } from '../../../shared/clock';
 import ClockDigits from './ClockDigits';
-import { formatTime, secondsLeft } from './clockTime';
+import { formatTime, isReadable, secondsLeft } from './clockTime';
 import useNow, { tickMs } from './useNow';
 
 const lowTime = 60;
@@ -69,8 +69,8 @@ const ChessClock = ({ player, compact = false, className }) => {
     const minutes = useSelector((state) => state.lobby.currentGame?.chessClockTimeLimit);
     const fullDelay = useSelector((state) => state.lobby.currentGame?.chessClockDelay) || 0;
     const clock = player?.chessClock;
-    const now = useNow(!!clock && clock.startedAt !== null);
-    if (!clock) {
+    const now = useNow(isReadable(clock) && clock.startedAt !== null);
+    if (!isReadable(clock)) {
         return null;
     }
     const left = clockAt(clock, now);

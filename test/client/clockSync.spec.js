@@ -1,4 +1,9 @@
-import { addClockSample, resetClockSync, serverNow } from '../../client/clockSync.js';
+import {
+    addClockSample,
+    dropClockSamples,
+    resetClockSync,
+    serverNow
+} from '../../client/clockSync.js';
 import { clockAt } from '../../shared/clock.js';
 
 describe('clockSync', function () {
@@ -52,6 +57,18 @@ describe('clockSync', function () {
         this.ping(20000, serverStart, 10, 10);
         this.ping(-60000, serverStart + 5000, 100, 100);
         this.device(-60000, serverStart + 6000);
+        expect(serverNow()).toBe(serverStart + 6000);
+    });
+
+    it('keeps its estimate through a reconnection until a ping is answered', function () {
+        this.ping(180000, serverStart, 10, 10);
+        dropClockSamples();
+        this.device(180000, serverStart + 1000);
+        expect(serverNow()).toBe(serverStart + 1000);
+
+        // Slower than the ping before the reconnection, and near enough to it not to look like a changed clock
+        this.ping(179900, serverStart + 5000, 200, 200);
+        this.device(179900, serverStart + 6000);
         expect(serverNow()).toBe(serverStart + 6000);
     });
 

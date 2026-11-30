@@ -151,6 +151,23 @@ describe('Clock', function () {
         });
     });
 
+    it('is not paused once disabled', function () {
+        this.clock.enable();
+        this.clock.setPaused(true);
+        this.clock.disable();
+        expect(this.clock.getState().paused).toBe(false);
+
+        this.clock.setPaused(true);
+        expect(this.clock.getState().paused).toBe(false);
+    });
+
+    it('says whether time was added', function () {
+        expect(this.clock.addSeconds(60)).toBe(true);
+        this.clock.disable();
+        expect(this.clock.addSeconds(60)).toBe(false);
+        expect(this.clock.getState().timeLeft).toBe(120000);
+    });
+
     it('expires later when time is added while it runs', function () {
         this.clock.enable();
         this.clock.setActive(true);

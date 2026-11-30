@@ -110,9 +110,12 @@ const useGameClockBelow = (boardRef, enabled) => {
         const stats = Math.max(
             0,
             ...Array.from(bars, (bar) => {
-                const last = bar.querySelector('[data-stats-strip]').lastElementChild;
+                const strip = bar.querySelector('[data-stats-strip]');
+                // The strip scrolls sideways, by pixels from before the bar's zoom
+                const zoom = widthOf(bar) / bar.offsetWidth || 1;
                 return (
-                    last.getBoundingClientRect().right -
+                    strip.lastElementChild.getBoundingClientRect().right +
+                    strip.scrollLeft * zoom -
                     bar.firstElementChild.getBoundingClientRect().left
                 );
             })
@@ -120,18 +123,21 @@ const useGameClockBelow = (boardRef, enabled) => {
         const tools = widthOf(anchor.querySelector('[data-tool-group]'));
         setBelow(stats + tools + widthOf(clock) + barPadding > board.clientWidth);
     };
-    const measureRef = useRef(measure);
-    measureRef.current = measure;
     useLayoutEffect(measure);
+    // The clock ticks, and so can widen, without the layout rendering
     useLayoutEffect(() => {
         const board = boardRef.current;
         if (!enabled || !board) {
             return;
         }
-        const observer = new ResizeObserver(() => measureRef.current());
-        observer.observe(board);
+        const observer = new ResizeObserver(measure);
+        const clock = board.querySelector('[data-game-clock]');
+        const tools = clock?.closest('[data-chat-anchor]')?.querySelector('[data-tool-group]');
+        for (const element of [board, clock, tools].filter(Boolean)) {
+            observer.observe(element);
+        }
         return () => observer.disconnect();
-    }, [boardRef, enabled]);
+    });
     return enabled && below;
 };
 

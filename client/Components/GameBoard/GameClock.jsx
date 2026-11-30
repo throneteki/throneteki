@@ -12,7 +12,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { clockAt } from '../../../shared/clock';
 import ClockDigits from './ClockDigits';
-import { formatTime, secondsLeft } from './clockTime';
+import { formatTime, isReadable, secondsLeft } from './clockTime';
 import useNow from './useNow';
 
 const lowTime = 5 * 60;
@@ -33,7 +33,7 @@ const limitState = ({ active, paused }, seconds) => {
 const GameClock = ({ compact = false, className }) => {
     const game = useSelector((state) => state.lobby.currentGame);
     const { startedAt, finishedAt, gameOver } = game ?? {};
-    const limit = game?.useGameTimeLimit ? game.timeLimit : undefined;
+    const limit = game?.useGameTimeLimit && isReadable(game.timeLimit) ? game.timeLimit : undefined;
     const shown = !!limit || (!!startedAt && !game.useChessClocks);
     const now = useNow(limit ? limit.startedAt !== null : shown && !finishedAt);
 

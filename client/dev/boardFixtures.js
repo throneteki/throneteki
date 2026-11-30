@@ -1094,13 +1094,13 @@ const timersOf = (state) =>
 export const runTimers = (state) => {
     const players = Object.values(state.players);
     const running = !state.gameOver && players.every((each) => each.phase !== 'setup');
-    const paused = !!state.clockPaused;
+    const paused = !!state.clockPaused && !state.gameOver;
     runTimer(state.timeLimit, running && state.timeLimit?.timeLeft > 0, paused);
     for (const each of players) {
         runTimer(
             each.chessClock,
             running && !each.eliminated && each.isActivePrompt,
-            paused,
+            paused && !each.eliminated,
             chessClockDelay
         );
     }

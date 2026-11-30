@@ -33,6 +33,7 @@ class Clock {
     disable() {
         this.change(() => {
             this.enabled = false;
+            this.paused = false;
             this.ended = true;
         });
     }
@@ -55,18 +56,22 @@ class Clock {
 
     setPaused(paused) {
         this.change(() => {
-            this.paused = paused;
+            this.paused = paused && !this.ended;
         });
     }
 
+    /**
+     * Returns whether the time was added, which it is not once the clock has stopped for good.
+     */
     addSeconds(seconds) {
         if (this.ended) {
-            return;
+            return false;
         }
 
         this.change(() => {
             this.timeLeft = Math.max(0, this.timeLeft + seconds * 1000);
         });
+        return true;
     }
 
     /**

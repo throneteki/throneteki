@@ -1,7 +1,4 @@
-// Estimates how far this device's clock is from the game server's, from the server's time in each ping's answer. The
-// quicker the ping, the closer the estimate.
 const maxSamples = 12;
-// Allows for rounding, and for clocks drifting between pings
 const slack = 50;
 
 let samples = [];
@@ -12,7 +9,10 @@ export const resetClockSync = () => {
     offset = 0;
 };
 
-// sent and received are by this device's clock
+export const dropClockSamples = () => {
+    samples = [];
+};
+
 export const addClockSample = ({ sent, received, serverTime }) => {
     if (!Number.isFinite(serverTime) || received < sent) {
         return;

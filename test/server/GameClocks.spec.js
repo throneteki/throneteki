@@ -32,6 +32,10 @@ describe('the clocks in a game', function () {
         expect(this.clockOf(this.player1).timeLeft).toBe(60000);
         expect(this.clockOf(this.player2).timeLeft).toBe(60000);
         expect(this.timeLimit()).toMatchObject({ active: false, timeLeft: 600000 });
+
+        this.player1.clickPrompt('Done');
+        this.player2.clickPrompt('Done');
+        expect(this.player1).isReadyToTakeAction();
     });
 
     it('runs the time limit and only the clock of the player being waited on', function () {
@@ -90,6 +94,7 @@ describe('the clocks in a game', function () {
         this.game.pauseClock();
         expect(this.isRunning(this.player1)).toBe(true);
         expect(this.timeLimit().startedAt).not.toBeNull();
+        expect(this.player1).isReadyToTakeAction();
     });
 
     it('adds time to a running clock', function () {
@@ -150,6 +155,7 @@ describe('the clocks in a game', function () {
         expect(() => vi.advanceTimersByTime(65000)).not.toThrow();
         expect(report).toHaveBeenCalledWith(error);
         expect(sent).toHaveBeenCalledTimes(1);
+        expect(this.player1).isReadyToTakeAction();
     });
 
     it('announces the end of the time limit once', function () {
@@ -195,6 +201,40 @@ describe('the clocks in a game', function () {
         expect(this.isRunning(this.player2)).toBe(false);
         expect(this.timeLimit().startedAt).toBeNull();
         expect(vi.getTimerCount()).toBe(0);
+        expect(this.player1).isReadyToTakeAction();
+    });
+
+    it('announces time added to a chess clock', function () {
+        this.setup();
+        const alert = vi.spyOn(this.game, 'addAlert');
+        this.game.chat(this.player1.player.name, '/add-chess-clock-time 60');
+
+        expect(this.clockOf(this.player1).timeLeft).toBe(120000);
+        expect(this.clockOf(this.player2).timeLeft).toBe(60000);
+        expect(alert).toHaveBeenCalledTimes(1);
+        expect(this.player1).isReadyToTakeAction();
+    });
+
+    it('does not announce time added in a game without chess clocks', function () {
+        this.setup({ gameDetails: {} });
+        const alert = vi.spyOn(this.game, 'addAlert');
+        this.game.chat(this.player1.player.name, '/add-chess-clock-time 60');
+
+        expect(alert).not.toHaveBeenCalled();
+        expect(this.player1).isReadyToTakeAction();
+    });
+
+    it('does not announce time added to, or pause, a clock that has stopped for good', function () {
+        this.setup({ gameFormat: 'melee', phase: 'plot' });
+        this.game.concede(this.player3.player.name);
+        const alert = vi.spyOn(this.game, 'addAlert');
+        this.game.chat(this.player3.player.name, '/add-chess-clock-time 60');
+        expect(alert).not.toHaveBeenCalled();
+
+        this.game.pauseClock();
+        expect(this.clockOf(this.player3)).toMatchObject({ paused: false, timeLeft: 60000 });
+        expect(this.clockOf(this.player1).paused).toBe(true);
+        expect(this.player1).isReadyToTakeAction();
     });
 
     it('stops every clock when the game node closes the game', function () {

@@ -1,4 +1,3 @@
-// hours: shown even when there are none, so a clock that starts with them keeps its width
 export const formatTime = (seconds, hours = false) => {
     const whole = Math.max(0, seconds);
     const pad = (value) => String(value).padStart(2, '0');
@@ -6,5 +5,7 @@ export const formatTime = (seconds, hours = false) => {
     return hours || whole >= 3600 ? `${Math.floor(whole / 3600)}:${rest}` : rest;
 };
 
-// Rounded up, so a clock reads 00:00 only once it has run out
+// A game node still running the previous build sends no startedAt, and its times in seconds
+export const isReadable = (clock) => !!clock && clock.startedAt !== undefined;
+
 export const secondsLeft = (milliseconds) => Math.ceil(milliseconds / 1000);

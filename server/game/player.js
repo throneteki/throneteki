@@ -1321,7 +1321,7 @@ class Player extends Spectator {
     }
 
     addSecondsToClock(seconds) {
-        this.chessClock?.addSeconds(seconds);
+        return this.chessClock?.addSeconds(seconds) ?? false;
     }
 
     getState(activePlayer) {

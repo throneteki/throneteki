@@ -1,6 +1,7 @@
 import { remSize, safeAreaHeight } from '../../cardScale';
 import { computeHudScales, resolveHudSize } from '../../hud';
 import { hidesNavbar } from '../../boardLayoutStore';
+import { recallBoardRoom } from './boardRoom';
 import {
     adaptiveInterfaceScale,
     cardRoom,
@@ -66,10 +67,17 @@ export const fitSizedHud = (hud, measure) => {
 const navbarHeight = 48;
 
 // Away from a game, the board's room is estimated from the window: the whole of it where the board hides
-// the navbar (a phone), below the navbar elsewhere, with nothing yet in play
+// the navbar (a phone), below the navbar elsewhere, with nothing yet in play. On a phone with safe areas, it is the
+// room its last board had.
 export const estimateBoardMeasure = (viewport) => {
     const rem = remSize();
-    const fullScreen = hidesNavbar(classifyLayout(viewport));
+    const mode = classifyLayout(viewport);
+    const fullScreen = hidesNavbar(mode);
+    const room = fullScreen && recallBoardRoom(mode, viewport);
+    if (room) {
+        const { safeArea, ...container } = room;
+        return { container, viewport: container, rem, safeArea, mode };
+    }
     const container = fullScreen
         ? viewport
         : { width: viewport.width, height: viewport.height - navbarHeight };

@@ -1,7 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { remSize, safeAreaHeight, settleAutoCardScale } from '../../../cardScale';
-import { boardLayoutStore } from '../../../boardLayoutStore';
+import { boardLayoutStore, hidesNavbar } from '../../../boardLayoutStore';
 import { adaptiveScales } from '../boardScales';
+import { rememberBoardRoom } from '../boardRoom';
 import {
     applyScaleProperties,
     interfaceScaleProperties,
@@ -74,6 +75,10 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
             if (next !== modeRef.current || resized) {
                 modeRef.current = next;
                 Object.keys(settled).forEach((key) => delete settled[key]);
+            }
+
+            if (resized && hidesNavbar(next) && !frozen && !document.fullscreenElement) {
+                rememberBoardRoom(next, measured);
             }
 
             const rem = remSize();
