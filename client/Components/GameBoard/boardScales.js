@@ -49,20 +49,6 @@ export const adaptiveScales = (
 
 export const sliderRanges = { cards: { min: 0.5, max: 3 }, interface: { min: 0.6, max: 2 } };
 
-export const fitSizedHud = (hud, measure) => {
-    if (hud.auto !== false) {
-        return hud;
-    }
-    const fixed = adaptiveScales(hud, measure);
-    const fit = adaptiveScales({ ...hud, auto: true, cards: '1', interface: '1' }, measure);
-    const sizeOf = (kind) => {
-        const { min, max } = sliderRanges[kind];
-        const size = Math.min(max, Math.max(min, fixed[kind] / fit[kind]));
-        return String(Math.round(size * 100) / 100);
-    };
-    return { ...hud, auto: true, cards: sizeOf('cards'), interface: sizeOf('interface') };
-};
-
 const navbarHeight = 48;
 
 export const estimateBoardMeasure = (viewport) => {

@@ -9,7 +9,6 @@ import { avatarUpdated, setAuthTokens, setUser } from '../redux/reducers/auth';
 import { defaultActionWindows } from '../constants';
 import { DefaultBackground } from '../../shared/backgrounds';
 import { normalizeHud } from '../hud';
-import { estimateBoardMeasure, fitSizedHud } from '../Components/GameBoard/boardScales';
 import Page from './Page';
 import { keyboardShortcutsEnabled } from '../Components/GameBoard/keyboardShortcuts';
 import BannerNav from '../Components/Site/BannerNav';
@@ -36,13 +35,6 @@ const sectionComponents = {
     blocklist: BlockListSettings
 };
 
-const fittedHud = (settings) => {
-    const hud = normalizeHud(settings);
-    return fitSizedHud(
-        hud,
-        estimateBoardMeasure({ width: window.innerWidth, height: window.innerHeight })
-    );
-};
 const bannerItems = (dirtySections = [], errorSections = []) =>
     ProfileSections.map((section) => ({
         key: section.key,
@@ -126,7 +118,7 @@ const Profile = ({ section }) => {
         hideInterrupts: settings.hideInterrupts ?? true,
         hideReactions: settings.hideReactions ?? true,
         keyboardShortcuts: keyboardShortcutsEnabled(settings),
-        hud: fittedHud(settings),
+        hud: normalizeHud(settings),
         background:
             !settings.background || (settings.background === 'custom' && !user.customBackground)
                 ? DefaultBackground
