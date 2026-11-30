@@ -29,6 +29,8 @@ Online implementation of A Game of Thrones: The Card Game (Second Edition).
 - [Engine guide](server/game/CLAUDE.md): architecture and rules for engine changes.
 - [Card guide](server/game/cards/CLAUDE.md): rules for implementing cards.
 - [Testing guide](test/CLAUDE.md): rules for specs. Reference: [docs/testing-cards.md](docs/testing-cards.md).
+- [Site design](docs/design.md): the look of the site, its tokens and shared components. Read it
+  before building or restyling anything in `client/`.
 - [Docs index](docs/README.md), including the card API in
   [docs/implementing-cards.md](docs/implementing-cards.md).
 
@@ -95,8 +97,23 @@ specs.
 
 - Don't add comments unless they explain something critical to understanding the code, such as a
   non-obvious constraint or a behaviour that would otherwise look like a bug. Don't add comments
-  that restate what the code does, describe a change, or document the obvious.
+  that restate what the code does, describe a change, or document the obvious. This goes for JSX,
+  CSS and specs too. Don't describe what a component, hook, prop or constant is for, and don't head
+  sections of a file with comments: use a clearer name instead. Comments worth keeping record a
+  browser or library quirk, values that must stay in step, or the reason for code that would
+  otherwise look wrong. Keep those to a line or two.
 - Card files start their class with the card's text as a generated comment. Don't edit it by hand:
   `npm run card-text -- --write` writes it, and a spec fails when it is out of date.
+- Sizes, spacing and text in `client` use rem: Tailwind's spacing steps (`px-5.5`, `max-w-110`), or
+  a rem value where there is no step (`text-[0.625rem]`). Use px only for hairlines, borders and
+  outlines, shadows and blurs, media queries, SVG coordinates, positions measured in JavaScript and
+  minimum touch targets.
+- Write Tailwind classes in their canonical form: `z-450` not `z-[450]`, `z-0!` not `!z-0`,
+  `pt-(--safe-top)` not `pt-[var(--safe-top)]`, `has-checked:` not `has-[:checked]:`. The Tailwind
+  CSS IntelliSense extension flags the others as `suggestCanonicalClasses`; leave none behind.
+- Style with Tailwind classes wherever they can do the job. Add a CSS class in `client/styles/` only
+  for what utilities can't express well (keyframes, masks, multi-part effects, selectors across
+  components) or for a long bundle used in many places, never for a few positioning or sizing rules.
+  Those files are `@import`ed in order by `client/index.css`; don't import CSS from components.
 - The server and tests use ES modules (`import` / `export`).
 - Game messages use `{0}`-style placeholders, never string concatenation or template literals.

@@ -1,6 +1,5 @@
 export const ItemTypes = {
-    CARD: 'card',
-    PANEL: 'panel'
+    CARD: 'card'
 };
 
 export const GameFormats = [
@@ -14,15 +13,13 @@ export const GameFormats = [
         name: 'melee',
         label: 'Melee',
         defaultMaxPlayers: 4,
-        variants: [{ name: 'standard', label: 'Standard' }],
-        experimental: true
+        variants: [{ name: 'standard', label: 'Standard' }]
     },
     {
         name: 'draft',
         label: 'Draft',
         defaultMaxPlayers: 2,
-        variants: [{ name: 'towerofjoy', label: 'Tower of Joy' }],
-        experimental: true
+        variants: [{ name: 'towerofjoy', label: 'Tower of Joy' }]
     }
 ];
 
@@ -61,10 +58,10 @@ export const Constants = {
     FactionsImagePaths: {},
     StatIconImagePaths: {},
     ColorClassByRole: {
-        admin: 'text-red-500',
-        contributor: 'text-blue-400',
-        supporter: 'text-green-500',
-        winner: 'text-yellow-200',
+        admin: 'text-role-admin',
+        contributor: 'text-role-contributor',
+        supporter: 'text-role-supporter',
+        winner: 'text-role-winner',
         previouswinner: 'text-pink-500'
     },
     ColorClassByFaction: {
@@ -117,33 +114,16 @@ export const BannersForFaction = {
     '01205': 'tyrell'
 };
 
-export const cardSizes = {
-    sm: [2.4, 3.36], // * 0.6
-    md: [4, 5.6], // * 1
-    lg: [5.6, 7.84], // * 1.4
-    xl: [8, 11.2], // * 2
-    '2xl': [12, 16.8], // * 3
-    '3xl': [16, 22.4], // * 4
-    '4xl': [20, 28] // * 5
-};
-
-export const CardSizeOptions = [
-    { name: 'small', label: 'Small' },
-    { name: 'normal', label: 'Normal' },
-    { name: 'large', label: 'Large' },
-    { name: 'x-large', label: 'Extra-Large' }
-];
-
 export const ActionWindows = [
-    { name: 'plot', label: 'Plots revealed', default: false },
-    { name: 'draw', label: 'Draw phase', default: false },
-    { name: 'marshal', label: 'Marshaling phase', default: false },
-    { name: 'challengeBegin', label: 'Before challenge', default: false },
-    { name: 'attackersDeclared', label: 'Attackers declared', default: true },
-    { name: 'defendersDeclared', label: 'Defenders declared', default: true },
-    { name: 'dominance', label: 'Dominance phase', default: false },
-    { name: 'standing', label: 'Standing phase', default: false },
-    { name: 'taxation', label: 'Taxation phase', default: false }
+    { name: 'plot', phase: 'Plot', label: 'Plots revealed', default: false },
+    { name: 'draw', phase: 'Draw', label: 'Draw phase', default: false },
+    { name: 'marshal', phase: 'Marshaling', label: 'Marshaling phase', default: false },
+    { name: 'challengeBegin', phase: 'Challenges', label: 'Before challenge', default: false },
+    { name: 'attackersDeclared', phase: 'Challenges', label: 'Attackers declared', default: true },
+    { name: 'defendersDeclared', phase: 'Challenges', label: 'Defenders declared', default: true },
+    { name: 'dominance', phase: 'Dominance', label: 'Dominance phase', default: false },
+    { name: 'standing', phase: 'Standing', label: 'Standing phase', default: false },
+    { name: 'taxation', phase: 'Taxation', label: 'Taxation phase', default: false }
 ];
 
 export const defaultActionWindows = Object.fromEntries(

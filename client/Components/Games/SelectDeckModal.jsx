@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, ModalBody, ModalContent, ModalHeader, Tab, Tabs } from '@heroui/react';
+import { Tabs } from '@heroui/react';
+import Dialog from '../Site/Dialog';
 import DeckList from '../Decks/DeckList';
 import { useGetDecksQuery, useGetStandaloneDecksQuery } from '../../redux/middleware/api';
 
@@ -9,34 +10,48 @@ const SelectDeckModal = ({ isOpen, onClose, onDeckSelected, game }) => {
         { title: 'Standalone Decks', dataQuery: useGetStandaloneDecksQuery }
     ];
     return (
-        <Modal
-            className='max-h-screen'
+        <Dialog
             isOpen={isOpen}
-            onClose={onClose}
-            size='5xl'
-            scrollBehavior='inside'
+            onOpenChange={(open) => !open && onClose()}
+            title='Select deck'
+            size='lg'
+            bodyClassName='flex min-h-0 flex-1 flex-col overflow-hidden'
+            className='w-full max-w-[calc(100vw-1rem)] sm:max-w-152 md:max-w-184 lg:max-w-248 xl:max-w-312 2xl:max-w-376'
         >
-            <ModalContent>
-                <ModalHeader>{'Select Deck'}</ModalHeader>
-                <ModalBody>
-                    <Tabs items={deckTabs}>
-                        {(item) => (
-                            <Tab key={item.title} title={item.title}>
-                                <DeckList
-                                    deckLoadFn={item.dataQuery}
-                                    onDeckSelected={onDeckSelected}
-                                    readOnly={true}
-                                    format={game.gameFormat}
-                                    variant={game.gameVariant}
-                                    legality={game.restrictedList?._id}
-                                    eventId={game.event?._id}
-                                />
-                            </Tab>
-                        )}
-                    </Tabs>
-                </ModalBody>
-            </ModalContent>
-        </Modal>
+            <Tabs className='flex min-h-0 flex-1 flex-col'>
+                <Tabs.ListContainer>
+                    <Tabs.List aria-label='Deck lists'>
+                        {deckTabs.map((item) => (
+                            <Tabs.Tab
+                                key={item.title}
+                                id={item.title}
+                                className='whitespace-nowrap px-2 max-sm:text-sm'
+                            >
+                                {item.title}
+                                <Tabs.Indicator />
+                            </Tabs.Tab>
+                        ))}
+                    </Tabs.List>
+                </Tabs.ListContainer>
+                {deckTabs.map((item) => (
+                    <Tabs.Panel
+                        key={item.title}
+                        id={item.title}
+                        className='flex min-h-0 flex-1 flex-col'
+                    >
+                        <DeckList
+                            deckLoadFn={item.dataQuery}
+                            onDeckSelected={onDeckSelected}
+                            readOnly={true}
+                            format={game.gameFormat}
+                            variant={game.gameVariant}
+                            legality={game.restrictedList?._id}
+                            eventId={game.event?._id}
+                        />
+                    </Tabs.Panel>
+                ))}
+            </Tabs>
+        </Dialog>
     );
 };
 

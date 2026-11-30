@@ -1,0 +1,218 @@
+@layer base {
+    .dark,
+    [data-theme='dark'],
+    [data-board-surface] {
+        --gold: #c9a45c;
+        --gold-line: rgba(201, 164, 92, 0.38);
+        --gold-hair: rgba(201, 164, 92, 0.16);
+        --ink: #ece6d8;
+        --ink-dim: #a8a194;
+        --ink-faint: #7d776c;
+        --frame: rgba(10, 11, 15, 0.88);
+        --panel: #0c0d11;
+        --well: rgba(255, 255, 255, 0.05);
+        --quiet: rgba(255, 255, 255, 0.07);
+        --quiet-hover: rgba(255, 255, 255, 0.12);
+        --edge: rgba(255, 255, 255, 0.12);
+        --banner-idle: #23262d;
+        --banner-current: #6b5530;
+        --banner-deep: #3a2e18;
+
+        --action: #c9a45c;
+        --action-wash: rgba(201, 164, 92, 0.16);
+        --action-fg: #ece6d8;
+
+        --select: #c9a45c;
+        --selected: #ece6d8;
+
+        --baratheon: #e3d852;
+        --stark: #cfcfcf;
+
+        --role-admin: #ef4444;
+        --role-contributor: #60a5fa;
+        --role-supporter: #22c55e;
+        --role-winner: #fef08a;
+
+        /* The first player's ring and badge, and the badge's text (8.45:1) */
+        --first-player: #e0a526;
+        --first-player-fg: #17130a;
+
+        --site-base: #0b0c10;
+        --frame-shadow: rgba(0, 0, 0, 0.55);
+        --site-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.79 0 0 0 0 0.64 0 0 0 0 0.36 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        --site-glow: radial-gradient(
+            ellipse 70% 45% at 50% 0%,
+            rgba(201, 164, 92, 0.17),
+            transparent 70%
+        );
+        --site-vignette: radial-gradient(
+            ellipse 120% 90% at 50% 30%,
+            transparent 50%,
+            rgba(0, 0, 0, 0.7)
+        );
+
+        --background: #0b0c10;
+        --foreground: #ece6d8;
+        --muted: #a8a194;
+
+        --surface: #0e0f13;
+        --overlay: #121318;
+        --default: #25272d;
+        --default-foreground: #ece6d8;
+
+        --accent: #c9a45c;
+        --accent-foreground: #17130a;
+        --accent-hover: #d8b876;
+
+        --success: #5fa777;
+        --success-foreground: #0d1f14;
+        --warning: #e0a526;
+        --warning-foreground: #1f1605;
+        --danger: #e57a72;
+        --danger-foreground: #24100d;
+
+        --field-background: rgba(255, 255, 255, 0.05);
+        --field-foreground: #ece6d8;
+        --field-placeholder: #7d776c;
+        --field-border: rgba(255, 255, 255, 0.1);
+        --field-border-width: 1px;
+        --field-border-hover: rgba(255, 255, 255, 0.2);
+        --field-border-focus: rgba(201, 164, 92, 0.38);
+        --field-radius: 0.25rem;
+
+        --border: rgba(255, 255, 255, 0.1);
+        --separator: rgba(201, 164, 92, 0.16);
+        --focus: #c9a45c;
+        --link: #c9a45c;
+        --radius: 0.5rem;
+    }
+
+    .light,
+    [data-theme='light'] {
+        --gold: #85601c;
+        --gold-line: rgba(133, 96, 28, 0.42);
+        --gold-hair: rgba(133, 96, 28, 0.2);
+        --ink: #2b251b;
+        --ink-dim: #5a5143;
+        --ink-faint: #74695a;
+        --frame: rgba(244, 239, 228, 0.95);
+        --panel: #f4efe4;
+        --well: rgba(60, 44, 20, 0.05);
+        --quiet: rgba(60, 44, 20, 0.07);
+        --quiet-hover: rgba(60, 44, 20, 0.12);
+        --edge: rgba(60, 44, 20, 0.18);
+        --banner-idle: #e3dbc9;
+        --banner-current: #dcc48f;
+        --banner-deep: #c8a967;
+
+        --action: #85601c;
+        --action-wash: rgba(133, 96, 28, 0.12);
+        --action-fg: #2b251b;
+
+        --select: #85601c;
+        --selected: #2b251b;
+
+        --baratheon: #8f841a;
+        --stark: #6b6b6b;
+
+        --role-admin: #b91c1c;
+        --role-contributor: #1d4ed8;
+        --role-supporter: #15803d;
+        --role-winner: #9a6a00;
+
+        /* Deep enough to stand out from parchment and carry light text (7.17:1) */
+        --first-player: #6b4806;
+        --first-player-fg: #f4efe4;
+
+        --site-base: #ded4c0;
+        --frame-shadow: rgba(60, 44, 20, 0.2);
+        --site-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.26 0 0 0 0 0.11 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        --site-glow: radial-gradient(
+            ellipse 70% 45% at 50% 0%,
+            rgba(255, 251, 240, 0.9),
+            transparent 70%
+        );
+        --site-vignette: radial-gradient(
+            ellipse 120% 90% at 50% 30%,
+            transparent 50%,
+            rgba(90, 66, 30, 0.28)
+        );
+
+        --background: #ebe4d4;
+        --foreground: #2b251b;
+        --muted: #5a5143;
+
+        --surface: #f7f3ea;
+        --overlay: #faf7f0;
+        --default: #e2dacb;
+        --default-foreground: #2b251b;
+
+        --accent: #c9a45c;
+        --accent-foreground: #17130a;
+        --accent-hover: #b8914a;
+
+        --success: #2f7a4a;
+        --success-foreground: #ffffff;
+        --warning: #94650a;
+        --warning-foreground: #ffffff;
+        --danger: #b3382c;
+        --danger-foreground: #ffffff;
+
+        --field-background: #fffdf8;
+        --field-foreground: #2b251b;
+        --field-placeholder: #74695a;
+        --field-border: rgba(60, 44, 20, 0.2);
+        --field-border-width: 1px;
+        --field-border-hover: rgba(60, 44, 20, 0.35);
+        --field-border-focus: rgba(133, 96, 28, 0.6);
+        --field-radius: 0.25rem;
+
+        --border: rgba(60, 44, 20, 0.15);
+        --separator: rgba(133, 96, 28, 0.2);
+        --focus: #85601c;
+        --link: #85601c;
+        --radius: 0.5rem;
+    }
+
+    @font-face {
+        font-family: 'thronesdb';
+        src: url('../assets/fonts/thronesdb.ttf') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+    }
+
+    @font-face {
+        font-family: 'Poppins';
+        src: url('../assets/fonts/Poppins-Regular.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+    }
+
+    @font-face {
+        font-family: 'Poppins';
+        src: url('../assets/fonts/Poppins-Medium.ttf') format('truetype');
+        font-weight: 500 700;
+        font-style: normal;
+        font-display: swap;
+    }
+
+    @font-face {
+        font-family: 'Cinzel';
+        src: url('../assets/fonts/Cinzel.ttf') format('truetype');
+        font-weight: 400 900;
+        font-style: normal;
+        font-display: swap;
+    }
+
+    body {
+        font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: var(--text-base--line-height);
+        color: var(--color-ink);
+    }
+
+    a {
+        color: var(--color-gold);
+    }
+}

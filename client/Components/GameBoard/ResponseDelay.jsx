@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Progress } from '@heroui/react';
+import { Label, ProgressBar } from '@heroui/react';
 
-const ResponseDelay = ({ duration, paused }) => {
+const ResponseDelay = ({ duration, paused, slim = false }) => {
     const startTime = useRef(Date.now());
     const [remaining, setRemaining] = useState(100);
 
@@ -23,17 +23,38 @@ const ResponseDelay = ({ duration, paused }) => {
         return () => cancelAnimationFrame(frame);
     }, [duration, paused]);
 
+    if (slim) {
+        return (
+            <div
+                role='progressbar'
+                aria-label={paused ? 'Paused' : 'Passing automatically'}
+                aria-valuenow={Math.round(remaining)}
+                title={paused ? 'Paused' : 'Passing automatically'}
+                className='h-0.5 w-full bg-white/10'
+            >
+                <div
+                    className={paused ? 'h-full bg-white/35' : 'h-full bg-warning'}
+                    style={{ width: `${remaining}%` }}
+                />
+            </div>
+        );
+    }
+
     return (
         <div className='mx-2 my-1'>
-            <Progress
+            <ProgressBar
                 aria-label='Response delay'
-                label={paused ? 'Paused' : 'Passing automatically'}
-                classNames={{ label: 'text-xs md:text-small italic' }}
                 size='sm'
                 color={paused ? 'default' : 'warning'}
                 value={remaining}
-                disableAnimation
-            />
+            >
+                <Label className='text-xs italic md:text-sm'>
+                    {paused ? 'Paused' : 'Passing automatically'}
+                </Label>
+                <ProgressBar.Track>
+                    <ProgressBar.Fill className='transition-none' />
+                </ProgressBar.Track>
+            </ProgressBar>
         </div>
     );
 };

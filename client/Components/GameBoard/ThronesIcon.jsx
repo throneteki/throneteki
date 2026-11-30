@@ -2,6 +2,12 @@ import React from 'react';
 import classNames from 'classnames';
 import { Constants } from '../../constants';
 
+const discNudge = {
+    military: '0.02em -0.028em',
+    intrigue: '0.026em -0.069em',
+    power: '0.006em 0.017em'
+};
+
 const ThronesIcon = ({ className, icon, color, noSize = true, withBackground = false }) => {
     const bgClasses = {
         military: 'bg-military',
@@ -21,8 +27,7 @@ const ThronesIcon = ({ className, icon, color, noSize = true, withBackground = f
         character: 'bg-character',
         attachment: 'bg-attachment',
         location: 'bg-location',
-        event: 'bg-event',
-        'text-white': true
+        event: 'bg-event'
     };
 
     const fgClasses = {
@@ -39,8 +44,10 @@ const ThronesIcon = ({ className, icon, color, noSize = true, withBackground = f
     };
 
     const wrapperClassName = classNames(
-        'rounded-xl font-[thronesdb] inline text-center leading-6',
-        withBackground ? bgClasses[color || icon] : fgClasses[color || icon],
+        'rounded-xl font-icons inline text-center leading-6',
+        withBackground
+            ? classNames(bgClasses[color || icon], 'text-ink')
+            : fgClasses[color || icon],
         {
             'w-6 h-6': !noSize
         },
@@ -68,7 +75,17 @@ const ThronesIcon = ({ className, icon, color, noSize = true, withBackground = f
         event: ''
     };
 
-    return <span className={wrapperClassName}>{iconText[icon]}</span>;
+    return (
+        <span data-theme={withBackground ? 'dark' : undefined} className={wrapperClassName}>
+            {withBackground && discNudge[icon] ? (
+                <span className='inline-block' style={{ translate: discNudge[icon] }}>
+                    {iconText[icon]}
+                </span>
+            ) : (
+                iconText[icon]
+            )}
+        </span>
+    );
 };
 
 export default ThronesIcon;

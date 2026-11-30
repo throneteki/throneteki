@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Button, Radio, RadioGroup } from '@heroui/react';
+import { Button, Spinner } from '@heroui/react';
+import { useTheme } from 'next-themes';
+import RadioField, { RadioOption, tileClassName } from '../Site/RadioField';
 import { toast } from 'react-toastify';
-import CardImage from '../Images/CardImage';
-import SettingsGroup from './SettingsGroup';
-import { CardSizeOptions } from '../../constants';
+import Group from '../Site/Group';
+import HudSettings from './HudSettings';
+import SettingReveal from './SettingReveal';
 import { customBackgroundUrl } from '../../util';
 import { setUser } from '../../redux/reducers/auth';
 import {
@@ -16,20 +18,7 @@ import { AcceptedImageFiles } from '../../imageEncoding';
 import { BuiltInBackgrounds } from '../../backgrounds';
 import { DefaultBackground, MaxBackgroundBytes } from '../../../shared/backgrounds';
 
-const previewCards = ['01144', '01089', '01160', 'cardback'];
-
-const tileClassNames = {
-    base: 'm-0 inline-flex w-full max-w-full cursor-pointer items-center gap-2 rounded-medium border-2 border-default-200 p-2 hover:bg-default-100/50 data-[selected=true]:border-primary',
-    labelWrapper: 'ms-0 min-w-0 flex-1'
-};
-
-const backgroundTileClassNames = {
-    ...tileClassNames,
-    base: `${tileClassNames.base} items-start`
-};
-
-const previewClassName =
-    'mb-1 aspect-video w-full rounded-small border border-default-200 object-cover';
+const previewClassName = 'mb-1 aspect-video w-full rounded-sm border border-edge object-cover';
 
 const uploadErrorMessage = (err) => {
     if (err.status === 413) {
@@ -52,6 +41,7 @@ const AppearanceSettings = ({ user, formProps }) => {
     const [removeBackground, { isLoading: isRemoving }] = useRemoveBackgroundMutation();
     const isUploadBusy = isPreparing || isUploading;
     const isBusy = isUploadBusy || isRemoving;
+    const { theme, setTheme } = useTheme();
 
     const chooseFile = () => fileInput.current?.click();
 
@@ -119,105 +109,102 @@ const AppearanceSettings = ({ user, formProps }) => {
 
     return (
         <>
-            <SettingsGroup
-                title='Card size'
-                className='grid gap-3 p-3 sm:grid-cols-[11rem_minmax(0,1fr)]'
+            <Group
+                title='Theme'
+                description='Changes straight away, on this device. The game board stays dark.'
             >
-                <RadioGroup
-                    aria-label='Card size'
-                    value={values.cardSize}
-                    onValueChange={(value) => setFieldValue('cardSize', value)}
-                    classNames={{ wrapper: 'grid grid-cols-2 gap-2 sm:grid-cols-1' }}
-                >
-                    {CardSizeOptions.map(({ name, label }) => (
-                        <Radio key={name} value={name} classNames={tileClassNames}>
-                            {label}
-                        </Radio>
-                    ))}
-                </RadioGroup>
-                <div
-                    aria-hidden
-                    className='flex items-center overflow-hidden rounded-medium bg-black/40 p-3 sm:h-[12.75rem]'
-                >
-                    <div className='mx-auto flex items-end gap-2'>
-                        {previewCards.map((code) => (
-                            <CardImage
-                                key={code}
-                                code={code}
-                                size={values.cardSize}
-                                className='shrink-0 transition-all'
-                            />
-                        ))}
-                    </div>
-                </div>
-            </SettingsGroup>
-            <SettingsGroup
+                <RadioField
+                    aria-label='Theme'
+                    orientation='horizontal'
+                    value={theme}
+                    onChange={setTheme}
+                    options={[
+                        { value: 'dark', label: 'Dark' },
+                        { value: 'light', label: 'Light' },
+                        { value: 'system', label: 'Match my device' }
+                    ]}
+                />
+            </Group>
+            <HudSettings value={values.hud} onChange={(hud) => setFieldValue('hud', hud)} />
+            <Group
                 title='Game board background'
                 description='You can also upload your own image to play on. Large images are resized to fit the screen.'
-                className='flex flex-col gap-3 p-3'
+                className='flex flex-col gap-3'
             >
-                <RadioGroup
+                <RadioField
                     aria-label='Game board background'
                     value={values.background}
-                    onValueChange={(value) => setFieldValue('background', value)}
-                    classNames={{ wrapper: 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4' }}
+                    onChange={(value) => setFieldValue('background', value)}
+                    optionsClassName='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4'
                 >
                     {BuiltInBackgrounds.map((background) => (
-                        <Radio
+                        <RadioOption
                             key={background.name}
                             value={background.name}
-                            classNames={backgroundTileClassNames}
+                            className={tileClassName}
+                            contentClassName='items-start'
                         >
-                            <img src={background.imageUrl} alt='' className={previewClassName} />
-                            {background.label}
-                        </Radio>
+                            <span className='flex min-w-0 flex-1 flex-col'>
+                                <img
+                                    src={background.imageUrl}
+                                    alt=''
+                                    className={previewClassName}
+                                />
+                                {background.label}
+                            </span>
+                        </RadioOption>
                     ))}
                     {user.customBackground ? (
-                        <Radio value='custom' classNames={backgroundTileClassNames}>
-                            <img
-                                src={customBackgroundUrl(user.customBackground)}
-                                alt=''
-                                className={previewClassName}
-                            />
-                            Custom
-                        </Radio>
+                        <RadioOption
+                            value='custom'
+                            className={tileClassName}
+                            contentClassName='items-start'
+                        >
+                            <span className='flex min-w-0 flex-1 flex-col'>
+                                <img
+                                    src={customBackgroundUrl(user.customBackground)}
+                                    alt=''
+                                    className={previewClassName}
+                                />
+                                Custom
+                            </span>
+                        </RadioOption>
                     ) : (
                         <button
                             type='button'
                             disabled={isBusy}
                             onClick={chooseFile}
-                            className='flex flex-col gap-1 rounded-medium border-2 border-dashed border-default-300 p-2 text-left hover:bg-default-100/50 disabled:opacity-50'
+                            className='flex flex-col gap-1 rounded-sm border border-dashed border-gold-line p-2 text-left hover:bg-quiet disabled:opacity-50'
                         >
-                            <span className='flex aspect-video w-full items-center justify-center rounded-small bg-black/40 text-small text-default-500'>
+                            <span className='flex aspect-video w-full items-center justify-center rounded-sm bg-well text-sm text-ink-dim'>
                                 {isUploadBusy ? 'Uploading...' : 'Upload an image'}
                             </span>
                             Custom
                         </button>
                     )}
-                </RadioGroup>
-                {user.customBackground && (
+                </RadioField>
+                <SettingReveal show={!!user.customBackground}>
                     <div className='flex flex-wrap gap-2'>
                         <Button
                             size='sm'
-                            variant='flat'
-                            isLoading={isUploadBusy}
+                            isPending={isUploadBusy}
                             isDisabled={isBusy}
                             onPress={chooseFile}
+                            variant='tertiary'
                         >
-                            Replace image
+                            {isUploadBusy && <Spinner color='current' size='sm' />}Replace image
                         </Button>
                         <Button
                             size='sm'
-                            variant='flat'
-                            color='danger'
-                            isLoading={isRemoving}
+                            isPending={isRemoving}
                             isDisabled={isBusy}
                             onPress={onRemoveClick}
+                            variant='danger-soft'
                         >
-                            Remove image
+                            {isRemoving && <Spinner color='current' size='sm' />}Remove image
                         </Button>
                     </div>
-                )}
+                </SettingReveal>
                 <input
                     ref={fileInput}
                     type='file'
@@ -225,7 +212,7 @@ const AppearanceSettings = ({ user, formProps }) => {
                     hidden
                     onChange={onFileChosen}
                 />
-            </SettingsGroup>
+            </Group>
         </>
     );
 };

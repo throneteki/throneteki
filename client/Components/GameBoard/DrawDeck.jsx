@@ -13,7 +13,6 @@ const DrawDeck = ({
     onCardClick,
     popupLocation,
     popupId,
-    size,
     spectating,
     onPopupChange,
     onShuffleClick
@@ -45,13 +44,13 @@ const DrawDeck = ({
     if (isMe && manualMode) {
         if (!showDeck) {
             drawDeckPopupMenu.push({
-                text: 'View Hidden',
+                text: 'View hidden',
                 icon: faEye,
                 handler: handleShowDeckClick
             });
         }
         drawDeckPopupMenu.push({
-            text: 'Close and Shuffle',
+            text: 'Close and shuffle',
             icon: faShuffle,
             handler: handleShuffleClick,
             close: true
@@ -63,6 +62,7 @@ const DrawDeck = ({
     return (
         <CardPile
             className='draw'
+            showDepth
             cardCount={cardCount}
             cards={cards}
             disablePopup={!hasVisibleCards && (spectating || !isMe)}
@@ -74,9 +74,10 @@ const DrawDeck = ({
             popupLocation={popupLocation}
             popupId={popupId}
             popupMenu={drawDeckPopupMenu}
-            size={size}
             source='draw deck'
             title='Draw'
+            popupTitle='draw deck'
+            flipDeck={playerName}
             playerName={playerName}
         />
     );

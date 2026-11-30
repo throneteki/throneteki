@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, Button } from '@heroui/react';
+import Button from '../Site/Button';
+import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { Constants } from '../../constants';
@@ -11,44 +12,45 @@ const StatDisplay = ({
     statName,
     statValue,
     onMinusClick,
-    onPlusClick
+    onPlusClick,
+    compact = false,
+    iconClassName
 }) => {
+    const changeButton = (label, icon, onPress) => (
+        <Button
+            isIconOnly
+            title={`${label} ${statName}`}
+            variant='tertiary'
+            size='sm'
+            className='h-5 w-5 min-w-5 shrink-0 rounded-full border border-edge bg-quiet text-[0.625rem] text-ink data-[hovered=true]:bg-quiet-hover'
+            onPress={onPress}
+        >
+            <FontAwesomeIcon icon={icon} />
+        </Button>
+    );
     return (
-        <div className={`${statName} min-w-12 flex justify-center items-center`}>
-            {showControls && (
-                <div className='flex'>
-                    <Button
-                        isIconOnly
-                        title={`Reduce ${statName}`}
-                        variant='light'
-                        size='sm'
-                        radius='none'
-                        className='flex-col p-1.5 w-9'
-                        onPress={onMinusClick}
-                    >
-                        <FontAwesomeIcon className='self-start' icon={faMinus} />
-                    </Button>
-                    <Button
-                        isIconOnly
-                        title={`Raise ${statName}`}
-                        variant='light'
-                        size='sm'
-                        radius='none'
-                        className='flex-col p-1.5 w-9'
-                        onPress={onPlusClick}
-                    >
-                        <FontAwesomeIcon className='self-end' icon={faPlus} />
-                    </Button>
-                </div>
+        <div
+            className={classNames(
+                statName,
+                'relative flex items-center justify-center',
+                compact ? 'min-w-8' : 'min-w-12',
+                { 'px-2': showControls }
             )}
-            <div className='absolute pointer-events-none'>
-                <Image className='h-8 w-8 z-0' src={Constants.StatIconImagePaths[statCode]} />
-                <div className='absolute inset-0 flex justify-center items-center'>
-                    <p className='stat-value font-[PoppinsMedium] text-large text-center select-none text-shadow-sm text-stroke-sm shadow-black leading-[initial]'>
+        >
+            {showControls && changeButton('Reduce', faMinus, onMinusClick)}
+            <div data-theme='dark' className='pointer-events-none relative mx-1'>
+                <img
+                    className={iconClassName ?? (compact ? 'h-6 w-6' : 'h-8 w-8')}
+                    src={Constants.StatIconImagePaths[statCode]}
+                    alt=''
+                />
+                <div className='absolute inset-0 flex justify-center items-center @container-size'>
+                    <p className='stat-value font-medium text-ink text-[53.3cqh] text-center select-none text-stroke-sm leading-[initial] [text-shadow:0_0_2px_#000,0_0_2px_#000,0_1px_3px_#000]'>
                         {statValue}
                     </p>
                 </div>
             </div>
+            {showControls && changeButton('Raise', faPlus, onPlusClick)}
         </div>
     );
 };

@@ -1,6 +1,10 @@
 import React, { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Textarea } from '@heroui/react';
+import { TextAreaField } from './Field';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowDown } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
+
+const glideDuration = 150;
 
 const ChatArea = forwardRef(function ChatArea(
     {
@@ -14,9 +18,9 @@ const ChatArea = forwardRef(function ChatArea(
         isInputDisabled,
         placeholder,
         maxInputLength,
-        unreadMessagesLabel = 'Click to view unread messages...',
         onUnreadMessagesChange = () => {},
-        inputRef
+        inputRef,
+        glide = false
     },
     ref
 ) {
@@ -32,9 +36,35 @@ const ChatArea = forwardRef(function ChatArea(
     // Tolerance (px) for scroll position to determine if the user is at the bottom
     const scrollTolerance = 25;
 
+    const glideFrame = useRef(0);
+    const wasOpen = useRef(isOpen);
+    useEffect(() => () => cancelAnimationFrame(glideFrame.current), []);
+    const scrollToBottom = useCallback(
+        (smoothly) => {
+            const el = messagesRef.current;
+            if (!el || glideFrame.current) {
+                return;
+            }
+            if (!smoothly || document.documentElement.dataset.motion === 'off') {
+                el.scrollTop = el.scrollHeight;
+                return;
+            }
+            const from = el.scrollTop;
+            const start = performance.now();
+            const step = (now) => {
+                const progress = Math.min(1, (now - start) / glideDuration);
+                const target = el.scrollHeight - el.clientHeight;
+                el.scrollTop = from + (target - from) * (1 - (1 - progress) ** 3);
+                glideFrame.current = progress < 1 ? requestAnimationFrame(step) : 0;
+            };
+            glideFrame.current = requestAnimationFrame(step);
+        },
+        [messagesRef]
+    );
+
     // Determines if the user is "anchored" to the bottom of the chat
     const onScroll = useCallback(() => {
-        if (messagesRef.current) {
+        if (messagesRef.current && !glideFrame.current) {
             const { scrollTop, scrollHeight, clientHeight } = messagesRef.current;
             const isAtBottom = scrollTop + clientHeight >= scrollHeight - scrollTolerance;
             if (isAtBottom && !isAnchored) {
@@ -48,11 +78,10 @@ const ChatArea = forwardRef(function ChatArea(
     // Handles unread update & anchoring when new messages are received
     useEffect(() => {
         const unread = messageCount - lastMessageCount;
+        const arrivedWhileOpen = wasOpen.current && unread > 0 && lastMessageCount > 0;
+        wasOpen.current = isOpen;
         if (isOpen && isAnchored) {
-            if (messagesRef.current) {
-                // Keep it anchored to the bottom
-                messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
-            }
+            scrollToBottom(glide && arrivedWhileOpen);
             setLastMessageCount(messageCount);
             setUnreadMessages(0);
             onUnreadMessagesChange(0);
@@ -60,20 +89,28 @@ const ChatArea = forwardRef(function ChatArea(
             setUnreadMessages(unread);
             onUnreadMessagesChange(unread);
         }
-    }, [isOpen, isAnchored, lastMessageCount, messageCount, messagesRef, onUnreadMessagesChange]);
+    }, [
+        isOpen,
+        isAnchored,
+        lastMessageCount,
+        messageCount,
+        glide,
+        scrollToBottom,
+        onUnreadMessagesChange
+    ]);
 
     // Handles anchoring when it changes size (eg. the input box takes up more space due to new line)
     useEffect(() => {
         if (messagesRef.current) {
             const resizeObserver = new ResizeObserver(() => {
                 if (isAnchored) {
-                    messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+                    scrollToBottom(false);
                 }
             });
             resizeObserver.observe(messagesRef.current);
             return () => resizeObserver.disconnect();
         }
-    }, [isAnchored, messagesRef]);
+    }, [isAnchored, messagesRef, scrollToBottom]);
 
     // Triggers send message
     const onKeyDown = (event) => {
@@ -101,27 +138,33 @@ const ChatArea = forwardRef(function ChatArea(
                 {messageCount > 0 ? children : noMessagesLabel}
             </div>
             <div className='relative'>
-                {unreadMessages > 0 && (
-                    <Button
-                        className='absolute bottom-full bg-default-300 h-5 w-full opacity-80 text-white text-small text-center rounded-t-md'
-                        radius='none'
-                        onPress={() => setIsAnchored(true)}
+                {!isAnchored && messageCount > 0 && (
+                    <button
+                        type='button'
+                        onClick={() => setIsAnchored(true)}
+                        className='absolute bottom-full left-1/2 z-10 mb-2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gold-line bg-panel px-3 py-1 text-xs text-ink shadow-[0_6px_16px_rgba(0,0,0,0.5)] hover:border-gold'
                     >
-                        {unreadMessagesLabel}
-                    </Button>
+                        <FontAwesomeIcon icon={faArrowDown} className='text-[0.7rem] text-gold' />
+                        {unreadMessages > 0
+                            ? `${unreadMessages} new ${unreadMessages === 1 ? 'message' : 'messages'}`
+                            : 'Jump to latest'}
+                    </button>
                 )}
-                <Textarea
-                    className={typeof classNamesProp?.input !== 'object' && classNamesProp?.input}
-                    classNames={{
-                        inputWrapper: 'rounded-none',
-                        ...(typeof classNamesProp?.input === 'object' && classNamesProp?.input)
-                    }}
+                <TextAreaField
+                    className={
+                        typeof classNamesProp?.input === 'string' ? classNamesProp.input : undefined
+                    }
+                    inputClassName={classNames(
+                        'max-h-40 resize-none field-sizing-content',
+                        classNamesProp?.textarea ?? 'min-h-10'
+                    )}
+                    aria-label={placeholder || 'Message'}
                     ref={inputRef}
                     onKeyDown={onKeyDown}
                     onValueChange={setMessage}
                     maxLength={maxInputLength}
                     placeholder={placeholder}
-                    disabled={isInputDisabled}
+                    isDisabled={isInputDisabled}
                     value={message}
                     minRows={1}
                 />

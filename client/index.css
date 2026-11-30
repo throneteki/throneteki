@@ -1,86 +1,26 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import '@heroui/styles';
+@import './styles/theme.css';
+@import './styles/tokens.css';
+@import './styles/site.css';
+@import './styles/page.css';
+@import './styles/cards.css';
+@import './styles/board.css';
+@import './styles/overlays.css';
 
-@layer base {
-    @font-face {
-        font-family: 'thronesdb';
-        src: url('assets/fonts/thronesdb.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
+@plugin './tailwind-plugin.js';
+
+@source inline('text-{military,intrigue,power}');
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant light (&:where(.light, .light *));
+@custom-variant short-board (html[data-board-layout='short'] &);
+@custom-variant phone-board (html:is([data-board-layout='narrow'], [data-board-layout='short']) &);
+@custom-variant phone-chat {
+    @media (max-width: 767px) {
+        @slot;
     }
-
-    @font-face {
-        font-family: 'PoppinsMedium';
-        src: url('assets/fonts/Poppins-Medium.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-    }
-
-    @font-face {
-        font-family: 'steel45';
-        src: url('assets/fonts/steel45.ttf') format('truetype');
-        font-weight: normal;
-        font-style: normal;
-    }
-
-    .card {
-        cursor: unset;
-    }
-}
-
-body {
-    font-size: 0.9rem;
-}
-
-.wrapper {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 48px;
-    bottom: 0;
-
-    overflow-y: auto;
-}
-
-:root {
-    --throneteki-card-width: 65px;
-    --throneteki-card-height: 91px;
-
-    --throneteki-card-lg-width: calc(var(--throneteki-card-width) * 1.4);
-    --throneteki-card-lg-height: calc(1.4 * var(--throneteki-card-height));
-
-    --throneteki-card-xl-width: calc(var(--throneteki-card-width) * 2);
-    --throneteki-card-xl-height: calc(var(--throneteki-card-height) * 2);
-
-    --throneteki-card-sm-width: calc(var(--throneteki-card-width) * 0.6);
-    --throneteki-card-sm-height: calc(var(--throneteki-card-height) * 0.6);
-
-    --scrollbar-width: 20px;
-
-    --attachment-offset: 10px;
-    --attachment-offset-lg: calc(var(--attachment-offset) * 1.4);
-    --attachment-offset-xl: calc(var(--attachment-offset) * 2);
-
-    --layer-cards: 10;
-}
-
-.rrt-message {
-    background: var(--color-black) !important;
-}
-
-.rrt-confirm {
-    background: var(--color-primary) !important;
-}
-
-/* Wrapped story cards slide in as you move between them */
-@keyframes wrapped-in {
-    from {
-        opacity: 0;
-        transform: translateY(2%);
-    }
-    to {
-        opacity: 1;
-        transform: none;
+    html:is([data-board-layout='narrow'], [data-board-layout='short']) & {
+        @slot;
     }
 }

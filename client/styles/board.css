@@ -1,0 +1,107 @@
+:is([data-layout], [data-sheet]) [data-card-surface] ~ [data-card-overlay] {
+    transition:
+        scale 150ms,
+        filter 150ms;
+}
+:is([data-layout], [data-sheet]) [data-card-surface][data-pressed],
+:is([data-layout], [data-sheet]) [data-card-surface][data-pressed] ~ [data-card-overlay] {
+    scale: 0.94;
+    --tw-brightness: brightness(0.8);
+    filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale)
+        var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia)
+        var(--tw-drop-shadow);
+}
+:is([data-layout], [data-sheet]) [data-card-surface][data-pressed] > .card-body {
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.6);
+}
+[data-motion='off'] :is([data-layout], [data-sheet]) [data-card-surface][data-pressed],
+[data-motion='off']
+    :is([data-layout], [data-sheet])
+    [data-card-surface][data-pressed]
+    ~ [data-card-overlay] {
+    scale: none;
+}
+
+.chat-arrive {
+    animation: chat-arrive 250ms ease-out;
+}
+@keyframes chat-arrive {
+    from {
+        opacity: 0;
+    }
+}
+[data-motion='off'] .chat-arrive {
+    animation: none;
+}
+
+@property --log-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+@property --log-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+.log-fade {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--log-fade-start),
+        #000 calc(100% - var(--log-fade-end)),
+        transparent
+    );
+    transition:
+        --log-fade-start 250ms ease-out,
+        --log-fade-end 250ms ease-out;
+}
+.log-fade[data-fade-start] {
+    --log-fade-start: 1.5rem;
+}
+.log-fade[data-fade-end] {
+    --log-fade-end: 1.5rem;
+}
+[data-motion='off'] .log-fade {
+    transition: none;
+}
+
+/* The settings' previews ease between sizes. Only these copies of the scales are registered, so the board itself
+   never animates a rescale. */
+@property --preview-card-scale {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+@property --preview-ui-scale {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 1;
+}
+
+.preview-cards {
+    --preview-card-scale: var(--card-scale, 1);
+    transition: --preview-card-scale 250ms ease-out;
+}
+
+.preview-cards > * {
+    --card-scale: var(--preview-card-scale);
+}
+
+.preview-interface {
+    --preview-ui-scale: var(--ui-scale, 1);
+    transition: --preview-ui-scale 250ms ease-out;
+}
+
+.preview-interface > * {
+    --ui-scale: var(--preview-ui-scale);
+    --text-scale: var(--preview-ui-scale);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .preview-cards,
+    .preview-interface {
+        transition: none;
+    }
+}

@@ -49,6 +49,7 @@ export function addSetupTest(context, flowOptions = {}) {
         attachFlow(context, {
             ...flowOptions,
             gameFormat: options.gameFormat || flowOptions.gameFormat || 'joust',
+            gameDetails: options.gameDetails,
             gameOptions: { manualMode: false, ...gameOptions }
         });
         if (gameOptions.manualMode === undefined) {

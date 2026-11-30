@@ -3,19 +3,20 @@ import $ from 'jquery';
 import { useDispatch, useSelector } from 'react-redux';
 import * as Sentry from '@sentry/react';
 import NavBar from './Components/Navigation/NavBar';
+import BoardNavBar from './Components/Navigation/BoardNavBar';
 import Router from './Router';
 import { tryParseJSON } from './util';
-import AlertPanel from './Components/Site/AlertPanel';
+import Notice from './Components/Site/Notice';
 import { useVerifyAuthenticationQuery } from './redux/middleware/api';
 import { setAuthTokens, setUser } from './redux/reducers/auth';
 import { startConnecting } from './redux/reducers/lobby';
 import { navigate } from './redux/reducers/navigation';
-import Background from './assets/img/bgs/mainbg.webp';
 import LoadingSpinner from './Components/Site/LoadingSpinner';
 import CardHover from './Components/Images/CardHover';
 import ErrorMessage from './Components/Site/ErrorMessage';
 import classNames from 'classnames';
 import PendingGameAlerter from './Components/Games/PendingGameAlerter';
+import { hidesNavbar, useAdaptiveLayoutMode } from './boardLayoutStore';
 import { customBackgroundUrl } from './util';
 import { builtInBackgroundUrl } from './backgrounds';
 
@@ -26,6 +27,7 @@ const Application = () => {
     const path = useSelector((state) => state.navigation.path);
     const { user, token, refreshToken } = useSelector((state) => state.auth);
     const bgRef = useRef();
+    const adaptiveLayoutMode = useAdaptiveLayoutMode();
 
     const [incompatibleBrowser, setIncompatibleBrowser] = useState(false);
     const [cannotLoad, setCannotLoad] = useState(false);
@@ -83,53 +85,74 @@ const Application = () => {
 
     if (incompatibleBrowser) {
         component = (
-            <AlertPanel
-                variant='danger'
-                message='Your browser does not provide the required functionality for this site to work. Please upgrade your browser. The site works best with a recet version of Chrome, Safari or Firefox.'
-            />
+            <Notice kind='error' isBoxed className='mx-auto mt-10 max-w-xl'>
+                Your browser can’t run this site. Please update it: the site works best with a
+                recent version of Chrome, Safari or Firefox.
+            </Notice>
         );
     } else if (cannotLoad) {
         component = (
-            <AlertPanel
-                variant='danger'
-                message='This site requires the ability to store cookies and local site data to function. Please enable these features to use the site.'
-            />
+            <Notice kind='error' isBoxed className='mx-auto mt-10 max-w-xl'>
+                This site needs cookies and local site data to work. Please allow them for this
+                site.
+            </Notice>
         );
     }
 
     const gameBoardVisible = currentGame && currentGame.started && component.key === 'gameboard';
+    const boardBackground = gameBoardVisible || component.key === 'mockboard';
     useEffect(() => {
-        if (gameBoardVisible && user) {
-            const background = user.settings?.background;
-
-            if (bgRef.current && background === 'custom' && user.customBackground) {
-                bgRef.current.style.backgroundImage = `url('${customBackgroundUrl(user.customBackground)}')`;
-            } else if (bgRef.current) {
-                bgRef.current.style.backgroundImage = `url('${builtInBackgroundUrl(background)}')`;
-            }
-        } else if (bgRef.current) {
-            bgRef.current.style.backgroundImage = `url('${Background}')`;
+        const element = bgRef.current;
+        if (!element) {
+            return;
         }
-    }, [gameBoardVisible, user]);
 
+        if (boardBackground) {
+            const background = user?.settings?.background;
+            const url =
+                background === 'custom' && user?.customBackground
+                    ? customBackgroundUrl(user.customBackground)
+                    : builtInBackgroundUrl(background);
+            element.style.backgroundImage = `url('${url}')`;
+            element.style.backgroundSize = 'cover';
+        } else {
+            element.style.backgroundImage = '';
+            element.style.backgroundSize = '';
+        }
+    }, [boardBackground, user]);
+
+    const fullScreenBoard = hidesNavbar(adaptiveLayoutMode);
     const containerClass = classNames('container h-full relative z-0', {
-        'max-w-full': gameBoardVisible
+        'max-w-full': boardBackground || fullScreenBoard
     });
     return (
         <>
-            <NavBar />
+            {fullScreenBoard ? <BoardNavBar /> : <NavBar />}
             <main role='main'>
                 <div
-                    className='absolute bottom-0 left-0 right-0 top-[3rem] bg-cover bg-center bg-no-repeat overflow-y-auto'
+                    // On a phone the board is pinned to the edges of what is visible, so the browser sizes it as its
+                    // toolbars come and go (a height in dvh can come out short of the screen on Android). While the
+                    // chat is typed into it keeps its height instead (--board-height), under the keyboard.
+                    className={classNames(
+                        'site-bg left-0 right-0 bg-center',
+                        fullScreenBoard
+                            ? 'fixed inset-0 h-(--board-height,auto) overflow-hidden'
+                            : 'absolute bottom-0 top-12 overflow-y-auto'
+                    )}
                     ref={bgRef}
                 >
                     <Sentry.ErrorBoundary
-                        fallback={
+                        fallback={({ error, componentStack }) => (
                             <ErrorMessage
                                 title='Unexpected Error'
                                 message='Report has been automatically submitted'
+                                details={
+                                    import.meta.env.DEV
+                                        ? `${error?.stack || error}\n${componentStack || ''}`
+                                        : undefined
+                                }
                             />
-                        }
+                        )}
                     >
                         <CardHover>
                             {isLoading ? (

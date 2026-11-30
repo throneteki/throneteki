@@ -830,9 +830,7 @@ class ChatCommands {
 
     addChessClockTime(player, args) {
         var numberOfSeconds = this.getNumberOrDefault(args[1], 0);
-        if (player) {
-            player.addSecondsToClock(numberOfSeconds);
-
+        if (player?.addSecondsToClock(numberOfSeconds)) {
             this.game.addAlert(
                 'danger',
                 '{0} has added {1} seconds to his/her chess clock',

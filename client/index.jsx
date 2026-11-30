@@ -9,14 +9,16 @@ import 'react-toastify/dist/ReactToastify.css';
 import * as Sentry from '@sentry/browser';
 import * as SentryReact from '@sentry/react';
 import { createRoot } from 'react-dom/client';
-import { HeroUIProvider } from '@heroui/react';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 
 import { store } from './configureStore';
 import { navigate } from './redux/reducers/navigation';
 
 import './index.css';
+import { keepPulsesInStep } from './pulseClock';
 import ErrorMessage from './Components/Site/ErrorMessage';
+
+keepPulsesInStep();
 
 $.validator.setDefaults({
     highlight: function (element) {
@@ -81,28 +83,32 @@ const root = createRoot(container);
 
 root.render(
     <Provider store={store}>
-        <HeroUIProvider>
-            <NextThemesProvider attribute='class' defaultTheme='dark'>
-                <div className='body'>
-                    <ToastContainer
-                        position='top-right'
-                        autoClose={5000}
-                        newestOnTop={false}
-                        closeOnClick
-                        pauseOnHover
-                    />
-                    <SentryReact.ErrorBoundary
-                        fallback={
-                            <ErrorMessage
-                                title='Unexpected Error'
-                                message='Report has been automatically submitted'
-                            />
-                        }
-                    >
-                        <Application />
-                    </SentryReact.ErrorBoundary>
-                </div>
-            </NextThemesProvider>
-        </HeroUIProvider>
+        <NextThemesProvider attribute='class' defaultTheme='dark'>
+            <div className='body'>
+                <ToastContainer
+                    position='top-right'
+                    autoClose={5000}
+                    newestOnTop={false}
+                    closeOnClick
+                    pauseOnHover
+                />
+                <SentryReact.ErrorBoundary
+                    fallback={({ error, componentStack }) => (
+                        <ErrorMessage
+                            title='Unexpected Error'
+                            message='Report has been automatically submitted'
+                            details={
+                                import.meta.env.DEV
+                                    ? `${error?.stack || error}
+${componentStack || ''}`
+                                    : undefined
+                            }
+                        />
+                    )}
+                >
+                    <Application />
+                </SentryReact.ErrorBoundary>
+            </div>
+        </NextThemesProvider>
     </Provider>
 );

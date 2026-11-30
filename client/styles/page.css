@@ -1,0 +1,143 @@
+:root {
+    /* The top and bottom safe areas; useAdaptivePage zeroes them where a browser reports ones the page never
+       reaches */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --chat-scrim: rgb(0 0 0 / 0.6);
+}
+
+@media (orientation: landscape) {
+    :root[data-android-board] {
+        --safe-top: 0px;
+    }
+}
+
+/* Wrapped story cards slide in as you move between them */
+@keyframes wrapped-in {
+    from {
+        opacity: 0;
+        transform: translateY(2%);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+[data-rescaling] *:not(.overlay-root, .overlay-root *),
+[data-rescaling] *:not(.overlay-root, .overlay-root *)::before,
+[data-rescaling] *:not(.overlay-root, .overlay-root *)::after,
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+}
+
+html.card-dragging,
+html.card-dragging * {
+    cursor: grabbing !important;
+}
+
+[data-pile-top] .cursor-not-allowed {
+    cursor: inherit;
+}
+
+.card-body img {
+    -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+    .tap-target::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        translate: -50% -50%;
+    }
+}
+
+.under-target {
+    animation: under-arm 200ms ease-out;
+}
+@keyframes under-arm {
+    from {
+        opacity: 0;
+    }
+}
+[data-motion='off'] .under-target {
+    animation: none;
+}
+
+.chat-drawer {
+    position: relative;
+    width: 0;
+    transition-property: width, height;
+    transition-duration: 500ms;
+}
+.chat-drawer.chat-open {
+    width: calc(var(--ui-scale, 1) * 24rem);
+}
+@media (max-width: 767px) {
+    .chat-drawer {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        z-index: 360;
+        width: auto;
+        height: 0;
+    }
+    .chat-drawer.chat-open {
+        width: auto;
+        height: 100%;
+    }
+}
+
+html[data-board-layout='narrow'],
+html[data-board-layout='short'] {
+    .chat-drawer {
+        position: absolute;
+        z-index: 360;
+        width: auto;
+    }
+    .chat-drawer,
+    .chat-drawer.chat-open {
+        top: var(--board-chat-top, 0px);
+        left: 0;
+        right: 0;
+        height: max(0px, min(var(--visual-height, 100%), 100%) - var(--board-chat-top, 0px));
+        clip-path: inset(0);
+        transition-property: translate, clip-path;
+        transition-duration: 300ms;
+    }
+    .chat-drawer:not(.chat-open) {
+        translate: 0 -0.75rem;
+        clip-path: inset(0 0 100% 0);
+        visibility: hidden;
+        transition-property: translate, clip-path, visibility;
+        transition-delay: 0s, 0s, 300ms;
+    }
+}
+
+html[data-motion='off'][data-board-layout] .chat-drawer,
+[data-motion='off'] .chat-drawer {
+    transition: none;
+}
+
+/* HeroUI's switches and checkboxes turn off touch gestures on their whole label, so a swipe that starts on one
+   cannot scroll the list it is in. Scrolling from them is let through: a scroll cancels the press, so it never
+   flips the switch. */
+label.touch-none:has(> input[type='checkbox']) {
+    touch-action: pan-x pan-y;
+}
+
+html.card-dragging.card-drop-refused,
+html.card-dragging.card-drop-refused * {
+    cursor: no-drop !important;
+}

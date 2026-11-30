@@ -184,6 +184,7 @@ class GameOverHandler {
         player.eliminated = true;
         player.eliminatedReason = reason;
         player.setIsActivePrompt(false);
+        player.chessClock?.disable();
         this.game.emit('onPlayerEliminated', { player, reason });
 
         // Certain processes only happen if the game continues
@@ -253,6 +254,7 @@ class GameOverHandler {
         }
         const finishedAt = new Date();
         this.isGameOver = true;
+        this.game.stopClocks();
 
         if (winners.length === 0) {
             this.game.addAlert('info', 'Nobody wins the game');

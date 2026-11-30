@@ -133,6 +133,11 @@ class BaseCardSelector {
         return false;
     }
 
+    // For the client's prediction: { limit }, {} for no limit, { replace: true }, or undefined when it can't tell
+    selectionToggle() {
+        return undefined;
+    }
+
     /**
      * Returns whether adding the specified card to the current selection would
      * take the selector beyond the limits it imposes (be they the number of cards,

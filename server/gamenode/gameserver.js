@@ -33,6 +33,7 @@ class GameServer {
         this.games = {};
         this.pendingProblemReports = new WeakMap();
         this.sentStates = new WeakMap();
+        this.handledMessages = new WeakMap();
 
         this.protocol = 'https';
 
@@ -173,6 +174,11 @@ class GameServer {
         }
     }
 
+    removeGame(game) {
+        game.stopClocks();
+        delete this.games[game.id];
+    }
+
     closeGame(game) {
         for (let player of Object.values(game.getPlayersAndSpectators())) {
             if (player.socket) {
@@ -181,7 +187,7 @@ class GameServer {
             }
         }
 
-        delete this.games[game.id];
+        this.removeGame(game);
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -243,7 +249,7 @@ class GameServer {
         });
     }
 
-    sendGameState(game) {
+    sendGameState(game, onlyFor) {
         let sentStates = this.sentStates.get(game);
         if (!sentStates) {
             sentStates = new Map();
@@ -259,12 +265,18 @@ class GameServer {
         }
 
         for (const player of Object.values(players)) {
-            if (player.left || game.isDisconnected(player) || !player.socket) {
+            if (
+                player.left ||
+                game.isDisconnected(player) ||
+                !player.socket ||
+                (onlyFor && player.name !== onlyFor)
+            ) {
                 continue;
             }
 
             const board = game.getState(player.name);
             delete board.messages;
+            board.handledMessages = this.handledMessages.get(player.socket) ?? 0;
             const state = snapshotGameState(board);
             const messages = game.gameChat.messages;
             const sent = sentStates.get(player.name);
@@ -333,7 +345,7 @@ class GameServer {
             player.left = true; // So they don't get game state sent after the /rematch command is issued
         }
 
-        delete this.games[game.id];
+        this.removeGame(game);
     }
 
     onStartGame(pendingGame) {
@@ -394,7 +406,7 @@ class GameServer {
         game.failedConnect(username);
 
         if (game.isEmpty()) {
-            delete this.games[game.id];
+            this.removeGame(game);
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }
@@ -417,7 +429,7 @@ class GameServer {
             player.socket.leaveChannel(game.id);
         }
 
-        delete this.games[gameId];
+        this.removeGame(game);
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -436,7 +448,7 @@ class GameServer {
         }
 
         ioSocket.on('ping', (cb) => {
-            if (typeof cb === 'function') cb();
+            if (typeof cb === 'function') cb(Date.now());
         });
 
         var game = this.findGameForUser(ioSocket.request.user.username);
@@ -495,7 +507,7 @@ class GameServer {
 
         if (!socket.tIsClosing) {
             if (game.isEmpty()) {
-                delete this.games[game.id];
+                this.removeGame(game);
 
                 this.gameSocket.send('GAMECLOSED', { game: game.id });
             } else if (isSpectator) {
@@ -533,7 +545,7 @@ class GameServer {
         socket.leaveChannel(game.id);
 
         if (game.isEmpty()) {
-            delete this.games[game.id];
+            this.removeGame(game);
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }
@@ -550,12 +562,16 @@ class GameServer {
     }
 
     onGameMessage(socket, command, ...args) {
+        // Counted even when dropped, as the client counts every message it sends
+        this.handledMessages.set(socket, (this.handledMessages.get(socket) ?? 0) + 1);
+
         var game = this.findGameForUser(socket.user.username);
         if (!game) {
             return;
         }
 
         if (command !== 'leavegame' && !GameCommands.isCommand(command)) {
+            this.sendGameState(game, socket.user.username);
             return;
         }
 

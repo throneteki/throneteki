@@ -1,122 +1,68 @@
 import React from 'react';
-import { Radio, RadioGroup, Switch } from '@heroui/react';
-import Panel from '../Site/Panel';
-import { ActionWindows, CardSizeOptions } from '../../constants';
+import Group from '../Site/Group';
+import PhaseTrack from '../Site/PhaseTrack';
+import SettingSwitch from '../Site/SettingSwitch';
 
-const GameConfiguration = ({
-    isSpectating,
-    actionWindows,
-    keywordSettings,
-    promptDupes,
-    hideInterrupts,
-    hideReactions,
-    cardSizeSetting,
-    onKeywordSettingToggle,
-    onHideResponsesToggle,
-    onCardSizeSettingChange,
-    onActionWindowToggle,
-    onPromptDupesToggle
-}) => {
-    const windowsToRender = ActionWindows.map((window) => {
-        return (
-            <div key={window.name}>
-                <Switch
-                    onValueChange={(checked) =>
-                        onActionWindowToggle && onActionWindowToggle(window.name, checked)
-                    }
-                    name={'promptedActionWindows.' + window.name}
-                    isSelected={actionWindows[window.name]}
-                    isDisabled={isSpectating}
-                >
-                    {window.label}
-                </Switch>
-            </div>
-        );
-    });
+const GameConfiguration = ({ isSpectating, values, onChange }) => {
+    const setKeyword = (name) => (value) =>
+        onChange({ keywordSettings: { ...values.keywordSettings, [name]: value } });
 
     return (
-        <form>
-            <div className='flex flex-col gap-2 overflow-y-auto'>
-                <Panel title={'Action window defaults'}>
-                    <div className='grid sm:grid-cols-2 gap-2'>{windowsToRender}</div>
-                </Panel>
-                <Panel title={'Responses'}>
-                    <div className='flex flex-col gap-2'>
-                        <Switch
-                            onValueChange={(value) =>
-                                onHideResponsesToggle && onHideResponsesToggle('interrupts', value)
-                            }
-                            name='hideInterrupts'
-                            isSelected={hideInterrupts !== false}
-                            isDisabled={isSpectating}
-                        >
-                            {'Hide whether I have interrupts'}
-                        </Switch>
-                        <Switch
-                            onValueChange={(value) =>
-                                onHideResponsesToggle && onHideResponsesToggle('reactions', value)
-                            }
-                            name='hideReactions'
-                            isSelected={hideReactions !== false}
-                            isDisabled={isSpectating}
-                        >
-                            {'Hide whether I have reactions'}
-                        </Switch>
-                    </div>
-                </Panel>
-                <Panel title='Card Sizing'>
-                    <RadioGroup
-                        value={cardSizeSetting}
-                        onValueChange={(value) =>
-                            onCardSizeSettingChange && onCardSizeSettingChange(value)
-                        }
-                        orientation='horizontal'
-                    >
-                        {CardSizeOptions.map(({ name, label }) => (
-                            <Radio key={name} value={name}>
-                                {label}
-                            </Radio>
-                        ))}
-                    </RadioGroup>
-                </Panel>
-                <Panel title={'Other Settings'}>
-                    <div className='flex flex-col gap-2'>
-                        <Switch
-                            onValueChange={(value) =>
-                                onKeywordSettingToggle &&
-                                onKeywordSettingToggle('chooseOrder', value)
-                            }
-                            name='keywordSettings.chooseOrder'
-                            isSelected={keywordSettings.chooseOrder}
-                            isDisabled={isSpectating}
-                        >
-                            {'Choose order of keywords'}
-                        </Switch>
-                        <Switch
-                            onValueChange={(value) =>
-                                onKeywordSettingToggle &&
-                                onKeywordSettingToggle('chooseCards', value)
-                            }
-                            name='keywordSettings.chooseCards'
-                            isSelected={keywordSettings.chooseCards}
-                            isDisabled={isSpectating}
-                        >
-                            {'Ask before resolving challenge keywords'}
-                        </Switch>
-                        <Switch
-                            onValueChange={(value) =>
-                                onPromptDupesToggle && onPromptDupesToggle(value)
-                            }
-                            name='promptDupes'
-                            isSelected={promptDupes}
-                            isDisabled={isSpectating}
-                        >
-                            {'Prompt before using dupes to save'}
-                        </Switch>
-                    </div>
-                </Panel>
-            </div>
-        </form>
+        <div className='flex flex-col gap-7 pb-4'>
+            <Group
+                title='Action windows'
+                description='The game stops at the windows you choose to ask whether you want to act.'
+            >
+                <PhaseTrack
+                    idPrefix='game-window'
+                    value={values.actionWindows}
+                    isDisabled={isSpectating}
+                    onChange={(name, isSelected) =>
+                        onChange({ actionWindows: { ...values.actionWindows, [name]: isSelected } })
+                    }
+                />
+            </Group>
+            <Group title='Automation' description='Choices the game can make for you.'>
+                <SettingSwitch
+                    label='Choose order of keywords'
+                    hint='When you are first player, pick the order challenge keywords resolve in.'
+                    isSelected={!!values.keywordSettings?.chooseOrder}
+                    isDisabled={isSpectating}
+                    onValueChange={setKeyword('chooseOrder')}
+                />
+                <SettingSwitch
+                    label='Ask before resolving challenge keywords'
+                    hint='Pick which of your cards resolve each keyword, instead of all of them resolving automatically.'
+                    isSelected={!!values.keywordSettings?.chooseCards}
+                    isDisabled={isSpectating}
+                    onValueChange={setKeyword('chooseCards')}
+                />
+                <SettingSwitch
+                    label='Prompt before using dupes to save'
+                    hint='Otherwise a duplicate saves your card automatically.'
+                    isSelected={!!values.promptDupes}
+                    isDisabled={isSpectating}
+                    onValueChange={(promptDupes) => onChange({ promptDupes })}
+                />
+            </Group>
+            <Group
+                title='Hidden information'
+                description="Pause at windows where you could have a response, even when you don't, so your opponent can't tell what is in your hand."
+            >
+                <SettingSwitch
+                    label='Hide whether I have interrupts'
+                    isSelected={values.hideInterrupts !== false}
+                    isDisabled={isSpectating}
+                    onValueChange={(hideInterrupts) => onChange({ hideInterrupts })}
+                />
+                <SettingSwitch
+                    label='Hide whether I have reactions'
+                    isSelected={values.hideReactions !== false}
+                    isDisabled={isSpectating}
+                    onValueChange={(hideReactions) => onChange({ hideReactions })}
+                />
+            </Group>
+        </div>
     );
 };
 
