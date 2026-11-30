@@ -16,7 +16,6 @@ import {
 } from '../../redux/reducers/lobby';
 import { GameFormats } from '../../constants';
 import GameTypeMark from './GameTypeMark';
-import ThronesIcon from '../GameBoard/ThronesIcon';
 import UserAvatar from '../Site/UserAvatar';
 import CardImage from '../Images/CardImage';
 import CardHoverable from '../Images/CardHoverable';
@@ -31,8 +30,8 @@ const gameAge = (createdAt) => {
     }
 
     return minutes < 60
-        ? `${minutes} min`
-        : `${Math.floor(minutes / 60)} hr ${String(minutes % 60).padStart(2, '0')}`;
+        ? `${minutes}m`
+        : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 };
 
 const playersBySeat = (game) => Object.values(game.players).sort((a, b) => a.seatNo - b.seatNo);
@@ -148,63 +147,55 @@ const OpenGame = ({ game, canJoin, canWatch, isAdmin, onJoin, onWatch, onRemove 
 
 const Seat = ({ player, mirrored = false }) => {
     const agendas = player.agendas?.filter(Boolean) ?? [];
+    const cards = [player.faction, ...agendas].filter(Boolean);
+
+    const overlap = (index) => {
+        if (index === 0) {
+            return null;
+        }
+        if (index === 1) {
+            return mirrored
+                ? '-mr-5.25 sm:mr-1 lg:-mr-6 xl:mr-1'
+                : '-ml-5.25 sm:ml-1 lg:-ml-6 xl:ml-1';
+        }
+        return mirrored ? '-mr-5.25 sm:-mr-6' : '-ml-5.25 sm:-ml-6';
+    };
 
     return (
         <span
-            className={classNames('flex min-w-0 items-center gap-1.5 lg:gap-2.5', {
+            className={classNames('flex min-w-0 items-center gap-1.5 sm:gap-2.5', {
                 'flex-row-reverse': mirrored
             })}
         >
             <span
                 className={classNames(
-                    'relative flex min-w-[2.35rem] shrink-0 py-0.5 lg:w-[2.9rem]',
+                    'flex shrink-0 py-0.5 [--card-scale:0.45] sm:[--card-scale:0.55]',
                     { 'flex-row-reverse': mirrored }
                 )}
             >
-                {agendas.length > 0 ? (
-                    agendas.map((code, index) => (
-                        <span
-                            key={code}
-                            className={classNames(
-                                'relative',
-                                index > 0 && (mirrored ? '-mr-5' : '-ml-5')
-                            )}
-                            style={{ zIndex: agendas.length - index }}
-                        >
-                            <CardHoverable code={code}>
-                                <CardImage
-                                    code={code}
-                                    className='rounded-sm shadow-[0_1px_3px_var(--frame-shadow)] [--card-scale:0.45]'
-                                />
-                            </CardHoverable>
-                        </span>
-                    ))
-                ) : (
-                    <span className='w-[1.8rem]' />
-                )}
-                {player.faction && (
+                {cards.map((code, index) => (
                     <span
-                        className={classNames(
-                            'absolute flex items-center justify-center rounded-full',
-                            agendas.length > 0
-                                ? 'bottom-0 z-10 h-5 w-5 border border-gold-hair bg-panel text-[0.8rem]'
-                                : 'inset-y-0 w-[1.8rem] text-lg',
-                            agendas.length > 0
-                                ? mirrored
-                                    ? 'right-[1.05rem]'
-                                    : 'left-[1.05rem]'
-                                : mirrored
-                                  ? 'right-0'
-                                  : 'left-0'
-                        )}
+                        key={`${code}-${index}`}
+                        className={classNames('relative', overlap(index))}
+                        style={{ zIndex: cards.length - index }}
                     >
-                        <ThronesIcon icon={player.faction} />
+                        <CardHoverable code={code}>
+                            <CardImage
+                                code={code}
+                                className='rounded-sm shadow-[0_1px_3px_var(--frame-shadow)]'
+                            />
+                        </CardHoverable>
                     </span>
-                )}
+                ))}
             </span>
             <span className='truncate max-sm:text-sm' title={player.name}>
                 {player.name}
             </span>
+            <UserAvatar
+                username={player.name}
+                size='sm'
+                className='size-7 shrink-0 max-sm:hidden lg:max-xl:hidden'
+            />
         </span>
     );
 };
@@ -214,7 +205,7 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
     const isJoust = players.length === 2;
 
     return (
-        <li className='grid grid-cols-1 items-center gap-y-1.5 border-b border-gold-hair py-2.5 lg:col-span-4 lg:grid-cols-subgrid lg:px-1 lg:py-2.5'>
+        <li className='grid grid-cols-1 items-center gap-y-1.5 border-b border-gold-hair py-2.5 lg:col-span-3 lg:grid-cols-subgrid xl:col-span-4 lg:px-1 lg:py-2.5'>
             <div className='grid min-w-0 grid-cols-2 items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] gap-y-1.5 lg:gap-x-3'>
                 {players.map((player, index) => (
                     <React.Fragment key={player.name}>
@@ -237,6 +228,7 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
             <div className='min-w-0'>
                 <div className='flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 lg:flex-nowrap lg:justify-start lg:gap-2.5'>
                     <TypeAndFormat game={game} />
+                    <span className='hidden h-3.5 w-px shrink-0 bg-gold-line sm:block' />
                     <span className='max-w-full truncate text-sm text-ink-dim'>{game.name}</span>
                 </div>
                 <GameDetails
@@ -246,7 +238,7 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
                     className='mt-1 justify-center lg:justify-start'
                 />
             </div>
-            <span className='hidden text-xs tabular-nums text-ink-faint lg:block'>
+            <span className='hidden text-xs tabular-nums text-ink-faint xl:block'>
                 {gameAge(game.createdAt)}
             </span>
             {(isAdmin || canWatch) && (
@@ -391,7 +383,7 @@ const GameList = ({ gameFilter, games, onJoinOrWatch = () => true }) => {
             {inProgress.length > 0 && (
                 <section className='flex flex-col gap-2'>
                     <SectionHeading count={inProgress.length}>Being played</SectionHeading>
-                    <ul className='border-t border-gold-hair lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_4.5rem_max-content] lg:gap-x-4'>
+                    <ul className='border-t border-gold-hair lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_max-content] xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_4.5rem_max-content] lg:gap-x-4'>
                         {inProgress.map((game) => (
                             <GameInProgress key={game.id} game={game} {...handlers(game)} />
                         ))}
