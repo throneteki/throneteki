@@ -1,0 +1,236 @@
+.wrapper {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 48px;
+    bottom: 0;
+
+    overflow-y: auto;
+}
+
+:root {
+    /* The top and bottom safe areas; useAdaptivePage zeroes them where a browser reports ones the page never
+       reaches */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --chat-scrim: rgb(0 0 0 / 0.6);
+    --throneteki-card-width: 65px;
+    --throneteki-card-height: 91px;
+
+    --throneteki-card-lg-width: calc(var(--throneteki-card-width) * 1.4);
+    --throneteki-card-lg-height: calc(1.4 * var(--throneteki-card-height));
+
+    --throneteki-card-xl-width: calc(var(--throneteki-card-width) * 2);
+    --throneteki-card-xl-height: calc(var(--throneteki-card-height) * 2);
+
+    --throneteki-card-sm-width: calc(var(--throneteki-card-width) * 0.6);
+    --throneteki-card-sm-height: calc(var(--throneteki-card-height) * 0.6);
+
+    --scrollbar-width: 20px;
+
+    --attachment-offset: 10px;
+    --attachment-offset-lg: calc(var(--attachment-offset) * 1.4);
+    --attachment-offset-xl: calc(var(--attachment-offset) * 2);
+
+    --layer-cards: 10;
+}
+
+@media (orientation: landscape) {
+    :root[data-android-board] {
+        --safe-top: 0px;
+    }
+}
+
+/* Wrapped story cards slide in as you move between them */
+@keyframes wrapped-in {
+    from {
+        opacity: 0;
+        transform: translateY(2%);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+[data-rescaling] *:not(.overlay-root, .overlay-root *),
+[data-rescaling] *:not(.overlay-root, .overlay-root *)::before,
+[data-rescaling] *:not(.overlay-root, .overlay-root *)::after,
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+}
+
+html.card-dragging,
+html.card-dragging * {
+    cursor: grabbing !important;
+}
+
+[data-pile-top] .cursor-not-allowed {
+    cursor: inherit;
+}
+
+.card-body img {
+    -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+    .tap-target::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        translate: -50% -50%;
+    }
+}
+
+.under-target {
+    animation: under-arm 200ms ease-out;
+}
+@keyframes under-arm {
+    from {
+        opacity: 0;
+    }
+}
+[data-motion='off'] .under-target {
+    animation: none;
+}
+
+.chat-drawer {
+    position: relative;
+    width: 0;
+    transition-property: width, height;
+    transition-duration: 500ms;
+}
+.chat-drawer.chat-open {
+    width: calc(var(--ui-scale, 1) * 24rem);
+}
+.chat-body {
+    min-width: 24rem;
+}
+.chat-dim {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 299;
+    background: var(--chat-scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 500ms;
+}
+.chat-dim.chat-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+.chat-edge {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    z-index: 1;
+    pointer-events: none;
+}
+
+@media (max-width: 767px) {
+    .chat-drawer {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        z-index: 360;
+        width: auto;
+        height: 0;
+    }
+    .chat-drawer.chat-open {
+        width: auto;
+        height: 100%;
+    }
+    .chat-dim {
+        display: block;
+    }
+    .chat-body {
+        min-width: 0;
+    }
+    .chat-edge {
+        top: auto;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        height: 1px;
+    }
+}
+
+html[data-board-layout='narrow'],
+html[data-board-layout='short'] {
+    .chat-drawer {
+        position: absolute;
+        z-index: 360;
+        width: auto;
+    }
+    .chat-body {
+        min-width: 0;
+    }
+    .chat-edge {
+        top: auto;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        height: 1px;
+    }
+
+    .chat-dim {
+        display: none;
+    }
+    .chat-frame {
+        padding: max(0px, calc(var(--safe-top) - var(--board-chat-top, 0px)))
+            env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+        background: color-mix(in srgb, var(--panel) 95%, transparent);
+    }
+    .chat-drawer,
+    .chat-drawer.chat-open {
+        top: var(--board-chat-top, 0px);
+        left: 0;
+        right: 0;
+        height: max(0px, min(var(--visual-height, 100%), 100%) - var(--board-chat-top, 0px));
+        clip-path: inset(0);
+        transition-property: translate, clip-path;
+        transition-duration: 300ms;
+    }
+    .chat-drawer:not(.chat-open) {
+        translate: 0 -0.75rem;
+        clip-path: inset(0 0 100% 0);
+        visibility: hidden;
+        transition-property: translate, clip-path, visibility;
+        transition-delay: 0s, 0s, 300ms;
+    }
+}
+
+html[data-board-layout='short'] .chat-head {
+    padding-right: calc(var(--board-top-tools-width, 0px) / var(--ui-scale, 1) + 0.5rem);
+}
+
+html[data-motion='off'][data-board-layout] .chat-drawer,
+[data-motion='off'] .chat-drawer,
+[data-motion='off'] .chat-dim {
+    transition: none;
+}
+
+/* HeroUI's switches and checkboxes turn off touch gestures on their whole label, so a swipe that starts on one
+   cannot scroll the list it is in. Scrolling from them is let through: a scroll cancels the press, so it never
+   flips the switch. */
+label.touch-none:has(> input[type='checkbox']) {
+    touch-action: pan-x pan-y;
+}
+
+html.card-dragging.card-drop-refused,
+html.card-dragging.card-drop-refused * {
+    cursor: no-drop !important;
+}

@@ -768,7 +768,7 @@ From the review on 2026-11-17 (seventh batch):
       name saved before still reads as its scale, and moving a slider saves a number. A slider changes the size
       when it is let go, so a game is not refitted (and sent to the server) at each step of a drag.
 - [x] **R190 The previews ease between sizes (decided 2026-11-20)**: registered copies of the scales
-      (`--preview-card-scale`, `--preview-ui-scale`, in `index.css`) transition on the previews only, so the board
+      (`--preview-card-scale`, `--preview-ui-scale`, in `styles/board.css`) transition on the previews only, so the board
       itself still never animates a rescale. Off under reduced motion.
 - [x] **R191 The interface preview is the real bar and prompt (decided 2026-11-20)**: our avatar and name, the
       board's stat icons (power, gold, initiative, claim, reserve) through `StatDisplay`, and a phase-headed prompt
@@ -1976,7 +1976,7 @@ zoom, hold and move to drag.
 - [ ] **Not checked:** plot reveal and redeal into the hand tray. They need fixture steps of their own,
       or a real game.
 - [x] Text selection, the iOS long-press callout and image dragging are off across the adaptive board
-      and its sheets (`index.css`). The hold delay is unchanged (250ms, `holdToDrag`).
+      and its sheets (`styles/board.css`). The hold delay is unchanged (250ms, `holdToDrag`).
       **Judge on a real phone.**
 - [ ] **Not done:** performance on a mid-range phone. It needs a real device. Where to look:
       `useBoardLayout`'s and `useEqualPlayAreas`' `ResizeObserver`s during flips, and `ChipRows`'

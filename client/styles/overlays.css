@@ -1,0 +1,636 @@
+/* Overlay animations. The Continue fill runs even with motion off, as it shows when the overlay continues. */
+.overlay-dim {
+    animation: overlay-fade 300ms ease-out both;
+}
+.overlay-stamp {
+    animation: overlay-stamp 520ms cubic-bezier(0.3, 1.8, 0.5, 1) 450ms both;
+}
+.overlay-text {
+    animation: overlay-fade 350ms ease-out 350ms both;
+}
+/* An animation, not a transition: the entrance animation it replaces held their opacity, so a transition would have
+   nothing to start from and they would vanish at once */
+.overlay-leaving .overlay-text,
+.overlay-leaving .overlay-after,
+.overlay-leaving .overlay-pop {
+    opacity: 0;
+    animation: overlay-out 250ms ease-in;
+}
+@keyframes overlay-out {
+    from {
+        opacity: 1;
+    }
+}
+[data-motion='off'] .overlay-dim,
+[data-motion='off'] .overlay-stamp,
+[data-motion='off'] .overlay-text {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-dim,
+    .overlay-stamp,
+    .overlay-text {
+        animation: none;
+    }
+}
+@keyframes overlay-timer {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+@keyframes overlay-stamp {
+    from {
+        opacity: 0;
+        scale: 2.4;
+    }
+}
+@keyframes overlay-fade {
+    from {
+        opacity: 0;
+    }
+}
+.overlay-root {
+    animation: overlay-fade 250ms ease-out backwards;
+}
+.overlay-seal {
+    animation: overlay-seal 560ms 750ms both;
+}
+.overlay-thud {
+    animation: overlay-thud 300ms ease-out 1120ms both;
+}
+.overlay-ashen {
+    filter: grayscale(1) brightness(0.7);
+    animation: overlay-ashen 600ms ease-out 1120ms both;
+}
+@keyframes overlay-seal {
+    0% {
+        opacity: 0;
+        scale: 3.2;
+        animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+    }
+    66% {
+        opacity: 1;
+        scale: 0.9;
+        animation-timing-function: ease-out;
+    }
+    100% {
+        opacity: 1;
+        scale: 1;
+    }
+}
+@keyframes overlay-thud {
+    0% {
+        translate: 0 0;
+    }
+    30% {
+        translate: 0 0.35rem;
+        scale: 0.97;
+    }
+    65% {
+        translate: 0 -0.1rem;
+    }
+    100% {
+        translate: 0 0;
+    }
+}
+@keyframes overlay-ashen {
+    from {
+        filter: none;
+    }
+}
+[data-motion='off'] .overlay-seal,
+[data-motion='off'] .overlay-thud,
+[data-motion='off'] .overlay-ashen {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-seal,
+    .overlay-thud,
+    .overlay-ashen {
+        animation: none;
+    }
+}
+.overlay-fan-card {
+    transition:
+        margin 450ms cubic-bezier(0.25, 0.8, 0.3, 1),
+        rotate 450ms cubic-bezier(0.25, 0.8, 0.3, 1),
+        translate 250ms ease-out;
+}
+@media (hover: hover) {
+    .group:hover .overlay-fan-card {
+        translate: calc(var(--nudge, 0) * var(--card-scale, 1) * 0.3rem) 0;
+    }
+}
+/* Under a mouse, a gold outline round the whole arrangement of cards (its silhouette), fading in and out. No filter
+   when it is off, so the cards are not filtered all the while they animate; a filter fades from none smoothly. */
+.overlay-ring {
+    transition: filter 250ms ease-out;
+}
+@media (hover: hover) {
+    .group:hover .overlay-ring,
+    .group:focus-visible .overlay-ring {
+        filter: drop-shadow(2px 0 0 color-mix(in srgb, var(--gold) 90%, transparent))
+            drop-shadow(-2px 0 0 color-mix(in srgb, var(--gold) 90%, transparent))
+            drop-shadow(0 2px 0 color-mix(in srgb, var(--gold) 90%, transparent))
+            drop-shadow(0 -2px 0 color-mix(in srgb, var(--gold) 90%, transparent))
+            drop-shadow(0 0 8px color-mix(in srgb, var(--gold) 35%, transparent));
+    }
+}
+[data-motion='off'] .overlay-fan-card {
+    transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-fan-card {
+        transition: none;
+    }
+}
+
+.overlay-tie {
+    animation:
+        overlay-tie 350ms ease-out var(--tie-delay, 0ms) both,
+        var(--tie-end) 400ms ease-out var(--win-delay, 0ms) both;
+}
+.overlay-tie-won {
+    --tie-end: overlay-tie-won;
+}
+.overlay-tie-lost {
+    --tie-end: overlay-tie-lost;
+}
+@keyframes overlay-tie-won {
+    to {
+        box-shadow: 0 0 0 2px rgb(95 167 119);
+    }
+}
+@keyframes overlay-tie-lost {
+    to {
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 0%, transparent);
+    }
+}
+@keyframes overlay-tie {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 0%, transparent);
+    }
+    40% {
+        scale: 1.15;
+    }
+    100% {
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 80%, transparent);
+    }
+}
+.overlay-win {
+    animation: overlay-win 500ms ease-out var(--win-delay, 0ms) both;
+}
+@keyframes overlay-win {
+    to {
+        border-color: rgb(95 167 119);
+        background-color: rgb(16 185 129 / 0.3);
+        color: rgb(236 253 245);
+        box-shadow: 0 0 14px rgb(95 167 119 / 0.6);
+        scale: 1.1;
+    }
+}
+.overlay-lose {
+    animation: overlay-lose 500ms ease-out var(--win-delay, 0ms) both;
+}
+@keyframes overlay-lose {
+    to {
+        opacity: 0.55;
+    }
+}
+.overlay-strike {
+    animation: overlay-strike-dim 250ms ease-out var(--strike-delay, 0ms) both;
+}
+.overlay-strike::after {
+    content: '';
+    position: absolute;
+    left: -0.15em;
+    right: -0.15em;
+    top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 1px;
+    background: rgb(248 113 113);
+    box-shadow: 0 0 4px rgb(0 0 0 / 0.8);
+    transform-origin: left;
+    animation: overlay-strike 250ms ease-out var(--strike-delay, 0ms) both;
+}
+@keyframes overlay-strike {
+    from {
+        transform: scaleX(0);
+    }
+}
+@keyframes overlay-strike-dim {
+    to {
+        opacity: 0.6;
+    }
+}
+[data-motion='off'] .overlay-strike,
+[data-motion='off'] .overlay-strike::after {
+    animation-duration: 1ms;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-strike,
+    .overlay-strike::after {
+        animation-duration: 1ms;
+    }
+}
+.overlay-coin-toss {
+    animation: overlay-coin-toss 800ms var(--coin-delay, 0ms) both;
+}
+@keyframes overlay-coin-toss {
+    0% {
+        opacity: 0;
+        translate: 0 0;
+        scale: 0.6;
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+    }
+    8% {
+        opacity: 1;
+        scale: 1;
+    }
+    42% {
+        translate: 0 -7rem;
+        scale: 1.15;
+        animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    86% {
+        translate: 0 0;
+        scale: 1;
+    }
+    91% {
+        scale: 1.2;
+    }
+    100% {
+        opacity: 1;
+        translate: 0 0;
+        scale: 1;
+    }
+}
+.overlay-coin {
+    transform: rotateX(180deg);
+    animation: overlay-coin-spin 800ms cubic-bezier(0.25, 0.6, 0.45, 1) var(--coin-delay, 0ms) both;
+}
+@keyframes overlay-coin-spin {
+    0% {
+        transform: rotateX(0deg);
+    }
+    86%,
+    100% {
+        transform: rotateX(1980deg);
+    }
+}
+.overlay-coin-face {
+    animation: overlay-fade 120ms ease-out calc(var(--coin-delay, 0ms) + 690ms) both;
+}
+.overlay-coin-slam {
+    opacity: 0;
+    animation: overlay-coin-slam 450ms ease-out calc(var(--coin-delay, 0ms) + 690ms) forwards;
+}
+@keyframes overlay-coin-slam {
+    0% {
+        opacity: 0.9;
+        scale: 1;
+    }
+    100% {
+        opacity: 0;
+        scale: 2.2;
+    }
+}
+[data-motion='off'] .overlay-tie,
+[data-motion='off'] .overlay-win,
+[data-motion='off'] .overlay-lose,
+[data-motion='off'] .overlay-coin-toss,
+[data-motion='off'] .overlay-coin,
+[data-motion='off'] .overlay-coin-face {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+}
+[data-motion='off'] .overlay-coin-slam {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-tie,
+    .overlay-win,
+    .overlay-lose,
+    .overlay-coin-toss,
+    .overlay-coin,
+    .overlay-coin-face {
+        animation-duration: 1ms;
+        animation-delay: 0ms;
+    }
+    .overlay-coin-slam {
+        animation: none;
+    }
+}
+
+@property --relation-turn {
+    syntax: '<angle>';
+    inherits: false;
+    initial-value: 0deg;
+}
+.overlay-relation::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    padding: 2px;
+    background: conic-gradient(
+        from var(--relation-turn),
+        transparent 0deg 250deg,
+        var(--relation-glow) 320deg,
+        transparent 360deg
+    );
+    mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    animation: overlay-relation-run 900ms ease-in-out calc(var(--relation-delay, 0ms) + 150ms) both;
+}
+@keyframes overlay-relation-run {
+    0% {
+        opacity: 1;
+        --relation-turn: 0deg;
+    }
+    85% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        --relation-turn: 360deg;
+    }
+}
+.overlay-relation {
+    animation: overlay-relation-pulse 700ms ease-out calc(var(--relation-delay, 0ms) + 950ms) both;
+}
+@keyframes overlay-relation-pulse {
+    40% {
+        box-shadow: 0 0 14px 2px var(--relation-glow);
+    }
+}
+[data-motion='off'] .overlay-relation,
+[data-motion='off'] .overlay-relation::before {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-relation,
+    .overlay-relation::before {
+        animation: none;
+    }
+}
+
+.overlay-ember {
+    opacity: 0;
+    animation: overlay-ember linear infinite;
+}
+@keyframes overlay-ember {
+    0% {
+        translate: 0 0;
+        opacity: 0;
+    }
+    12%,
+    70% {
+        opacity: var(--ember-o, 0.6);
+    }
+    100% {
+        translate: var(--ember-x, 0) -100vh;
+        opacity: 0;
+    }
+}
+.overlay-sword {
+    transform-origin: 50px 50px;
+    transform: rotate(calc(var(--sword-side) * 45deg));
+    animation: overlay-sword-in 560ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes overlay-sword-in {
+    from {
+        opacity: 0;
+        transform: rotate(calc(var(--sword-side) * 110deg));
+    }
+}
+.overlay-swords {
+    opacity: 0.55;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gold) 35%, transparent));
+    animation:
+        overlay-fade 400ms ease-out both,
+        overlay-sword-glow 3.6s ease-in-out infinite;
+}
+@keyframes overlay-sword-glow {
+    50% {
+        opacity: 0.8;
+        scale: 1.04;
+        filter: drop-shadow(0 0 16px color-mix(in srgb, var(--gold) 70%, transparent));
+    }
+}
+[data-motion='off'] .overlay-ember {
+    display: none;
+}
+[data-motion='off'] .overlay-sword,
+[data-motion='off'] .overlay-swords {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-ember {
+        display: none;
+    }
+    .overlay-sword,
+    .overlay-swords {
+        animation: none;
+    }
+}
+
+.overlay-landed [data-fly] {
+    visibility: hidden;
+}
+[data-motion='off'] .overlay-root {
+    animation: none;
+}
+
+.overlay-toss {
+    animation: overlay-toss 620ms var(--toss-delay, 0ms) both;
+}
+@keyframes overlay-toss {
+    0% {
+        opacity: 0;
+        translate: var(--toss-x, 0) var(--toss-y, 40vh);
+        rotate: var(--toss-r, 0deg);
+        scale: 1.3;
+        filter: drop-shadow(0 2.5rem 1.25rem rgba(0, 0, 0, 0.5));
+        animation-timing-function: cubic-bezier(0.2, 0.65, 0.35, 1);
+    }
+    10% {
+        opacity: 1;
+    }
+    76% {
+        translate: 0 0;
+        rotate: 0deg;
+        scale: 0.95;
+        filter: drop-shadow(0 0.2rem 0.3rem rgba(0, 0, 0, 0.7));
+        animation-timing-function: ease-out;
+    }
+    100% {
+        opacity: 1;
+        translate: 0 0;
+        rotate: 0deg;
+        scale: 1;
+        filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+    }
+}
+.overlay-after {
+    animation: overlay-after 420ms ease-out var(--after-delay, 600ms) both;
+}
+@keyframes overlay-after {
+    from {
+        opacity: 0;
+        translate: 0 0.5rem;
+    }
+}
+.overlay-pop {
+    animation: overlay-pop 380ms cubic-bezier(0.3, 1.8, 0.5, 1) var(--after-delay, 600ms) both;
+}
+@keyframes overlay-pop {
+    from {
+        opacity: 0;
+        scale: 0.4;
+    }
+}
+.overlay-flip {
+    transform-style: preserve-3d;
+    animation: overlay-flip 560ms cubic-bezier(0.3, 1.35, 0.5, 1) var(--flip-delay, 500ms) both;
+}
+.overlay-flip-face {
+    backface-visibility: hidden;
+}
+.overlay-flip-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    transform: rotateY(180deg);
+}
+@keyframes overlay-flip {
+    0% {
+        transform: perspective(60rem) rotateY(180deg);
+    }
+    45% {
+        transform: perspective(60rem) rotateY(90deg) scale(1.08);
+    }
+    100% {
+        transform: perspective(60rem) rotateY(0deg);
+    }
+}
+.overlay-grow {
+    transform-origin: left;
+    animation: overlay-timer 800ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--after-delay, 600ms) both;
+}
+.overlay-quake {
+    animation: overlay-quake 380ms ease-out 1120ms both;
+}
+@keyframes overlay-quake {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+    15% {
+        translate: -0.4rem 0.3rem;
+    }
+    35% {
+        translate: 0.35rem -0.2rem;
+    }
+    55% {
+        translate: -0.2rem 0.15rem;
+    }
+    75% {
+        translate: 0.1rem 0;
+    }
+}
+.overlay-flash {
+    opacity: 0;
+    animation: overlay-flash 700ms ease-out 1120ms both;
+}
+@keyframes overlay-flash {
+    0% {
+        opacity: 0;
+    }
+    12% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+.overlay-crown {
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 60%, transparent))
+        drop-shadow(0 4px 6px rgb(0 0 0 / 0.6));
+    animation:
+        overlay-crown-in 620ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--after-delay, 700ms) both,
+        overlay-crown-bob 3.2s ease-in-out calc(var(--after-delay, 700ms) + 620ms) infinite;
+}
+@keyframes overlay-crown-in {
+    from {
+        opacity: 0;
+        translate: 0 -2.5rem;
+        scale: 1.8;
+        rotate: -24deg;
+    }
+}
+@keyframes overlay-crown-bob {
+    50% {
+        translate: 0 -0.3rem;
+    }
+}
+.overlay-glory {
+    background: radial-gradient(
+        circle,
+        color-mix(in srgb, var(--gold) 40%, transparent),
+        rgb(251 146 60 / 0.14) 40%,
+        transparent 66%
+    );
+    animation:
+        overlay-fade 900ms ease-out var(--after-delay, 700ms) both,
+        overlay-glory 3.6s ease-in-out calc(var(--after-delay, 700ms) + 900ms) infinite;
+}
+@keyframes overlay-glory {
+    50% {
+        opacity: 0.6;
+        scale: 1.06;
+    }
+}
+.overlay-dimmed {
+    filter: grayscale(0.7) brightness(0.55);
+    animation: overlay-dimmed 700ms ease-out var(--after-delay, 700ms) both;
+}
+@keyframes overlay-dimmed {
+    from {
+        filter: none;
+    }
+}
+[data-motion='off'] .overlay-toss,
+[data-motion='off'] .overlay-after,
+[data-motion='off'] .overlay-pop,
+[data-motion='off'] .overlay-flip,
+[data-motion='off'] .overlay-grow,
+[data-motion='off'] .overlay-quake,
+[data-motion='off'] .overlay-flash,
+[data-motion='off'] .overlay-crown,
+[data-motion='off'] .overlay-glory,
+[data-motion='off'] .overlay-dimmed {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .overlay-toss,
+    .overlay-after,
+    .overlay-pop,
+    .overlay-flip,
+    .overlay-grow,
+    .overlay-quake,
+    .overlay-flash,
+    .overlay-crown,
+    .overlay-glory,
+    .overlay-dimmed {
+        animation: none;
+    }
+}

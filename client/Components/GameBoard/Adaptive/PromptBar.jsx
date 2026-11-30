@@ -38,7 +38,7 @@ const LogText = ({ entry, hurry, onHold }) => {
             return;
         }
         const over = text.scrollWidth - box.clientWidth;
-        // Set on the element, not in state, so the line is not drawn again as it fades (.log-fade in index.css)
+        // Set on the element, not in state, so the line is not drawn again as it fades (.log-fade in board.css)
         const fade = (edge, on) => box.toggleAttribute(`data-fade-${edge}`, on);
         fade('start', false);
         fade('end', over > 1);

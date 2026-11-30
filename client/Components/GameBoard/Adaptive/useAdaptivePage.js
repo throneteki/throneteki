@@ -25,7 +25,7 @@ export const useAdaptivePage = (active) => {
         }
         // In full screen on Android the page runs under the camera cut-out, and the top safe area is the cut-out's
         // height. Portrait keeps clear of it, the top bar's background filling it; landscape lets the board run
-        // under it (index.css)
+        // under it (page.css)
         const android = /Android/.test(navigator.userAgent);
         if (android) {
             html.dataset.androidBoard = '';

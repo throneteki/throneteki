@@ -33,8 +33,9 @@ These make the site look like a generic template. Don't use them:
 
 ## Tokens
 
-The tokens are set in [client/index.css](../client/index.css). Each one names a role, not a colour:
-`@theme inline` maps the class names (`text-gold`, `bg-panel`) to variables, and the theme blocks
+The site's CSS is in [client/styles/](../client/styles/), imported in order by `client/index.css`. The
+tokens are in `theme.css` and `tokens.css`. Each one names a role, not a colour: `@theme inline` in
+`theme.css` maps the class names (`text-gold`, `bg-panel`) to variables, and the theme blocks
 (`.dark` and `.light`) set their values, along with HeroUI 3's (`--accent`, `--field-*`, `--focus`,
 `--link`). Both blocks have the same names, so components never change with the theme. Players pick
 the theme under Profile, Appearance (dark, light or their device's); it is kept on the device.
@@ -94,7 +95,7 @@ beside an outlined game action, a breathing gold ring round a card you can choos
 `accent`, `action` and `select` are gold in the dark theme, but are their own tokens so a theme
 can set them apart: gold text on white is too faint to read, for one.
 
-The values above are the dark theme's; the light theme's are in `index.css`. The game board's surface keeps them in every theme: see
+The values above are the dark theme's; the light theme's are in `tokens.css`. The game board's surface keeps them in every theme: see
 [Exceptions](#exceptions).
 
 Faction colours (`baratheon` to `tyrell`) and challenge colours (`military`, `intrigue`, `power`)
