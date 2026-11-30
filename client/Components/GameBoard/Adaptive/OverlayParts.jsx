@@ -33,8 +33,6 @@ export const OverlayButton = ({ primary = false, disabled = false, onPress, chil
     </button>
 );
 
-// The board softened and darkened behind an overlay, most in the middle where its text is, so the board's detail
-// does not show through the text. It blocks the board underneath.
 export const OverlayBackdrop = ({ major = false }) => (
     <div
         className={classNames(

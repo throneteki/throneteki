@@ -18,10 +18,8 @@ import NavItem from './NavItem';
 import NavDropdown from './NavDropdown';
 import { boardNavbarStore, useAdaptiveLayoutMode } from '../../boardLayoutStore';
 
-// overBoard: shown over a phone's board (BoardNavBar), which stays while its menu is open
 const NavBar = ({ overBoard = false }) => {
     const dispatch = useDispatch();
-    // The adaptive board has its own game menu in our stats bar, with the spectators, conceding and leaving
     const boardHasMenu = !!useAdaptiveLayoutMode();
     const { user } = useSelector((state) => state.auth);
     const {

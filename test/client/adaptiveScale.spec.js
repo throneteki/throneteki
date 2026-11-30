@@ -260,7 +260,6 @@ describe('room for the rows', function () {
     const rem = 16;
     const cardHeight = 5.6 * rem;
     const rows = 4 * 1.1 * cardHeight;
-    // What the layouts draw besides the rows in play, as measured on the board
     const drawn = {
         narrow: ({ card, pile, hand }, ui) =>
             174 * ui + 91 + rows * card + (2 * pile + hand) * cardHeight,

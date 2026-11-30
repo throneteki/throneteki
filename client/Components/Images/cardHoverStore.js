@@ -15,7 +15,6 @@ const subscribe = (listener) => {
 
 export const cardHoverStore = {
     getState: () => state,
-    // No preview is shown while another card is being carried
     suppress: (value) => {
         suppressed = value;
         if (value && state !== empty) {

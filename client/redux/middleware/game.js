@@ -92,7 +92,6 @@ const gameMiddleware = (store) => {
     let gameState;
     let resyncing = false;
     let lag = 0;
-    // Once the player has left, nothing they send is answered, so none of it is waited on
     let left = false;
 
     const later = (callback) => (lag > 0 ? setTimeout(callback, lag / 2) : callback());
@@ -104,9 +103,7 @@ const gameMiddleware = (store) => {
     // The card clicked last, while its click is unanswered: a second click on it would land on the board the
     // first one leaves behind
     let lastClick;
-    // What the message being sent is predicted to do, shown before it goes so no answer can come first
     let prediction;
-    // Whether the message being sent is a click the board shows does nothing, so it is not waited on (serverWait)
     let quiet = false;
 
     const emitGame = (...args) => {
@@ -309,7 +306,6 @@ const gameMiddleware = (store) => {
             return;
         }
 
-        // Judged on the board as shown, with what is already predicted on it
         prediction = predictionFor(
             action,
             store.getState().lobby.currentGame,
@@ -342,7 +338,6 @@ const gameMiddleware = (store) => {
                 store.getState().auth.user
             );
             prediction = [prediction, press];
-            // Waited on exactly when it is pressed, so the press and "Waiting for server" go together
             quiet = !press;
             const seq = emitGame(GameMessage.CardClicked, action.payload, promptId());
             lastClick = { uuid: action.payload, seq };

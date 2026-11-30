@@ -22,7 +22,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { cardBoxClass, cardWidth } from '../../cardScale';
 import { registerPile } from '../../flip';
 
-// A pile's action in a sheet, as a quiet button
 const PileAction = ({ menuItem, onPress }) => (
     <button
         type='button'
@@ -101,7 +100,6 @@ const CardPile = ({
 
     const topCardHasAction = !!(topCard?.selectable || topCard?.canPlay);
 
-    // Where piles open in sheets, every pile that can be opened is listed in them, to go to from any other
     const popupHost = useContext(PopupHostContext);
     const usesSheets = popupHost === 'sheet';
     const openRef = useRef(null);
@@ -265,7 +263,6 @@ const CardPile = ({
 
         const popupClass = classNames('box-content flex flex-col overflow-hidden');
 
-        // The pile's actions are pills, as the sheet's own chips are
         const retPopupMenu = popupMenu?.length > 0 && (
             <div
                 data-pile-actions=''
@@ -329,7 +326,6 @@ const CardPile = ({
         owner
     ]);
 
-    // A sideways card is laid out as an upright one, so the area is held to the height of a sideways card
     const retCardCount = cardCount || (cards ? cards.length : 0);
     const rise = showDepth ? pileRise(retCardCount) : undefined;
     const areaStyle = useMemo(
@@ -361,11 +357,8 @@ const CardPile = ({
         [shownTopCard, hiddenTopCard, selected, hiddenUuid, hiddenUnselectable]
     );
 
-    // A pile with cards to choose in it, while they are not on show, breathes as a card to choose does; a top card
-    // that can be chosen already does
     const pileChoose = hasSelectable && !showPopup && !retTopCard?.selectable;
 
-    // The card under the top one is drawn too, so it is already there when the top card is taken away
     const nextCard = cards
         ? topCard
             ? cards.find((card) => card.uuid !== topCard.uuid)

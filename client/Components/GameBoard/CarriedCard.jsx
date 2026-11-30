@@ -14,11 +14,8 @@ const stackOf = (uuid) => document.querySelector(`[data-flip="${CSS.escape(uuid)
 const stripOf = (stack) =>
     [...stack.children].find((child) => child.querySelector(':scope > .underneath'));
 
-// One card width at the board's card size, in pixels
 const cardUnit = () => (cardScaleOf(document.documentElement) ?? 1) * remSize();
 
-// Where a card placed underneath this stack will lie. The cards underneath are drawn after the card and its
-// attachments, peeking out below the last of them, each a sixth of a card further right than the one before.
 const underneathSpot = (stack, carriedUuid) => {
     const unit = cardUnit();
     const width = 4 * unit;
@@ -44,7 +41,6 @@ const underneathSpot = (stack, carriedUuid) => {
     };
 };
 
-// The stack is drawn again above the carried card, so it shows tucked beneath as it will lie once dropped
 const coverWith = (stack) => {
     const rect = stack.getBoundingClientRect();
     const cover = stack.cloneNode(true);
@@ -61,7 +57,6 @@ const coverWith = (stack) => {
     return cover;
 };
 
-// The card follows the pointer straight from pointer events, so layout changes while dragging cannot offset it
 const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale, rectRef }) => {
     const ref = useRef(null);
     const pointer = useRef(start);
@@ -99,8 +94,6 @@ const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale,
         const glide = motionOff()
             ? 'none'
             : `translate ${tuckTime}ms ease-out, scale ${tuckTime}ms ease-out, rotate ${tuckTime}ms ease-out`;
-        // A knelt card is carried on its side; cards underneath lie upright, so it is turned to stand up.
-        // Scaled and turned about its centre, so the card is moved to where its centre will be.
         const sideways = grab.width > grab.height;
         const fit = spot.width / (sideways ? grab.height : grab.width);
         const left = spot.left + (spot.width - grab.width) / 2;
@@ -118,7 +111,6 @@ const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale,
         tucked.current = true;
 
         return () => {
-            // Dropped here, the stack keeps covering the card until the server puts it underneath
             if (dragStore.ghostTarget() === 'underneath') {
                 cover.querySelector('.under-target')?.remove();
                 dragStore.holdCover(cover);
@@ -153,7 +145,6 @@ const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale,
                 '--card-scale': scale
             }}
         >
-            {/* Turned face down while it shows where it would go under a card, as it will lie there */}
             <div
                 className='relative'
                 style={{

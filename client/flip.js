@@ -17,8 +17,6 @@ export const flipConfig = {
 
 const plotDeckPrefix = 'plots:';
 
-// Cards are measured from the board's flight layer when it scrolls as a whole, so a scroll moves no card; else the
-// screen. Measured once per pass.
 let originNow = null;
 const boardOrigin = () => {
     if (!originNow) {
@@ -42,7 +40,6 @@ const rectOf = (el) => {
     return fromScreen({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
 };
 
-// Cards go into and come off the top of a pile, which stands above the pile's outline when it is deep
 const topOfPile = (el) => {
     const rect = rectOf(el);
     const stack = el.querySelector('[data-pile-stack]');
@@ -53,7 +50,6 @@ const topOfPile = (el) => {
     return rect;
 };
 
-// Everything that makes up a card on the table, so it can all be animated together
 const surfaceOf = (el) =>
     el.querySelector('[data-flip-slot] > [data-card-surface]') ||
     el.querySelector(':scope > [data-card-surface]');
@@ -61,18 +57,15 @@ const slotOf = (el) => el.querySelector('[data-flip-slot]') || (surfaceOf(el) &&
 const overlaysOf = (el) => [
     ...(slotOf(el)?.querySelectorAll(':scope > [data-card-overlay]') ?? [])
 ];
-// The body is what turns over: the face, its shadow and anything printed on it
 const bodyOf = (el) => surfaceOf(el)?.querySelector(':scope > [data-card-body]');
 const imageOf = (body) => body?.querySelector(':scope > [data-card-face] > img');
 
-// Cards in an open popup are left to the board, except one just dropped into it, which lands there
 let landInPopup = null;
 
 export const setLandInPopup = (uuid) => {
     landInPopup = uuid;
 };
 
-// clone: copy each card's body; only the "before" pass needs it (a card that is gone flies as its copy)
 const measureCards = (root = document, clone = true) => {
     const cards = new Map();
     root.querySelectorAll('[data-flip]').forEach((el) => {
@@ -114,7 +107,6 @@ const measureDecks = (root = document) => {
     return decks;
 };
 
-// How much bigger a card is at one end of its flight than the other, when they are drawn at different sizes
 const sizeBetween = (from, to) => {
     const ratio = from?.scale && to?.scale ? from.scale / to.scale : 1;
     return Math.abs(ratio - 1) < 0.01 ? undefined : ratio;
@@ -122,7 +114,6 @@ const sizeBetween = (from, to) => {
 
 const centre = (rect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 
-// Each end of a flight has a place, angle and face: differing faces turn the card over, differing angles rotate it
 export const changeBetween = (from, to, back = cardImageSrc('cardback')) => {
     const turnsOver = !!from.face && !!to.face && from.face !== to.face;
     // A facedown plot is an upright back laid sideways, so a plot turning facedown does not rotate
@@ -144,7 +135,6 @@ const isWide = (rect) => !!rect && rect.width > rect.height;
 const turnOf = ({ turnFrom, turnNode, turnTo, reveal }) =>
     turnFrom ? { turnFrom, turnNode, turnTo, reveal } : {};
 
-// A card that changes angle turns about its middle, so the two middles are what line up
 const aboutCentre = (fromSlot, to) => {
     const from = centre(fromSlot);
     const middle = centre(to.slot);
@@ -155,7 +145,6 @@ const aboutCentre = (fromSlot, to) => {
     };
 };
 
-// A card carried back to its place leaves the attachments and duplicates on it where they are
 const alone = (was, now) =>
     was.solo && now.holdsCards
         ? { ...now, el: now.slotEl, left: now.slot.left, top: now.slot.top }
@@ -163,7 +152,6 @@ const alone = (was, now) =>
 
 const planMove = (uuid, was, arrived, change, config) => {
     const now = alone(was, arrived);
-    // A card in the same element kneels and stands by itself; only one that changed element is turned here
     const turned = was.el !== now.el && change.rotate !== 0;
     const places = {
         old: { left: was.left, top: was.top },
@@ -196,7 +184,6 @@ const planMove = (uuid, was, arrived, change, config) => {
     return { type: 'move', uuid, el: now.el, dx, dy, rotate: 0, travel: change.travel, ...places };
 };
 
-// A card moving inside a holder that stays put (a duplicate put on it) slides alone; what the holder carries moves itself
 const slotShift = (uuid, was, now, config) => {
     if (!was.slot || !now.slot || now.slotEl === now.el) {
         return null;
@@ -227,13 +214,11 @@ const returnedToDeck = (was, decks) => {
     return deck ? { ...deck, source: 'draw deck' } : null;
 };
 
-// Whether the card itself is wider than tall (a plot), whatever angle it is lying at
 const liesSideways = (rect, rot) => {
     const upright = ((rot || 0) / 90) % 2 === 0;
     return upright ? rect.width > rect.height : rect.height > rect.width;
 };
 
-// How a card rests in a pile it is not drawn in: facedown in a hidden pile, at the pile's angle if it has one
 const restingIn = (pile, was, back) => {
     const hidden = pile.hidden ?? pile.source === 'draw deck';
     const knowsAngle = pile.sideways !== undefined && pile.width !== undefined && !!was.slot;
@@ -248,7 +233,6 @@ const restingIn = (pile, was, back) => {
     };
 };
 
-// A card drawn or revealed starts as it lies in its deck: upright and facedown
 const lyingIn = (deck, now, back) => ({
     source: null,
     rot: deck.width === undefined ? now.rot || 0 : 0,
@@ -273,7 +257,6 @@ export const planFlip = ({
         if (was) {
             const change = changeBetween(was, now, back);
             const move = planMove(uuid, was, now, change, config);
-            // A card put under a pile's top card, or underneath a card on the board, stays under it all the way
             const under =
                 (!!now.underOf && before.get(now.underOf)?.source === now.source) ||
                 (now.source === 'underneath' && !now.inPopup);
@@ -324,7 +307,6 @@ export const planFlip = ({
     }
 
     for (const [uuid, was] of before) {
-        // A card that was being carried has no element left, but can still be shown from its face
         const gone = was.el ? !was.el.isConnected : !!was.faceNode;
         if (after.has(uuid) || !gone) {
             continue;
@@ -376,7 +358,6 @@ export const planFlip = ({
     return relativeToParents(plan, after, config);
 };
 
-// Cards attached to or under another card ride along with it, so only their own extra movement is animated
 const relativeToParents = (plan, after, config) => {
     const leads = new Map(plan.filter((item) => item.uuid).map((item) => [item.uuid, item]));
     return plan.filter((item) => {
@@ -394,7 +375,6 @@ const relativeToParents = (plan, after, config) => {
     });
 };
 
-// Cards moving together go one after another, with the last one landing no later than maxSequence
 export const sequenceStep = (count, config = flipConfig) =>
     count > 1
         ? Math.min(config.sequenceStep, (config.maxSequence - config.duration) / (count - 1))
@@ -415,7 +395,6 @@ const byOldPlace = (a, b) => {
     return Math.abs(rows) > sameRow ? rows : a.old.left - b.old.left;
 };
 
-// Cards going to the same pile move deepest first, so the card that ends on top lands last
 const stackTopLast = (items) => {
     const sources = new Set(
         items.filter((item) => item.type === 'ghost').map((item) => item.toSource)
@@ -439,7 +418,6 @@ const stackTopLast = (items) => {
 const dot = (a, b) => a.x * b.x + a.y * b.y;
 const offset = (from, to) => ({ x: to.left - from.left, y: to.top - from.top });
 
-// A card that stays in its area shifts when a card leaves it or arrives in it
 const causesShift = (traveller, shifter) => {
     const shift = offset(shifter.old, shifter.now);
     if (
@@ -457,7 +435,6 @@ const causesShift = (traveller, shifter) => {
     );
 };
 
-// Cards put back into the deck together leave a pause for the shuffle before anything is drawn
 export const holdAfterReturns = (plan, config = flipConfig) =>
     plan.filter((item) => item.returning).length > 1 ? config.duration + config.shuffleGap : 0;
 
@@ -511,7 +488,6 @@ let ignored = null;
 let dropOrigin = null;
 const piles = new Map();
 
-// Cards a board overlay moves itself (the plots it reveals); the board leaves their next move alone
 const claimed = new Set();
 export const claimFlights = (uuids) => {
     uuids.forEach((uuid) => claimed.add(uuid));
@@ -521,7 +497,6 @@ export const setFlipIgnored = (uuid) => {
     ignored = uuid;
 };
 
-// The place a card was let go, as measured on the screen
 export const setDropOrigin = (origin) => {
     dropOrigin = origin?.rect ? { ...origin, rect: fromScreen(origin.rect) } : origin;
 };
@@ -531,7 +506,6 @@ export const registerPile = (id, entry) => {
     return () => piles.delete(id);
 };
 
-// A pile's fixed top card (the revealed plot) stays above anything moving in or out of the pile
 const isCovered = (source) =>
     [...piles.values()].some(
         (entry) => entry.source === source && entry.covered && entry.el.isConnected
@@ -560,12 +534,10 @@ const findPile = (uuid) => {
 
 let holdUntil = 0;
 
-// The board settling when it first appears should not animate
 export const holdFlip = (milliseconds) => {
     holdUntil = Math.max(holdUntil, performance.now() + milliseconds);
 };
 
-// Set while a board overlay shows: it animates what changed, so the board must not
 let paused = false;
 export const setFlipPaused = (value) => {
     paused = value;
@@ -578,7 +550,6 @@ export const motionOff = () =>
 
 let drawHoldUntil = 0;
 
-// How long until drawing may start after cards were put back into the deck
 export const drawHoldRemaining = () => Math.max(0, drawHoldUntil - performance.now());
 
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
@@ -607,7 +578,6 @@ export const captureCards = () => {
     pending = cards;
 };
 
-// A card made up here, not by the board, is given the same body the board gives its cards
 const bodyAround = (face) => {
     const body = document.createElement('div');
     body.dataset.cardBody = '';
@@ -646,7 +616,6 @@ const getHost = (behind, area) => {
     return hosts[name];
 };
 
-// A flying card keeps its size on the board (rect.scale), placed in its layer where it was
 const detach = (el, rect, behind = false, area = null) => {
     const host = getHost(behind, area);
     const origin = host.getBoundingClientRect();
@@ -658,7 +627,6 @@ const detach = (el, rect, behind = false, area = null) => {
     host.appendChild(el);
 };
 
-// Removed when the animation finishes or is cancelled (a later update cancels running flights)
 const whenOver = (animation, done) => animation.finished.then(done, done);
 
 // Only animations that end: a card also runs its own endless ones (a loading spinner, a pulsing ring)
@@ -667,7 +635,6 @@ const endingAnimations = (el) =>
         .getAnimations({ subtree: true })
         .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime));
 
-// Everything on the card moves together: the card with its shadow, and the counters and badges on it
 const originOf = (slot, part) =>
     `${slot.clientWidth / 2 - part.offsetLeft}px ${slot.clientHeight / 2 - part.offsetTop}px`;
 
@@ -698,11 +665,8 @@ const animateCard = (el, frames, options) => {
     }
 };
 
-// A card turns over across its shorter side, as by hand: a plot turns top over bottom
 export const turnAxis = ({ width, height }) => (width > height ? 'X' : 'Y');
 
-// A card turns over like a real one: the old face turns edge-on, then the new face turns up. The surface turns, so
-// its ring turns with it, and the faces swap while it is edge-on.
 const spin = (outgoing, incoming, { delay, duration }) => {
     const shape = incoming.clientWidth ? incoming : outgoing;
     const axis = turnAxis({ width: shape.clientWidth, height: shape.clientHeight });
@@ -728,7 +692,6 @@ const spin = (outgoing, incoming, { delay, duration }) => {
     return outgoing.animate(shown(1, 0), { duration, delay, fill: 'both' });
 };
 
-// Counters and badges are not part of the face, so they drop out while the card is edge-on
 const fadeOverlays = (el, { delay, duration }) =>
     overlaysOf(el).forEach((part) =>
         part.animate(
@@ -742,13 +705,11 @@ const fadeOverlays = (el, { delay, duration }) =>
         )
     );
 
-// A copy of a card on the board showing this face (including what is drawn when its image fails)
 const shownBody = (src) =>
     [...document.querySelectorAll('[data-card-body]')]
         .find((body) => imageOf(body)?.getAttribute('src') === src)
         ?.cloneNode(true);
 
-// A card face made from nothing but its image, with the same body around it as the board gives a card
 const builtBody = (src, like) => {
     const body = like.cloneNode(false);
     const face = document.createElement('div');
@@ -764,7 +725,6 @@ const builtBody = (src, like) => {
     return body;
 };
 
-// Whether an image is drawn upright (a card back, a character) or on its side (a plot), when that is known
 const isPortrait = (src) => {
     if (src === cardImageSrc('cardback')) {
         return true;
@@ -777,7 +737,6 @@ const isPortrait = (src) => {
         : undefined;
 };
 
-// The card's face at the other end of its move, laid on its side if drawn the other way round, so never stretched
 const bodyFor = (src, like) => {
     const body = shownBody(src) || builtBody(src, like);
     const width = like.clientWidth;
@@ -795,10 +754,8 @@ const bodyFor = (src, like) => {
     return holder;
 };
 
-// A card back shaped like the given card body
 export const cardBackLike = (like) => bodyFor(cardImageSrc('cardback'), like);
 
-// How long until the cards in an element have finished turning over and moving
 export const flipRemaining = (el) =>
     Math.max(
         0,
@@ -811,7 +768,6 @@ export const flipRemaining = (el) =>
             )
     );
 
-// A card that is leaving turns to the face it will show where it is going
 const turnAway = (el, { to, delay, duration }) => {
     const outgoing = bodyOf(el);
     const incoming = outgoing && bodyFor(to, outgoing);
@@ -824,7 +780,6 @@ const turnAway = (el, { to, delay, duration }) => {
     fadeOverlays(el, { delay, duration });
 };
 
-// The card already shows its new face, so the old one is put back on top just to be turned away
 const turnFace = (el, { from, node, delay, duration }) => {
     const incoming = bodyOf(el);
     if (!incoming) {
@@ -856,7 +811,6 @@ const rise = [{ scale: 1 }, { scale: 1.08, offset: 0.5 }, { scale: 1 }];
 const highlightFade = 220;
 const glowLength = 520;
 
-// A highlight would show the card is flat while it flies or turns, so it waits until it lands, then fades in
 const landHighlight = (el, { delay, duration, reveal = false }) => {
     const surface = surfaceOf(el);
     if (!surface) {
@@ -878,8 +832,6 @@ const landHighlight = (el, { delay, duration, reveal = false }) => {
     }
 };
 
-// A card turning where it lies keeps its ring. Only one without a ring flashes when revealed, as the flash replaces
-// the ring.
 const turnHighlight = (el, { delay, duration, reveal = false }) => {
     const surface = surfaceOf(el);
     if (reveal && surface && getComputedStyle(surface).boxShadow === 'none') {
@@ -887,7 +839,6 @@ const turnHighlight = (el, { delay, duration, reveal = false }) => {
     }
 };
 
-// The card rises while it turns, and a reveal flashes
 const turnInPlace = ({ el, turnFrom, turnNode, delay, reveal }) => {
     const duration = flipConfig.turnDuration;
     turnFace(el, { from: turnFrom, node: turnNode, delay, duration });
@@ -895,7 +846,6 @@ const turnInPlace = ({ el, turnFrom, turnNode, delay, reveal }) => {
     turnHighlight(el, { delay, duration, reveal });
 };
 
-// A card knelt or stood rises a little as it turns
 export const pulseCard = (slot) => {
     if (!slot || motionOff()) {
         return;
@@ -904,7 +854,6 @@ export const pulseCard = (slot) => {
     animateCard(slot, { card: rise }, { id: 'kneel', duration: 380, easing: 'ease-in-out' });
 };
 
-// The card is lifted off the table while it travels, then lands with a small settle
 const liftCard = (el, { delay, duration, toSource, liftedFrom }) => {
     const frames = liftFrames({ uuid: el.dataset.flip, toSource, fromSource: liftedFrom });
     animateCard(el, frames, {
@@ -919,7 +868,6 @@ const liftCard = (el, { delay, duration, toSource, liftedFrom }) => {
 const slapTotal = slapConfig.move + slapConfig.settle;
 const slapShare = slapConfig.move / slapTotal;
 
-// The card lands on the table: a bounce and a settle on top of the move
 const bounceCard = (el, { delay, toSource, liftedFrom }) => {
     const frames = slapFrames({ uuid: el.dataset.flip, toSource, fromSource: liftedFrom });
     animateCard(el, frames, {
@@ -931,7 +879,6 @@ const bounceCard = (el, { delay, toSource, liftedFrom }) => {
     });
 };
 
-// A fast move that stops suddenly, then holds still while the card bounces
 const slapKeyframes = (item) => {
     const frames = keyframesFor(item);
     const end = frames[frames.length - 1];
@@ -962,7 +909,6 @@ const buildGhost = ({ uuid, faceNode, rot }, rect) => {
     return el;
 };
 
-// A pile's label stays hidden while cards fly into it, and fades in once the last has settled on top
 const labelFade = 450;
 const labelHolds = new WeakMap();
 const labelOf = (el) =>
@@ -1003,7 +949,6 @@ const animateGhost = (item) => {
         item;
     const el = item.el ?? buildGhost(item.built, rect);
     detach(el, rect, item.behind, item.area);
-    // The card is in the air until it is gone, so it never shows a highlight
     surfaceOf(el)?.style.setProperty('box-shadow', 'none');
     if (origin) {
         el.style.transformOrigin = `${origin.x}px ${origin.y}px`;
@@ -1021,7 +966,6 @@ const animateGhost = (item) => {
         turnAway(el, { to: turnTo, delay, duration: slap ? slapConfig.move : duration });
     }
 
-    // The card ends at the angle it rests at in the pile, so a kneeling card stands as it goes
     const turn = (angle) => (rotate ? ` rotate(${angle}deg)` : '');
     const scaled = (scale) => (size ? ` scale(${scale})` : '');
     const start = { transform: `translate(0, 0)${turn(0)}${scaled(1)}` };
@@ -1067,15 +1011,12 @@ export const keyframesFor = (item) => {
         ];
     }
 
-    // A card that changes size scales from the top left corner, the corner dx and dy line up
     const origin = item.origin
         ? { transformOrigin: `${item.origin.x}px ${item.origin.y}px` }
         : item.size
           ? { transformOrigin: '0 0' }
           : {};
     const size = (scale) => (item.size ? ` scale(${scale})` : '');
-    // Attachments slide in at the level they come to rest, behind their card and the attachments already on it
-    // A card that lands under the top card of its pile stays under it all the way
     const level = item.nested ? String(item.z ?? 199) : item.travel ? '205' : '200';
     const lifted = { zIndex: item.under ? 'auto' : level };
     const start = {
@@ -1085,7 +1026,6 @@ export const keyframesFor = (item) => {
     };
     const end = { ...origin, transform: `translate(0, 0) rotate(0deg)${size(1)}`, ...lifted };
 
-    // A drawn card stays hidden until its turn, so the deck keeps showing its own top card
     return item.sequential
         ? [{ ...start, opacity: 0, offset: 0 }, { ...start, opacity: 1, offset: 0.001 }, end]
         : [start, end];
@@ -1094,8 +1034,6 @@ export const keyframesFor = (item) => {
 const restingLevel = 200;
 const landingPoint = 0.7;
 
-// In flight a card is lifted above the board, dropping to its resting level near its place, so it passes behind
-// cards above that place (those to its right in a hand)
 export const landingFrames = (item, point = landingPoint) =>
     item.type === 'move' && item.travel && !item.nested && !item.under
         ? [
@@ -1155,11 +1093,9 @@ const handOver = (copy, item, { duration, easing }) => {
     );
 };
 
-// Once every animation the card was given has ended
 const settledFlight = (el) =>
     Promise.allSettled(endingAnimations(el).map((animation) => animation.finished));
 
-// Cards in the air: when each is done with, when it lands, its copy (if any) and where it is headed
 const flights = new Map();
 const staleAfter = 3000;
 
@@ -1175,8 +1111,6 @@ const inFlight = () => {
     return new Set(flights.keys());
 };
 
-// A card in the air whose place moves (a hand closing up) is steered to the new place rather than jumping.
-// A copy that has already landed slides over in steerTime.
 const steerTime = 200;
 
 const steerFlights = (flying, after) => {

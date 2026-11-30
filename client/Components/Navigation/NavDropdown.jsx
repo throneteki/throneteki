@@ -11,7 +11,6 @@ import { boardNavbarStore } from '../../boardLayoutStore';
 const NavDropdown = ({ title, items, trigger, triggerLabel, onNavigate }) => {
     const dispatch = useDispatch();
     const [isOpen, setIsOpen] = useState(false);
-    // Over a phone's board, the navbar stays while it is open
     const id = useId();
     useEffect(() => {
         boardNavbarStore.set(id, isOpen);

@@ -1,5 +1,3 @@
-// Cards behave like physical cards on a table: they are lifted while they travel and land with a small settle
-
 const looseSources = ['discard pile', 'dead pile'];
 const maxTilt = 2;
 const maxLoose = 1.5;
@@ -12,11 +10,9 @@ const hash = (text = '') => {
     return value;
 };
 
-// The same card always gets the same angle, so nothing shifts when it is drawn again
 export const seededAngle = (seed, max) =>
     Math.round((((hash(seed) % 2001) - 1000) / 1000) * max * 100) / 100;
 
-// Cards in a discard or dead pile rest slightly askew, like a loosely stacked pile
 export const restingAngle = (uuid, source) =>
     looseSources.includes(source) ? seededAngle(uuid, maxLoose) : 0;
 
@@ -27,7 +23,6 @@ export const elevation = { table: 1, carried: 1.1 };
 
 export const sizeAt = (source) => elevation[source] ?? elevation.table;
 
-// A moving card starts where it was: on the table unless it was already being carried
 const pickedUp = (uuid, fromSource) => ({
     scale: sizeAt(fromSource),
     rotate: `${fromSource === 'carried' ? 0 : restingAngle(uuid, fromSource)}deg`,
@@ -36,7 +31,6 @@ const pickedUp = (uuid, fromSource) => ({
 
 export const landingImpact = (toSource) => (toSource === 'play area' ? 0.97 : 0.985);
 
-// Keyframes in linear time: picked up and tilted while travelling, a small dip as it is put down, then at rest
 export const liftFrames = ({ uuid, toSource, fromSource }) => {
     const tilt = seededAngle(uuid, maxTilt);
     const rest = `${restingAngle(uuid, toSource)}deg`;
@@ -67,7 +61,6 @@ export const liftFrames = ({ uuid, toSource, fromSource }) => {
     };
 };
 
-// Cards that land on the table slap down: a fast move that stops suddenly, then a bounce that settles
 export const slapConfig = { move: 230, settle: 300, easing: 'cubic-bezier(0.55, 0, 0.9, 0.45)' };
 
 export const slapsInto = (toSource) =>
@@ -80,7 +73,6 @@ const slapTilt = (uuid) => {
     return Math.abs(angle) >= 1.5 ? angle : angle < 0 ? -1.5 : 1.5;
 };
 
-// The table is seen from above, so a bounce is the card rising towards the viewer (growing) and settling back
 export const slapFrames = ({ uuid, toSource, fromSource, config = slapConfig }) => {
     const total = config.move + config.settle;
     const at = (share) => (config.move + share * config.settle) / total;

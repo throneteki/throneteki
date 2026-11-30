@@ -19,7 +19,6 @@ const WaitingChip = ({ className }) => (
     </div>
 );
 
-// Its own row above the prompt, growing in so the prompt slides down rather than jumps
 export const WaitingRow = ({ waiting, className }) => (
     <AnimatePresence initial={false}>
         {waiting && (

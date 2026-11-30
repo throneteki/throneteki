@@ -6,8 +6,6 @@ import { defaultLayout, sheetKeyOf, sheetStore, slideTime, useSheetState } from 
 const plotSources = ['plot deck', 'revealed plots'];
 const ignoreEvent = { preventDefault: () => {}, stopPropagation: () => {} };
 
-// A pile's part in its player's sheet (SheetHost): while open it asks to be shown, and draws its cards into the
-// sheet's body. The sheet draws the frame, so going from pile to pile only changes what is inside it.
 const BoardSheet = ({
     open,
     id,
@@ -25,7 +23,6 @@ const BoardSheet = ({
     const title = pileTitle ?? fullTitle;
     const closeRef = useRef(onCloseClick);
     closeRef.current = onCloseClick;
-    // seat: where the pile sits (its popup id), by which a desktop sheet's place is kept
     const details = { side, name, title, playerName, prompting, seat: id ?? side };
     const detailsRef = useRef(details);
     detailsRef.current = details;
@@ -38,7 +35,6 @@ const BoardSheet = ({
         if (!open) {
             return;
         }
-        // Shown once each time it opens; what it says about itself is kept up to date below
         sheetStore.show({
             id: sheetId,
             key,
@@ -54,7 +50,6 @@ const BoardSheet = ({
         }
     }, [open, sheetId, side, name, title, playerName, prompting]);
 
-    // Closed, the cards stay in the sheet while it slides away, unless another pile has taken it over
     const shownNow = open && active?.id === sheetId;
     const wasShown = useRef(false);
     const lingerTimer = useRef(null);

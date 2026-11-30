@@ -1,8 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { isTextEntry } from './useBoardLayout';
 
-// While the adaptive board shows, it draws under a phone's notch (padding itself clear) and the page cannot scroll,
-// pull to refresh or bounce
 export const useAdaptivePage = (active) => {
     useLayoutEffect(() => {
         if (!active) {

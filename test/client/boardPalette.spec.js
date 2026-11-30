@@ -1,9 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 
-// The board follows the site's colours and type (docs/design.md): Tailwind's default palette, HeroUI 2's greys, black
-// panel fills and all-capitals labels each have a site token or style instead. Counters and card placeholders are
-// coloured as game content, so they are left out.
 const boardDir = 'client/Components/GameBoard';
 const gameContent = ['Counter.jsx', 'CardSkeleton.jsx'];
 const offPalette = [
@@ -25,8 +22,6 @@ const sourceFiles = (dir) =>
                   : []
         );
 
-// The panels round the board follow the site's theme, so their tints come from the theme too (edge, quiet, panel)
-// rather than white or black, which only suit the dark surface
 const panels = [
     'Adaptive/chipClass.js',
     'Adaptive/GameMenu.jsx',

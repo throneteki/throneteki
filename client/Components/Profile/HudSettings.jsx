@@ -33,8 +33,6 @@ const useScreen = () => {
     return screen;
 };
 
-// The scales the board would draw at, worked out as the board works them out, against the room a board would have
-// in this window with nothing in play
 const previewScales = (hud, screen) => adaptiveScales(hud, estimateBoardMeasure(screen));
 
 const PreviewBox = ({ kind, style, children }) => (
@@ -76,7 +74,6 @@ const PromptPreview = () => (
     </div>
 );
 
-// Our player bar and a prompt, as the board draws them
 const InterfacePreview = () => {
     const username = useSelector((state) => state.auth.user?.username);
     const player = { user: { username }, stats: previewStats };
@@ -89,8 +86,6 @@ const InterfacePreview = () => {
     );
 };
 
-// The slider scales the fit to the screen. It moves freely while dragged, and the size is only changed once it is let
-// go, so a game is not refitted (and sent to the server) at every step.
 const SizeSlider = ({ kind, label, description, value, onChange, wontFit, preview }) => {
     const { min, max } = sliderRanges[kind];
     const saved = resolveHudSize(kind, value);
@@ -141,7 +136,6 @@ const SizeSlider = ({ kind, label, description, value, onChange, wontFit, previe
     );
 };
 
-// Shown on the slider whose size makes the cards' rows taller than the board
 const WontFit = ({ show }) => (
     <SettingReveal show={show}>
         <div
@@ -157,7 +151,6 @@ const WontFit = ({ show }) => (
     </SettingReveal>
 );
 
-// The board's own settings, in the profile
 const HudSettings = ({ value, onChange }) => {
     const update = (changes) => onChange && onChange({ ...value, ...changes });
     const overlays = overlaySettingsOf(value);

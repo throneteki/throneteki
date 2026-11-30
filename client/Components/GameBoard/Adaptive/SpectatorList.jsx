@@ -7,10 +7,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faEyeSlash, faSearch, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { touchCloseButton } from '../touchCloseButton';
 
-// From this many spectators the list can be searched
 export const searchFrom = 10;
 
-// Who is watching, in a line short enough for a menu row: up to two names, then how many more
 export const spectatorPreview = (spectators) => {
     const names = spectators.map((spectator) => spectator.name);
     if (names.length === 0) {
@@ -29,8 +27,6 @@ export const findSpectators = (spectators, search) => {
         : spectators;
 };
 
-// Every spectator by name, searchable once there are many. fill: takes the height it is given (the sheet) rather
-// than its own limit (the bar's popover).
 export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
     const [search, setSearch] = useState('');
     const shown = findSpectators(spectators, search);
@@ -81,8 +77,6 @@ export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
     );
 };
 
-// The list on its own sheet, from the game menu: rising from the bottom on a phone, in the middle on a larger screen.
-// onToggleMute: a player can mute the spectators' chat from it.
 export const SpectatorSheet = ({ isOpen, onOpenChange, spectators, muted, onToggleMute }) => (
     <Dialog
         isOpen={isOpen}

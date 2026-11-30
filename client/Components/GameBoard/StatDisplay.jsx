@@ -6,7 +6,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Constants } from '../../constants';
 import { faMinus, faPlus } from '@fortawesome/free-solid-svg-icons';
 
-// A stat's icon and value, with a small round - and + either side of it when it can be changed
 const StatDisplay = ({
     showControls = true,
     statCode,
@@ -45,7 +44,6 @@ const StatDisplay = ({
                     src={Constants.StatIconImagePaths[statCode]}
                     alt=''
                 />
-                {/* The value is sized from the icon's height (cqh), one ratio at every size */}
                 <div className='absolute inset-0 flex justify-center items-center @container-size'>
                     <p className='stat-value font-medium text-ink text-[53.3cqh] text-center select-none text-stroke-sm leading-[initial] [text-shadow:0_0_2px_#000,0_0_2px_#000,0_1px_3px_#000]'>
                         {statValue}

@@ -27,7 +27,6 @@ const PlayerBoard = ({
     useRenderCount('PlayerBoard');
     const draggedUuid = useHiddenDragUuid();
     const incomingType = useIncomingType(isDroppable ? 'play area' : null);
-    // Attachments that are not attached yet wait at the end of the characters
     const incomingRow =
         incomingType === 'attachment'
             ? 'character'
@@ -74,7 +73,6 @@ const PlayerBoard = ({
             }
         }
 
-        // A card that left play keeps its place until what it holds has left too
         for (const card of leftBehind) {
             const place = places.current.get(card.uuid);
             const type = place?.rowType ?? rowTypeOf(card);
@@ -135,10 +133,7 @@ const PlayerBoard = ({
 
     const renderRows = useCallback(
         (rows) => {
-            // Wrapping, a row too wide for the board carries on below instead of running off its edge
             if (overflow === 'inline') {
-                // Where height is short every row shares one line, with a thin rule between them; the area scrolls
-                // sideways. Characters come first on either side of the board.
                 const shown = rows
                     .filter((row) => row.length > 0)
                     .sort(

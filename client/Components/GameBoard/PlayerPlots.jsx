@@ -6,7 +6,6 @@ import classNames from 'classnames';
 import { AreaBackground } from './LabelledGameArea';
 import { cardWidth } from '../../cardScale';
 
-// The two piles overlap, so the one behind shows a strip of its top or bottom edge
 const plotOverlap = 'calc(var(--card-scale, 1) * -2.6rem)';
 
 const plotHeight = cardWidth;

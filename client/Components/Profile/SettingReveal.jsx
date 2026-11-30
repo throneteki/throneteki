@@ -2,8 +2,6 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useBrowserReducedMotion } from '../../motion';
 
-// A setting shown only for some choices opens out and fades in, and closes up as it goes, so those below slide
-// rather than jump. It is clipped only while it opens or closes.
 const SettingReveal = ({ show, children }) => {
     const reducedMotion = useBrowserReducedMotion();
 

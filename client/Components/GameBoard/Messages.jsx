@@ -25,7 +25,6 @@ const tokens = {
     gold: { className: 'h-3 w-3 inline mt-1', imageSrc: GoldImage }
 };
 
-// A game alert is a line of the log like any other, marked by its icon and coloured by how much it matters
 const alertStyles = {
     success: { icon: faCircleCheck, className: 'text-ink', iconClass: 'text-gold' },
     info: { icon: faCircleInfo, className: 'text-ink', iconClass: 'text-gold' },
@@ -67,7 +66,6 @@ const processKeywords = (message, compact) => {
         if (tokens[lowerToken]) {
             const tokenEntry = tokens[lowerToken];
 
-            // On one line of its own (compact) the image sits in the middle of the text, not on its baseline
             messages.push(
                 <span
                     key={`${token}-${i++}`}
@@ -271,9 +269,6 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
     );
 });
 
-// compact: each message as a line of text, its alerts inline rather than as rules and panels, for showing one
-// message on its own
-// arriveFrom: the index from which messages are new, and fade in
 const Messages = ({ messages, compact = false, arriveFrom = Infinity }) => {
     const username = useSelector((state) => state.auth.user?.username);
 

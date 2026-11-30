@@ -8,7 +8,6 @@ import { reconnectGameNow } from '../../../redux/reducers/game';
 import { navigate } from '../../../redux/reducers/navigation';
 import { Heading, OverlayBackdrop, OverlayButton } from './OverlayParts';
 
-// A blip the socket recovers from at once never shows
 export const lostShownAfter = 750;
 
 const causes = {
@@ -80,7 +79,6 @@ const ConnectionLost = () => {
     const now = useNow(!!lost);
     const shown = !!lost && now - lost.at >= lostShownAfter;
 
-    // Coming back online is the best moment to try, rather than waiting out the backoff
     useEffect(() => {
         if (lost && online) {
             dispatch(reconnectGameNow());

@@ -2,7 +2,6 @@ import { cardBackLike, drawHoldRemaining, flipConfig, flipRemaining, motionOff }
 
 export const shuffleConfig = { duration: 800, cards: 2, grow: 1.06, shake: 3 };
 
-// The deck comes a little closer to the viewer and shakes while it is shuffled
 export const deckFrames = (config = shuffleConfig) => {
     const at = (offset, x, rotate, scale = config.grow) => ({
         offset,
@@ -20,8 +19,6 @@ export const deckFrames = (config = shuffleConfig) => {
     ];
 };
 
-// A card under the top one turns half a circle where it lies, one after another and in opposite directions.
-// It is hidden under the top card before and after, so only its corners show while it turns.
 export const turnFrames = (index) => {
     const start = 0.1 + index * 0.25;
     const angle = index % 2 ? -180 : 180;
@@ -50,7 +47,6 @@ const playShuffle = (deck, delay = 0) => {
         return;
     }
 
-    // Cards turning face down as the deck is closed finish first, then the deck is shuffled
     const options = {
         duration: shuffleConfig.duration,
         delay: Math.max(delay, flipRemaining(deck)),
@@ -70,8 +66,6 @@ const playShuffle = (deck, delay = 0) => {
 
 const seen = new Map();
 
-// A deck that has been shuffled since the last update is shuffled on the board, once the cards put back
-// into it have landed
 export const playShuffles = (players) => {
     for (const player of Object.values(players ?? {})) {
         if (player.deckShuffles === undefined) {

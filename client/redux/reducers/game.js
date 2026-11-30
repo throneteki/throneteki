@@ -26,7 +26,6 @@ const gameSlice = createSlice({
             state.connected = false;
             state.lost = undefined;
         },
-        // The game socket dropped while a game was shown, rather than being closed by the client
         gameConnectionLost: create.preparedReducer(
             (reason, at = Date.now()) => ({ payload: { reason, at } }),
             (state, action) => {
@@ -135,7 +134,6 @@ export const {
     sendConcedeMessage
 } = gameSlice.actions;
 
-// Leaving a game we are still playing concedes it, so the player is asked first
 export const mustConfirmLeave = (game, user) =>
     !!user &&
     Object.values({ ...game.players, ...game.spectators }).some(

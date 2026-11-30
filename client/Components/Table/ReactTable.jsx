@@ -146,7 +146,6 @@ function ReactTable({
             <FontAwesomeIcon icon={faRefresh} />
         </Button>
     );
-    // Without buttons of its own, the list keeps refresh with its filters (phone) or its pages (desktop)
     const hasButtons = buttons.length > 0;
 
     const topContent = hasButtons && (

@@ -38,11 +38,8 @@ import {
     withLongText
 } from './boardFixtures';
 
-// A pretend game server's round trip (&lag=ms). The board shows what the real client predicts, and the pretend
-// server does it after this long.
 let devLag = 0;
 let devTruth;
-// A pretend dropped connection: retries fail, with a doubling delay, until it is regained or asked to reconnect
 let devRetry;
 const loseConnection = (dispatch) => {
     clearTimeout(devRetry);
@@ -106,7 +103,6 @@ const lagMiddleware = (store) => (next) => (action) => {
     return next(action);
 };
 
-// A store of its own, with no game server. flipMiddleware makes cards fly between zones, as in the real store.
 const createFixtureStore = () =>
     configureStore({
         reducer: { admin, api: apiSlice.reducer, auth, navigation, lobby, game },
@@ -117,7 +113,6 @@ const createFixtureStore = () =>
                 .concat(apiSlice.middleware)
     });
 
-// Enough spectators to test their count and list
 const crowdSize = 60;
 const watcher = (name) => ({ id: name, name, user: { username: name } });
 const buildFixture = ({ fixture, players, long, manual, spectate, crowd, limit, clocks }) => {
@@ -135,7 +130,6 @@ const buildFixture = ({ fixture, players, long, manual, spectate, crowd, limit, 
 
 const viewerOf = (spectate) => (spectate ? spectatorName : fixtureUsername);
 
-// The board expects a game before it first draws, as it has in a real game
 const loadFixture = (store, state, spectate) => {
     store.dispatch(
         setUser({
@@ -145,7 +139,6 @@ const loadFixture = (store, state, spectate) => {
         })
     );
     store.dispatch(receiveGameState(state, viewerOf(spectate)));
-    // With no server to ask, the card lookups (naming a card or a trait) search the scenario's own cards
     store.dispatch(apiSlice.util.upsertQueryData('getCards', undefined, cardsOf(state)));
 };
 
@@ -181,7 +174,6 @@ const setQuery = (values) => {
     window.history.replaceState(window.history.state, '', url);
 };
 
-// The board remembers the overlays shown in each game, and every scenario is the same game
 const forgetOverlays = () => {
     try {
         sessionStorage.removeItem('board-overlays:fixture');
@@ -199,7 +191,6 @@ const readOpen = () => {
     }
 };
 
-// Remembers where it is and whether it is open. Outside the page, as the overlays are, so it can be used over one.
 const ControlsPanel = ({ children }) => {
     const [open, setOpen] = useState(readOpen);
     const { panelRef, handleRef, keepInView } = useDragMove({
@@ -292,7 +283,6 @@ const Toggle = ({ label, checked, onChange }) => (
     </label>
 );
 
-// Also unchecked by the board's own "Reconnect now"
 const ConnectionToggle = () => {
     const dispatch = useDispatch();
     const lost = useSelector((state) => !!state.game.lost);
@@ -309,7 +299,6 @@ const selectClass = 'w-full min-w-0 rounded-md border border-white/15 bg-black p
 const buttonClass = 'rounded-md bg-white/10 px-2 py-1 text-left hover:bg-white/20';
 
 const playerCounts = ['2', '3', '4', '5', '6'];
-// Either side of how long the board waits before saying it is waiting (serverWait's waitingShownAfter)
 const lags = [
     ['0', 'None'],
     ['300', '0.3s'],
@@ -322,7 +311,6 @@ const toggles = [
     ['spectate', 'Spectate'],
     ['crowd', 'Crowd']
 ];
-// With neither, the board shows the time played
 const timerToggles = [
     ['limit', 'Time limit'],
     ['clocks', 'Chess clocks']
@@ -372,7 +360,6 @@ const MockBoard = () => {
         setQuery({ lag: lag === '0' ? undefined : lag });
     }, [lag]);
 
-    // Opens the board afresh, so the new state is not taken for a change in the current game
     const open = (next, spectate) => {
         forgetOverlays();
         predictions.reset();

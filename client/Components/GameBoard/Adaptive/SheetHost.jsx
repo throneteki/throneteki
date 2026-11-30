@@ -9,9 +9,7 @@ import { motionOff } from '../../../flip';
 import { pilesOf, sheetStore, slideTime, useSheetState } from './sheetStore';
 import { remSize } from '../../../cardScale';
 
-// Going from pile to pile: the body eases to the new pile's height as its cards fade in
 const resizeTime = 200;
-// A tap outside the sheets, which closes them: moved less than this (pixels), let go within this (ms)
 const tapSlop = 10;
 const tapTime = 500;
 
@@ -22,20 +20,13 @@ const chipFade = ({ start, end }) => {
     const mask = `linear-gradient(to right, ${start ? 'transparent' : 'black'} 0, black 1.25rem, black calc(100% - 1.25rem), ${end ? 'transparent' : 'black'} 100%)`;
     return { maskImage: mask, WebkitMaskImage: mask };
 };
-// How far a sheet must be pulled towards its edge, still moving that way, to close when let go
 const swipeDistance = 24;
-// Card sizes, in rem at a scale of 1, as CardTiledList lays them out
 const unit = { w: 4, h: 5.6, gap: 0.375 };
-// The list's padding on each side
 const paddingRem = 0.75;
-// Room kept between a sheet and its board's edges
 const margin = 8;
-// The header's height, near enough, for sizing the cards to what is left
 const headerPx = 36;
-// The most cards a row holds, however wide the sheet: sideways cards (plots), and upright ones
 const maxAcross = { sideways: 5, upright: 10 };
 
-// The cards' scale and columns for a sheet's room: one row in phone landscape (row), else as many columns as fit
 const sizeFor = ({ width, height }, row, rem) => {
     const free = width - paddingRem * 2 * rem;
     if (row) {
@@ -64,7 +55,6 @@ const boardOf = (sheet) =>
         ? document.querySelector(`[data-side][data-player="${CSS.escape(sheet.playerName)}"]`)
         : document.querySelector(`[data-side="${sheet.side}"]`);
 
-// Our sheet slides out from the bottom of everything that is ours: in portrait our hand's row lies below our board
 const handTrayBelow = (sheet, board) => {
     const tray =
         sheet.side === 'bottom' ? document.querySelector('[data-region="hand-tray"]') : null;
@@ -72,11 +62,9 @@ const handTrayBelow = (sheet, board) => {
     return rect && rect.top >= board.bottom - 2 ? rect : null;
 };
 
-// Whether the cards are scrolled fully towards the sheet's edge, so a swipe that way closes the sheet
 const scrolledToEdge = (body, fromTop) =>
     fromTop ? body.scrollTop + body.clientHeight >= body.scrollHeight - 1 : body.scrollTop <= 0;
 
-// The board's visible view, including what is behind the prompt
 const scrollRect = () =>
     document.querySelector('[data-board-scroll]')?.getBoundingClientRect() ?? {
         left: 0,
@@ -85,7 +73,6 @@ const scrollRect = () =>
         bottom: window.innerHeight
     };
 
-// The view less the prompt beside it, which sheets are sized to and placed in
 const viewRect = () => {
     const view = scrollRect();
     const box = { left: view.left, right: view.right, top: view.top, bottom: view.bottom };
@@ -103,7 +90,6 @@ const viewRect = () => {
     return box;
 };
 
-// Phone: how far a sheet reaches under the stats bar at its edge, so it seems to come out from behind it
 const underStats = (fromTop, view, edge) => {
     const stats = document
         .querySelector(`[data-sheet-edge="${fromTop ? 'top' : 'bottom'}"]`)
@@ -117,20 +103,15 @@ const underStats = (fromTop, view, edge) => {
     return edge >= view.bottom - 2 && stats.top >= view.bottom - 2 ? stats.bottom - edge : 0;
 };
 
-// Phone melee: how far the player's stats bar reaches over a sheet from its edge
 const seatBarCover = (fromTop, boardElement, edge) => {
     const bar = boardElement?.querySelector('[data-seat-bar]')?.getBoundingClientRect();
     return bar ? Math.max(0, fromTop ? bar.bottom - edge : edge - bar.top) : 0;
 };
 
-// Desktop: pulling the handle detachAt px (giving tugGive of the pull) floats the sheet; let go with its edge
-// against the board's, it docks again
 const detachAt = 64;
 const tugGive = 0.3;
 const popTime = 180;
 
-// Where each seat's sheet was left (localStorage): docked, its middle across the board (0 to 1); floating, its top
-// left corner
 const placeKey = (seat) => `sheet-place-${seat}`;
 const readPlace = (seat) => {
     try {
@@ -154,7 +135,6 @@ const writePlace = (seat, { dock, float }) => {
     }
 };
 
-// How much of a board can be seen across, and where its edges are
 const seenSpan = (sheet) => {
     const view = viewRect();
     const board = boardOf(sheet)?.getBoundingClientRect() ?? view;
@@ -168,7 +148,6 @@ const seenSpan = (sheet) => {
 
 const clampTo = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 
-// Where a floating sheet would dock, outlined while it touches its edge
 const DockHint = ({ spot, fromTop }) => (
     <div
         aria-hidden
@@ -181,7 +160,6 @@ const DockHint = ({ spot, fromTop }) => (
     />
 );
 
-// Whose piles these are: the avatar alone on a phone, with the name where there is room
 const PlayerTag = ({ player }) => (
     <span className='flex min-w-0 shrink-0 items-center gap-1.5' title={player}>
         <PlayerAvatar name={player} className='h-5 w-5 lg:h-6 lg:w-6' />
@@ -189,8 +167,6 @@ const PlayerTag = ({ player }) => (
     </span>
 );
 
-// A player's sheet: slides from their board's outer edge, centred on its visible part. Closes with its button, its
-// pile or (phones) a swipe; shrinks to its header while a card from it is carried.
 const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
     const row = mode === 'short';
     const phone = mode !== 'wide';
@@ -244,7 +220,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             }
             const rem = remSize();
             if (floatRef.current) {
-                // Floating, it may go anywhere over the game board, and is kept within it
                 const area = document.querySelector('[data-layout]')?.getBoundingClientRect() ?? {
                     left: 0,
                     top: 0,
@@ -260,7 +235,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                 });
                 frame.style.paddingTop = '';
                 frame.style.paddingBottom = '';
-                // No taller than the player's board, as it is docked
                 const span = seenSpan(sheet);
                 const tall = Math.min(area.height - margin * 2, span.bottom - span.top);
                 frame.style.maxWidth = `${area.width - margin * 2}px`;
@@ -306,7 +280,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             const seenBottom = Math.min(board.bottom, view.bottom);
             const edge = fromTop ? seenTop : seenBottom;
             const under = phone ? underStats(fromTop, view, edge) : 0;
-            // What a stats bar covers of the sheet, kept clear of its cards
             const covered = under + (phone ? seatBarCover(fromTop, boardElement, edge) : 0);
             const top = fromTop ? seenTop - under : seenTop;
             const height = Math.max(0, seenBottom - seenTop) + under;
@@ -316,7 +289,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             box.style.width = `${boardWidth}px`;
             box.style.top = `${top}px`;
             box.style.height = `${height}px`;
-            // Cut off only at the view's edges, so it runs on behind the prompt
             const seen = scrollRect();
             box.style.clipPath = `inset(0 ${Math.max(0, board.right - seen.right)}px 0 ${Math.max(0, seen.left - board.left)}px)`;
             const room = {
@@ -338,7 +310,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                 );
             }
             const width = frame.offsetWidth;
-            // Kept within the board, so a sheet stays at its nearest end as the board scrolls out of view
             const seenLeft = clampTo(view.left, board.left, board.right);
             const seenRight = clampTo(view.right, board.left, board.right);
             const middle = seenLeft + (dockRef.current ?? 0.5) * (seenRight - seenLeft);
@@ -392,7 +363,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         };
     }, [place, sheet]);
 
-    // Coming off its edge or docking again, the sheet glides from where it was to where it now is
     useLayoutEffect(() => {
         const from = popFrom.current;
         const frame = frameRef.current;
@@ -410,15 +380,12 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         );
     }, [floating]);
 
-    // Desktop: pulling the handle (or the header, away from its buttons) off the edge floats the sheet; a floating
-    // sheet is moved the same way, and docks when let go with its edge against the board's
     const dockSpotOf = useCallback(
         (frame) => {
             const { left, right, top, bottom } = seenSpan(sheet);
             const width = Math.min(frame.offsetWidth, right - left - margin * 2);
             const height = Math.min(frame.offsetHeight, bottom - top - margin);
             const rect = frame.getBoundingClientRect();
-            // It docks below or above where it floats, as near as the board allows
             const spotLeft = clampTo(
                 rect.left + rect.width / 2 - width / 2,
                 left + margin,
@@ -449,7 +416,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             const dx = moved.clientX - start.x;
             const dy = moved.clientY - start.y;
             if (!floatRef.current) {
-                // Docked, it slides along its edge with the pointer
                 const span = seenSpan(sheet);
                 if (span.right > span.left) {
                     const middle = rect.left + rect.width / 2 + dx;
@@ -500,8 +466,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         window.addEventListener('pointercancel', up);
     };
 
-    // The body is held to its cards' height, so a change of pile can ease from one height to the next. It only
-    // scrolls once settled, so no scroll bar shows while it eases.
     const bodyRef = useRef(null);
     const contentRef = useRef(null);
     const bindContent = useCallback(
@@ -544,8 +508,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             clearTimeout(settle);
         };
     }, []);
-    // ...and so does its width (except in phone landscape's single row, which is as wide as the board). The frame
-    // takes its cards' width at once; it is drawn from its last width to that, and checked again once there.
     useLayoutEffect(() => {
         const frame = frameRef.current;
         const content = contentRef.current;
@@ -593,7 +555,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         }
     }, [sheet.id]);
 
-    // A card picked up from the sheet is carried over the board, so the sheet gets out of its way
     const pressedInside = useRef(false);
     const dragSource = useDragSource();
     useEffect(() => {
@@ -605,7 +566,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         }
     }, [dragSource]);
 
-    // The open pile's chip is brought into view, however far along its player's piles it is
     useLayoutEffect(() => {
         const chips = chipsRef.current;
         const chip = chips?.querySelector('[data-current]');
@@ -620,7 +580,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         }
     }, [sheet.id, piles]);
 
-    // Which ends of the chips have more past them, to fade out there rather than cut off
     const [chipEdges, setChipEdges] = useState({ start: false, end: false });
     const readChipEdges = useCallback(() => {
         const chips = chipsRef.current;
@@ -786,7 +745,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             )}
             onPointerDown={startMove}
         >
-            {/* On a desktop the handle is taller, and wider, to take hold of with a mouse */}
             <div
                 className={classNames(
                     'mx-auto my-1 rounded-full bg-ink-faint transition-colors',
@@ -796,7 +754,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         </div>
     );
     const still = motionOff() || !!pull || held;
-    // In the board's own layers, so the prompt, stats and tools lie over it
     return (
         <>
             {dockSpot && <DockHint spot={dockSpot} fromTop={fromTop} />}
@@ -888,7 +845,6 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
     );
 };
 
-// The board's sheets: each player's open one, and any closing, until they have slid away
 const SheetHost = ({ mode }) => {
     const { sheets, piles } = useSheetState();
     const [leaving, setLeaving] = useState({});
@@ -929,8 +885,6 @@ const SheetHost = ({ mode }) => {
         return () => Object.values(pending).forEach(clearTimeout);
     }, []);
 
-    // Phones: a tap anywhere but a sheet closes the open sheets, and still does what it does there. Not a drag, a
-    // scroll or a hold to zoom, and not a pile (or a card's underneath badge), which opens and closes its own.
     const anyOpen = Object.keys(sheets).length > 0;
     const sheetsRef = useRef(sheets);
     sheetsRef.current = sheets;

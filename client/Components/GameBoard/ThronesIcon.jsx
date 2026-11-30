@@ -2,7 +2,6 @@ import React from 'react';
 import classNames from 'classnames';
 import { Constants } from '../../constants';
 
-// Where the font draws a glyph off the middle of its box, the nudge (in em) that centres it on a disc
 const discNudge = {
     military: '0.02em -0.028em',
     intrigue: '0.026em -0.069em',
@@ -76,7 +75,6 @@ const ThronesIcon = ({ className, icon, color, noSize = true, withBackground = f
         event: ''
     };
 
-    // A disc and its glyph are game art, drawn the same in either theme
     return (
         <span data-theme={withBackground ? 'dark' : undefined} className={wrapperClassName}>
             {withBackground && discNudge[icon] ? (

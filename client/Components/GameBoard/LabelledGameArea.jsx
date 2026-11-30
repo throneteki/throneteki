@@ -15,14 +15,12 @@ import { useSyncExternalStore } from 'react';
 import classNames from 'classnames';
 import { raisedStyle } from './PileDepth';
 
-// How areas show their label: 'full' on the area; 'inspect' (phones) only on a first tap on a stacked pile
 export const AreaLabelContext = createContext('full');
 
 const inspectTime = 2500;
 
 const nameOf = (label) => label.replace(/ \(\d+\)$/, '');
 
-// Only one pile is inspected at a time
 let inspecting = null;
 let inspectTimer = null;
 const listeners = new Set();
@@ -40,8 +38,6 @@ const subscribe = (listener) => {
 };
 const useInspecting = () => useSyncExternalStore(subscribe, () => inspecting);
 
-// A pile's name and count as a phone shows them when it is tapped. name: what to call it, when not its label.
-// opens: a second tap opens the pile, which it says beneath.
 export const InspectLabel = ({ label, count, name, opens = false }) => (
     <div className='flex flex-col items-center'>
         <div className='flex items-center gap-1.5 text-xs font-semibold'>
@@ -58,7 +54,6 @@ export const InspectLabel = ({ label, count, name, opens = false }) => (
 
 const edgeGap = 8;
 
-// The inspected pile's name, above it, or below it when there is no room above, and kept on the screen
 const InspectTip = ({ anchor, children }) => {
     const tipRef = useRef(null);
     const [place, setPlace] = useState(null);
@@ -94,7 +89,6 @@ const InspectTip = ({ anchor, children }) => {
     );
 };
 
-// An area's outline, with its cards' corners, and its name faintly behind where a card put there would go
 export const AreaBackground = ({ name, upright = false, className }) => {
     return (
         <div
@@ -120,8 +114,6 @@ export const AreaBackground = ({ name, upright = false, className }) => {
     );
 };
 
-// inspectable: a stacked pile shown by a first tap on phones. inspectSkip: tapped through as usual (its top card is
-// to be used). opens: a second tap opens the pile. slotLabel: the faint name behind the area, if not its label.
 const LabelledGameArea = forwardRef(function LabelledGameArea(
     {
         label,
@@ -148,7 +140,6 @@ const LabelledGameArea = forwardRef(function LabelledGameArea(
     const current = useInspecting();
     const shown = inspectMode && current?.key === key ? current : null;
 
-    // The next tap anywhere else puts the label away
     useEffect(() => {
         if (!shown) {
             return;

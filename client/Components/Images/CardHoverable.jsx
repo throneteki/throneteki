@@ -4,12 +4,8 @@ import { cardHoverStore, useCardHover } from './cardHoverStore';
 
 const isTouchLike = (state) => state.type === 'touch';
 
-// Every card that can be previewed, by its element, so a finger moved over it can preview it
 const previewable = new WeakMap();
 
-// Once a held finger shows a card, moving it over another card shows that one instead, which makes thin cards
-// (attachments tucked under a character) easy to look at. Moved off every card, the last one stays until the
-// finger lifts. The finger is held by the card it pressed, so where it is is asked of the page.
 let scrubbing = null;
 const stopScrubbing = () => {
     if (!scrubbing) {
@@ -25,7 +21,6 @@ const stopScrubbing = () => {
 const startScrubbing = (entry) => {
     stopScrubbing();
     const move = (event) => {
-        // A card being carried (manual mode) is not previewed
         if (document.documentElement.classList.contains('card-dragging')) {
             stopScrubbing();
             return;
@@ -34,7 +29,6 @@ const startScrubbing = (entry) => {
         if (!touch) {
             return;
         }
-        // The board stays put while the finger looks along it
         if (event.cancelable) {
             event.preventDefault();
         }
@@ -128,7 +122,6 @@ export const useCardHoverHandlers = ({ touchDelay = 0, code, notes, isDisabled }
                 if (isDisabled) {
                     return;
                 }
-                // While a finger looks along the cards, the preview is the finger's, not this card's
                 if (scrubbing) {
                     clearTimeout(holdTimeout.current);
                     return;
@@ -153,7 +146,7 @@ const CardHoverable = ({ touchDelay = 0, className, children, code, notes, isDis
     const wrapperClassName = useMemo(
         () =>
             classNames(className, {
-                'select-none': touchActive // Disables text selection on touch/pen devices, but not desktop
+                'select-none': touchActive
             }),
         [className, touchActive]
     );

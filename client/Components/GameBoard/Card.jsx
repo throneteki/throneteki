@@ -67,14 +67,12 @@ const CardView = ({
         setLastOrder(card.order);
     }
 
-    // A card shown or hidden by tapping it turns over, rather than its face simply changing
     const wasForcedFaceup = useRef(forceFaceup);
     useLayoutEffect(() => {
         if (wasForcedFaceup.current === forceFaceup) {
             return;
         }
         wasForcedFaceup.current = forceFaceup;
-        // The surface turns, not just the face, so the ring turns with it
         const surface = cardRef.current?.querySelector('[data-card-surface]');
         if (surface && !motionOff()) {
             surface.animate(
@@ -240,7 +238,6 @@ const CardView = ({
 
         const maxCards = 1 + (underneathCards.length - 1) / 6;
         return (
-            // Drawn as an attachment, at the bottom of the stack, which the other cards' zIndexes allow for
             <div className='relative card-attachment' style={{ zIndex: cardStackIndex-- }}>
                 <SquishableCardPanel
                     cards={underneathCards}
@@ -326,8 +323,6 @@ const CardView = ({
             return null;
         }
 
-        // Apart from the surface so it shows over the area's label, which the card stays under; shaped and turned as
-        // the card is. Kept once shown so it fades with its last number.
         return (
             <div
                 data-card-overlay=''
@@ -370,7 +365,6 @@ const CardView = ({
         );
     };
 
-    // One ring at a time, the most important first
     const getHighlightClass = () => {
         if (card.selected) {
             return 'ring-selected';
@@ -438,7 +432,6 @@ const CardView = ({
         [setNodeRef, previewRef]
     );
 
-    // Handles the rotating of knelt or horizontally placed vertical cards (eg. dead pile)
     const isRotated =
         !!card && ((card.type !== 'plot' && orientation === 'horizontal') || card.kneeled);
 
@@ -458,7 +451,6 @@ const CardView = ({
                 'brightness-[.75] saturate-[.5]':
                     card.unselectable ||
                     (card.canPlay === false && !card.selected && !card.selectable),
-                // A card that does something when clicked says so, even where it can also be dragged
                 'cursor-grabbing': isDragging,
                 'cursor-pointer': !isDragging && isInteractive,
                 'cursor-grab': !isDragging && !!listeners && !isInteractive,

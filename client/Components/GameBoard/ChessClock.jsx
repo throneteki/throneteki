@@ -63,8 +63,6 @@ const stateOf = ({ active, paused }, { timeLeft, delayLeft }) => {
     return delayLeft > 0 ? 'delay' : 'running';
 };
 
-// A player's chess clock, filled on their turn: the time, then its state's icon or the delay left, over a line that
-// drains with the delay. Every part keeps its width, so nothing moves as it counts.
 const ChessClock = ({ player, compact = false, className }) => {
     const minutes = useSelector((state) => state.lobby.currentGame?.chessClockTimeLimit);
     const fullDelay = useSelector((state) => state.lobby.currentGame?.chessClockDelay) || 0;

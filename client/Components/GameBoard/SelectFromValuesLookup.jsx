@@ -9,7 +9,6 @@ const SelectFromValuesLookup = (props) => {
             values={props.selectableValues}
             onValueSelected={props.onValueSelected}
             compact={props.compact}
-            // Room for the longest value and the list's arrow: most are a number of a digit or two
             width={`calc(${longest}ch + 3.5rem)`}
             placeholder={props.compact ? 'X' : 'Choose a value'}
         />

@@ -9,8 +9,6 @@ const piles = [
 ];
 const none = [];
 
-// A card that has left play can still hold attachments and duplicates until they leave too (for example
-// while the order to discard them in is chosen). They stay on the board, held by an empty place for the card.
 export const findLeftBehind = (cardPiles) => {
     const found = piles.flatMap((pile) =>
         (cardPiles?.[pile] || []).filter(

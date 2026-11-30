@@ -7,8 +7,6 @@ import { touchCloseButton } from './touchCloseButton';
 
 const changed = (a, b) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
 
-// This game's gameplay settings, kept aside as they are changed and applied together on Save, as the profile's are.
-// Closing without saving drops the changes. How the board looks is set in the profile.
 const GameConfigurationModal = ({
     isOpen,
     isSpectating,

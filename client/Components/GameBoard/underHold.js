@@ -1,6 +1,5 @@
 export const underHoldConfig = { delay: 500, tolerance: 6 };
 
-// The card in play under a point on the board, leaving out the card being carried and a card it already lies under
 export const cardInPlayAt = ({ x, y }, carriedUuid, root = document) => {
     const card = root.elementFromPoint(x, y)?.closest('[data-flip][data-flip-source="play area"]');
     if (!card || card.dataset.flip === carriedUuid) {
@@ -10,8 +9,6 @@ export const cardInPlayAt = ({ x, y }, carriedUuid, root = document) => {
     return alreadyUnder ? null : card.dataset.flip;
 };
 
-// A carried card held still over a card for a while is armed to go underneath it. Moving it, or moving onto
-// another card, disarms it and starts the wait again.
 export const createUnderHold = ({ onArm, config = underHoldConfig }) => {
     let held = { uuid: null, x: 0, y: 0 };
     let timer = null;

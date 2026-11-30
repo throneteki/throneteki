@@ -37,11 +37,8 @@ const pick = (all, name) => {
 
 const base = process.env.BOARD_URL || 'http://localhost:4000';
 const outDir = path.resolve('testoutput/board-shots');
-// The board holds animations while it first fills in, and staged arrivals deal the hand in
 const settleMs = 2200;
 
-// Anything on the page that scrolls, or is cut off where it should scroll: the page itself and every
-// element whose content is bigger than its box and that lets it scroll
 const findOverflow = () => {
     const results = [];
     const page = document.scrollingElement;
@@ -65,8 +62,6 @@ const findOverflow = () => {
             });
         }
     }
-    // The board never scrolls, so content too big for a region is cut off instead: report that too.
-    // Only where the region hides what spills out; spilling visibly over its neighbours is not cut off.
     const clipped = [];
     const hides = (value) => ['hidden', 'clip'].includes(value);
     for (const element of document.querySelectorAll('[data-layout], [data-region]')) {
@@ -92,7 +87,6 @@ const findOverflow = () => {
 const describeClip = (clip) =>
     `${clip.what}(${clip.axis} ${clip.content.join('x')} in ${clip.box.join('x')})`;
 
-// The dev server restarts when its files change, so a page that cannot be reached is tried again
 const load = async (page, url, attempts = 5) => {
     for (let attempt = 1; ; attempt++) {
         try {
@@ -109,7 +103,6 @@ const load = async (page, url, attempts = 5) => {
 
 const holding = process.argv.includes('--hold');
 
-// Holds a finger still on the first card in play, long enough for its preview, and shoots it
 const holdOnCard = async (page, file) => {
     const card = page.locator('.card-row [data-card-surface]').first();
     const box = (await card.count()) ? await card.boundingBox() : null;

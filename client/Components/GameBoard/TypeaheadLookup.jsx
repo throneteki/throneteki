@@ -3,8 +3,6 @@ import { Button } from '@heroui/react';
 import ComboField from '../Site/ComboField';
 import { chipClass } from './Adaptive/chipClass';
 
-// compact: on one line, the size of the prompt's other options, for a prompt bar with no room to spare, its input as
-// wide as width (CSS). placeholder: what to choose.
 const TypeaheadLookup = ({ onValueSelected, values, compact = false, width, placeholder }) => {
     const [selectedValue, setSelectedValue] = useState('');
 

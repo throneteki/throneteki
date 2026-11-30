@@ -21,7 +21,6 @@ const useFullscreen = () => {
     return full;
 };
 
-// Into and out of full screen, where the browser allows it (not iPhones, which keep it for videos)
 const FullscreenToggle = () => {
     const full = useFullscreen();
     if (!screenfull.isEnabled) {

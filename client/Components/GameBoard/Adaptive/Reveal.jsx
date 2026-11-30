@@ -3,8 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 const revealTime = 0.3;
 
-// Something that comes and goes in a row (a pile shown only at times) opens out and closes up, so whatever is
-// beside it slides over rather than jumping. It is clipped only while it opens or closes.
 const Reveal = ({ show, className, children }) => (
     <AnimatePresence initial={false}>
         {show && (

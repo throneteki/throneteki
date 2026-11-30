@@ -17,10 +17,6 @@ import { nameOf } from './followTarget';
 import { Heading, OverlayBackdrop, OverlayButton, zoom } from './OverlayParts';
 import { Constants } from '../../../constants';
 
-// The board's overlays: the game's start and end (major: wait for a button) and what happens in it (minor: continue
-// on a timer). Each shows once per game (kept in sessionStorage, so a refresh does not repeat it).
-
-// The game menu's View result: the end overlay again, played from the start
 const replayListeners = new Set();
 export const replayEndOverlay = () => replayListeners.forEach((listener) => listener());
 
@@ -61,7 +57,6 @@ const signature = (players, pick) =>
 const powerOf = (player) => player.stats?.totalPower ?? 0;
 const ui = (rem) => `calc(var(--ui-scale, 1) * ${rem}rem)`;
 
-// A stable tilt per card, so cards side by side are not in step
 const hashOf = (text) => {
     let hash = 0;
     for (const char of String(text)) {
@@ -72,8 +67,6 @@ const hashOf = (text) => {
 const tiltOf = (seed, base = 0, spread = 2.5) =>
     base + (((hashOf(seed) % 1000) / 999) * 2 - 1) * spread;
 
-// Players as the melee board seats them, from us at the bottom left round the table. Narrow screens have two to a
-// row (three rows for five or six).
 const seatRows = (list, everyone, portrait) => {
     const order = aroundTheTable(everyone[0], everyone).filter((player) => list.includes(player));
     if (order.length < 2 || (order.length === 2 && !portrait)) {
@@ -86,7 +79,6 @@ const seatRows = (list, everyone, portrait) => {
     const bottom = Math.floor(order.length / 2);
     return [order.slice(bottom).reverse(), order.slice(0, bottom)];
 };
-// Top row first: up to three in a row, more in two rows with the longer on top (two to a row when narrow)
 const orderedRows = (list, portrait = false) => {
     if (portrait && list.length > 2) {
         return Array.from({ length: Math.ceil(list.length / 2) }, (_, at) =>
@@ -101,7 +93,6 @@ const orderedRows = (list, portrait = false) => {
 };
 const columnsOf = (rows) => Math.max(1, ...rows.map((row) => row.length));
 
-// Centred rows of equal-share places, so long names truncate rather than push the rows apart
 const Rows = ({ rows, gap = 1.5, keyOf, render }) => {
     const columns = columnsOf(rows);
     const starts = rows.map((_, at) => rows.slice(0, at).reduce((sum, row) => sum + row.length, 0));
@@ -131,7 +122,6 @@ const Rows = ({ rows, gap = 1.5, keyOf, render }) => {
     );
 };
 
-// Which overlays to show, in turn, as the game reaches them
 const useOverlays = ({
     gameId,
     players,
@@ -187,9 +177,6 @@ const useOverlays = ({
         .join('|');
     const last = useRef(null);
     const before = last.current;
-    // The plot phase's reveal: every live player revealing a new plot at once (not a Rains scheme or a card's
-    // reveal). Seen as the board draws the new plots, so the board leaves them to the overlay. What was already the case
-    // when the board opened counts as seen.
     const revealed =
         enabled &&
         before &&
@@ -215,7 +202,6 @@ const useOverlays = ({
     });
 
     useEffect(() => {
-        // Until the game's players have arrived there is nothing to compare what changes against
         if (!enabled || players.length < 2) {
             return;
         }
@@ -225,7 +211,6 @@ const useOverlays = ({
         const before = last.current;
         last.current = { plots, plotOf, titles, eliminated, roundsEnded, initiativeRound };
         if (revealed) {
-            // Tells this reveal's initiative from the last one
             add({
                 key: revealKey,
                 minor: 'plots',
@@ -233,9 +218,7 @@ const useOverlays = ({
                 initiativeBefore: before?.initiativeRound
             });
         }
-        // What was already the case when the board opened has been seen
         if (before) {
-            // Someone leaving the table changes who is counted, not what was revealed
             const sameTable = eliminated === before.eliminated;
             if (sameTable && titles && titles !== before.titles) {
                 add({
@@ -284,7 +267,6 @@ const useOverlays = ({
             return rest;
         });
     }, [gameId]);
-    // Cards waiting for an overlay to show them: hidden on the board until it does
     const waiting = [...claiming, ...queue.slice(1).flatMap((overlay) => overlay.cards ?? [])];
     return { current, done, waiting };
 };
@@ -303,7 +285,6 @@ const still = () => document.hidden || motionSettingOff();
 const cardRound = 'rounded-[calc(var(--card-scale)*0.25rem)]';
 const cardShadow = `${cardRound} shadow-[0_8px_22px_rgba(0,0,0,0.7)]`;
 
-// A player's faction card with their agendas tucked behind, tossed in at toss ms, the agendas just after
 const agendaGap = 110;
 const agendasOf = (player) => (player.agendas || []).filter((agenda) => agenda?.code);
 const cardsOf = (player, toss) => {
@@ -323,8 +304,6 @@ const cardsOf = (player, toss) => {
         }))
     ];
 };
-// Where each card lies. Stacked: the faction in front, the agendas tucked behind it in a line, each a little askew.
-// Fanned: side by side in the same order, gap px apart (less than nothing where room is short, so they overlap).
 const cardWidthRem = 4;
 const placeStyle = (cards, place, fanGap) => {
     const card = cards[place];
@@ -338,7 +317,6 @@ const placeStyle = (cards, place, fanGap) => {
             '--nudge': 0
         };
     }
-    // --nudge: how far towards its fanned place a card leans under a mouse (overlay-fan-card)
     if (place === 0) {
         return {
             zIndex,
@@ -348,8 +326,6 @@ const placeStyle = (cards, place, fanGap) => {
             '--nudge': 0
         };
     }
-    // Every agenda at the same drop and nearly the same tilt, so they lie level with each other: a card tilted more
-    // lifts its corner higher
     return {
         zIndex,
         marginLeft: 'calc(var(--card-scale) * -2.6rem)',
@@ -358,8 +334,6 @@ const placeStyle = (cards, place, fanGap) => {
         '--nudge': place
     };
 };
-// fanRoom: px for the cards to fan out across, or nothing to keep them stacked
-// shadow false: the cards cast none of their own, where one is cast round the whole arrangement
 const PlayerCards = ({ player, out = false, scale, toss, fanRoom, shadow = true, className }) => {
     const cards = cardsOf(player, toss);
     const look = shadow ? cardShadow : cardRound;
@@ -397,7 +371,6 @@ const PlayerCards = ({ player, out = false, scale, toss, fanRoom, shadow = true,
     );
 };
 
-// The width of an element, kept up to date
 const useWidth = (ref) => {
     const [width, setWidth] = useState(0);
     useLayoutEffect(() => {
@@ -414,10 +387,6 @@ const useWidth = (ref) => {
     return width;
 };
 
-// A player's place at the start or end: their cards and name. With agendas, pressing it fans the cards out side by
-// side (fanned, onFan; one player's at a time), and again stacks them; under a mouse a gold outline round the cards
-// says so. fanRoom: px the fanned cards may take. crown: the winner's crown over the cards and a glow behind them,
-// from crown ms. fade: the cards dim from fade ms (a loser's). children: what shows under the name.
 const Seat = ({
     player,
     you,
@@ -443,7 +412,6 @@ const Seat = ({
                             className='overlay-glory pointer-events-none absolute left-1/2 top-1/2 -z-10 aspect-square w-[180%] -translate-x-1/2 -translate-y-1/2 rounded-full'
                             style={after(crown)}
                         />
-                        {/* Set on the front card's top edge (a card is 4rem across at scale 1), a little askew */}
                         <Crown
                             className='overlay-crown pointer-events-none absolute z-20'
                             style={{
@@ -460,7 +428,6 @@ const Seat = ({
                     className={classNames({ 'overlay-dimmed': fade !== undefined })}
                     style={fade !== undefined ? after(fade) : undefined}
                 >
-                    {/* The ring outlines the cards themselves, so their shadow is cast outside it */}
                     <div className='[filter:drop-shadow(0_8px_14px_rgba(0,0,0,0.7))]'>
                         <div className={classNames({ 'overlay-ring': fans })}>
                             <PlayerCards
@@ -507,7 +474,6 @@ const Seat = ({
     );
 };
 
-// An avatar and a name, which shortens to fit the room it has; avatar false where a larger one is shown already
 const Name = ({ player, size = 1.1, you = false, avatar = true, className, style }) => (
     <div
         className={classNames('flex min-w-0 max-w-full items-center', className)}
@@ -533,7 +499,6 @@ const Name = ({ player, size = 1.1, you = false, avatar = true, className, style
     </div>
 );
 
-// Continue, filling as its time runs out (starting after delay ms), when it is pressed for you
 const ContinueButton = ({ seconds, delay = 0, onContinue }) => {
     const wait = still() ? 0 : delay;
     useEffect(() => {
@@ -556,7 +521,6 @@ const ContinueButton = ({ seconds, delay = 0, onContinue }) => {
     );
 };
 
-// Cards that come out of the board and go back when the overlay ends (sized as the card, not its tilted outline)
 const flyBetween = (element, target, reverse) => {
     const from = element.getBoundingClientRect();
     const to = target?.getBoundingClientRect();
@@ -600,7 +564,6 @@ const useFlights = (rootRef) => {
     );
 };
 
-// A card in an overlay that comes from and goes to a place on the board
 const Flier = ({ from, to, tilt = 0, children }) => {
     const ref = useRef(null);
     useLayoutEffect(() => {
@@ -616,8 +579,6 @@ const Flier = ({ from, to, tilt = 0, children }) => {
     );
 };
 
-// How tall an overlay's laid-out content is, padding included. Absolutely placed parts (the embers, a flash) are left
-// out: they fill the overlay whatever its content.
 const contentHeight = (root) => {
     const parts = [...root.children].filter(
         (child) => getComputedStyle(child).position !== 'absolute'
@@ -635,9 +596,6 @@ const contentHeight = (root) => {
     );
 };
 
-// The overlay's card scale: a first guess from how many card widths across and rem tall it needs, then smaller until
-// everything fits, as its text and buttons are zoomed by the interface's scale. Below a fair size for the cards, the
-// overlay's interface gives way too (its own --ui-scale, a share of the page's), so neither is squeezed to nothing.
 const minCardScale = 0.35;
 const fairCardScale = 0.6;
 const minInterfaceShare = 0.6;
@@ -682,7 +640,6 @@ const useCardScale = (rootRef, across, tall) => {
         const need = contentHeight(root);
         const have = root.clientHeight;
         const atLeast = scale <= minCardScale && share <= minInterfaceShare;
-        // Where even the least does not fit, the overlay scrolls from its top rather than cut off its ends
         const scrolls = atLeast && need > have + 2;
         root.style.justifyContent = scrolls ? 'flex-start' : '';
         root.style.overflowY = scrolls ? 'auto' : '';
@@ -701,9 +658,6 @@ const useCardScale = (rootRef, across, tall) => {
     return scale;
 };
 
-// Cards tossed onto the overlay's table (overlay-toss) from off its left or right edge. Each player's cards come from
-// the nearer side, split evenly (an odd middle one from the left if in the upper half). Start offsets are measured
-// from the wrapper, which holds still while the card moves.
 const tossTime = 620;
 const tossGap = 140;
 const landedAt = (delay) => delay + tossTime;
@@ -784,10 +738,8 @@ const Toss = ({ id, group, delay, children }) => (
         {children}
     </div>
 );
-// What comes after the cards have landed: names, numbers, buttons
 const after = (delay) => ({ '--after-delay': `${delay}ms` });
 
-// A number counting up to its value once the cards have landed
 const CountUp = ({ value, delay }) => {
     const [shown, setShown] = useState(() => (still() ? value : 0));
     useEffect(() => {
@@ -817,8 +769,6 @@ const groupWidth = (player) =>
     4 + 1.4 * (player.agendas?.filter((agenda) => agenda?.code).length ?? 0);
 const widestGroup = (players) => Math.max(4, ...players.map(groupWidth));
 
-// Embers drifting up behind the start's table, as from a fire. Each one's place, size and pace is fixed, not random,
-// so a render does not move them; steps of the golden ratio spread them evenly without lining them up.
 const emberCount = 22;
 const spread = (index, step) => (index * step * 0.618034) % 1;
 const Embers = ({ ash = false }) => (
@@ -851,7 +801,6 @@ const Embers = ({ ash = false }) => (
     </div>
 );
 
-// Two longswords crossed, swinging in to cross at delay ms, then glowing slowly as if in firelight. size: rem.
 const CrossedSwords = ({ size, delay }) => {
     const sword = (side) => (
         <g className='overlay-sword' style={{ '--sword-side': side, animationDelay: `${delay}ms` }}>
@@ -890,8 +839,6 @@ const CrossedSwords = ({ size, delay }) => {
     );
 };
 
-// How wide a player's cards may fan out: a seat's share of the table (the overlay is padded 1rem each side). In a
-// joust across the screen each seat takes at most 40%; in a melee a column of Rows, gap rem apart.
 const fanRoomOf = (width, { melee, portrait, columns, gap }) => {
     const inner = width - 2 * remSize();
     if (melee) {
@@ -900,8 +847,6 @@ const fanRoomOf = (width, { melee, portrait, columns, gap }) => {
     return portrait ? inner : inner * 0.4;
 };
 
-// The players sit down: their cards tossed in, then their names, and in a joust VS between them. Pressing a player's
-// cards fans them out.
 const Start = ({ players, me, portrait, onClose }) => {
     const rootRef = useRef(null);
     const width = useWidth(rootRef);
@@ -993,7 +938,6 @@ const Start = ({ players, me, portrait, onClose }) => {
     );
 };
 
-// A crown of gold, for the winner
 const Crown = ({ className, style }) => (
     <svg aria-hidden viewBox='0 0 100 72' className={className} style={style}>
         <defs>
@@ -1044,9 +988,6 @@ const Crown = ({ className, style }) => (
 const placeNames = ['1st', '2nd', '3rd'];
 const placeOf = (standing) => placeNames[standing - 1] ?? `${standing}th`;
 
-// The game's end: who won, said plainly, over everyone's cards (in a joust both players, the winner's larger and
-// crowned; in a melee everyone, by place), each with their power. Rematch and Continue playing when the game offers
-// them.
 const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose }) => {
     const dispatch = useDispatch();
     const rootRef = useRef(null);
@@ -1057,7 +998,6 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
     const winning = players.filter(won);
     const placed = [...players].sort((a, b) => (a.standing ?? 99) - (b.standing ?? 99));
     const rows = melee ? orderedRows(placed, portrait) : null;
-    // In a joust the winner leads: first across, on top in portrait
     const joust = melee ? [] : [...players].sort((a, b) => Number(won(b)) - Number(won(a)));
     const across = melee
         ? columnsOf(rows) * (widestGroup(players) + 2)
@@ -1075,7 +1015,6 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
         winning.length === 0
             ? 'The game ended without a winner'
             : `${winnerNames.join(' and ')} ${winning.length > 1 || winning[0] === me ? 'win' : 'wins'} the game`;
-    // The losers' cards land first, the winner's last
     const order = melee ? [...placed].reverse() : [...joust].reverse();
     const tossOf = (player) => 150 + order.indexOf(player) * tossGap * 2.2;
     const allLanded = Math.max(
@@ -1212,8 +1151,6 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
                     View board
                 </OverlayButton>
             </div>
-            {/* The game is over, so leaving needs no confirming. Small and set apart from the buttons, so it is not
-                pressed by mistake: on a phone in portrait, at the foot of the screen. */}
             <button
                 type='button'
                 onClick={() => dispatch(sendLeaveGameMessage())}
@@ -1232,14 +1169,11 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
     );
 };
 
-// Standings on power, most first (ties in seat order), each with their progress towards winning
 const winningPower = 15;
 const byPower = (players) =>
     aroundTheTable(players[0], players).sort((a, b) => powerOf(b) - powerOf(a));
 const standingToss = (index) => 150 + index * tossGap;
 
-// Each player in turn, by avatar and name, their power counting up once they are in. leads: ahead on power, shown
-// by a small crown once their power has counted up, and a faint glow on their bar.
 const standingShown = (index) => standingToss(index) + 420;
 const countTime = 800;
 const Standing = ({ player, me, portrait, index, leads = false }) => {
@@ -1301,7 +1235,6 @@ const Standing = ({ player, me, portrait, index, leads = false }) => {
     );
 };
 
-// Whoever has the most power leads, unless everyone is level
 const leadersOf = (ranked) => {
     const top = powerOf(ranked[0] ?? {});
     const leaders = ranked.filter((player) => powerOf(player) === top);
@@ -1362,7 +1295,6 @@ const relationLooks = {
         label: 'text-success'
     }
 };
-// Whom a player's title rivals and supports among the players still in, a pill each with every player's avatar
 const Relations = ({ player, live, me, delay }) => {
     const among = (titles) =>
         live.filter((other) => other !== player && titles?.includes(other.title?.name));
@@ -1431,7 +1363,6 @@ const Relations = ({ player, live, me, delay }) => {
         </div>
     );
 };
-// A card that lies face down, then is turned face up where it lies
 const flipTime = 560;
 const FaceUp = ({ code, orientation, delay }) => (
     <div className='overlay-flip relative' style={{ '--flip-delay': `${delay}ms` }}>
@@ -1452,8 +1383,6 @@ const FaceUp = ({ code, orientation, delay }) => (
     </div>
 );
 
-// When each initiative step shows (ms from the overlay opening): the totals, then for a tie the tied totals, the tied
-// players' power, and where power ties too, the coin
 const initiativePlan = (result, from) => {
     const top = Math.max(...result.values.map((value) => value.initiative));
     const tied = result.initiativeTied
@@ -1532,8 +1461,6 @@ const InitiativeStat = ({ stat, value, delay, markAt, winAt, win }) => (
     </span>
 );
 
-// The coin for a tie nothing else broke. Both faces show "?" while it spins; only the winner's avatar shows once it
-// lands, so a tie of any size shows one face.
 const coinTime = 800;
 const coinFace =
     'absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-[3px] border-gold bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d97706_60%,#92400e)] font-display font-semibold text-gold shadow-[0_6px_16px_rgba(0,0,0,0.6)] [backface-visibility:hidden]';
@@ -1568,7 +1495,6 @@ const Coin = ({ winner, delay }) => (
     </div>
 );
 
-// A player's initiative, and their power where a tie came down to it
 const InitiativeStats = ({ value, plan, win, showPower }) => {
     const tied = plan.tied.includes(value.name);
     return (
@@ -1597,7 +1523,6 @@ const InitiativeStats = ({ value, plan, win, showPower }) => {
 
 const verdictLine =
     'overlay-after max-w-full text-center text-sm font-semibold text-gold/90 [text-shadow:0_1px_6px_#000]';
-// Under the plots: the tie line (struck through when a coin decides), the coin, then who won
 const InitiativeVerdict = ({ result, plan, me }) => {
     const nameFor = (name) => (me && name === nameOf(me) ? 'You' : name);
     const winner = nameFor(result.winner);
@@ -1634,8 +1559,6 @@ const InitiativeVerdict = ({ result, plan, me }) => {
     );
 };
 
-// The overlays during the game: plots revealed, titles chosen, the end of a round, a player eliminated. Continue's
-// time starts once each has played out.
 const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, onLanded }) => {
     const rootRef = useRef(null);
     const [leaving, setLeaving] = useState(false);
@@ -1665,7 +1588,6 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
         land().then(onLanded, onLanded);
     }, [leaving, land, onLanded]);
 
-    // An eliminated player's cards are tossed in before the seal comes down on them (overlay-seal, from 750ms)
     const outToss = 100;
     const flipOf = (index) => flyTime + 80 + index * 130;
     const titleLanded = (index) => flyTime + 60 + index * 90;
@@ -1682,7 +1604,6 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
         out: 1500
     }[overlay.minor];
 
-    // Each card comes out of, and goes back to, where the board draws it, or its player's area for it
     const onBoard = (card, area) => () =>
         (card?.uuid && document.querySelector(`[data-flip="${CSS.escape(card.uuid)}"]`)) || area();
     const plotZone = (player) => () => boardOf(player)?.querySelector('[data-flip-layers]');
@@ -1846,7 +1767,6 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
     );
 };
 
-// An overlay on the board. Cards it shows are hidden on the board meanwhile, so a card is never in two places.
 const OverlayView = ({
     overlay,
     players,
@@ -1925,7 +1845,6 @@ const BoardOverlays = ({ thisPlayer, otherPlayers, isPlaying, buttons, onButtonC
     const overlays = overlaySettingsOf(hud);
     const players = [thisPlayer, ...otherPlayers].filter((player) => player?.faction);
     const melee = otherPlayers.length > 1;
-    // The rounds ended so far, as the game's log announces the end of each
     const messages = currentGame?.messages;
     const roundsEnded = useMemo(
         () =>

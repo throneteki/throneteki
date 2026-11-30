@@ -3,8 +3,6 @@ import Group from '../Site/Group';
 import PhaseTrack from '../Site/PhaseTrack';
 import SettingSwitch from '../Site/SettingSwitch';
 
-// This game's gameplay settings, laid out as the profile's are. values: the settings as changed so far; onChange is
-// given the ones that change.
 const GameConfiguration = ({ isSpectating, values, onChange }) => {
     const setKeyword = (name) => (value) =>
         onChange({ keywordSettings: { ...values.keywordSettings, [name]: value } });

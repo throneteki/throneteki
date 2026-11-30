@@ -16,8 +16,6 @@ const hints = {
     }
 };
 
-// Marks an edge with more past it. choose: a selectable card lies past it, so the edge takes the selection colour.
-// The top and bottom edges sit inside anything kept along the view's top and bottom (--board-hint-top/-bottom).
 const insetAt = {
     y: {
         start: { top: 'var(--board-hint-top, 0px)' },
@@ -64,8 +62,6 @@ const MoreHint = ({ show, choose, end, axis }) => {
     );
 };
 
-// Whether a card that can be chosen lies past each edge of an element scrolled along both axes: more than half of it
-// beyond that edge
 const useChoicesPast = (ref, contentRef) => {
     const [past, setPast] = useState({});
     useLayoutEffect(() => {
@@ -140,7 +136,6 @@ const sides = {
     y: { start: 'top', end: 'bottom' }
 };
 
-// Whether an element scrolled along an axis has more to see before its start and past its end
 const useScrollEdges = (ref, axis, contentRef) => {
     const [more, setMore] = useState({ start: false, end: false });
     useLayoutEffect(() => {
@@ -175,8 +170,6 @@ const useScrollEdges = (ref, axis, contentRef) => {
     return more;
 };
 
-// Scrolls on axis 'x', 'y' or 'both', marking edges with more past them. anchor 'end' keeps it scrolled to the end
-// as it grows, unless scrolled away. Marked data-clips for flip.js. Sets --scroll-view-width on its content.
 const ScrollArea = ({ anchor = 'start', axis = 'y', className, contentClassName, children }) => {
     const ref = useRef(null);
     const contentRef = useRef(null);

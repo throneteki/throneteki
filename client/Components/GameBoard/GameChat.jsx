@@ -12,7 +12,6 @@ import { isChatMessage } from './chatMessages';
 const filterKey = 'gameChatFilter';
 const swipeDistance = 60;
 
-// On a phone the chat drops down from the top, so it closes upwards; elsewhere it slides in from the right
 const closesUpwards = () =>
     ['narrow', 'short'].includes(document.documentElement.dataset.boardLayout) ||
     window.matchMedia('(max-width: 767px)').matches;
@@ -22,7 +21,6 @@ const scrollPositions = (root) =>
         .filter((el) => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)
         .map((el) => [el, el.scrollTop, el.scrollLeft]);
 
-// A swipe across the open chat, the way it closes, closes it. A swipe that scrolled something in it is a scroll.
 const useSwipeToClose = (isOpen, onClose) => {
     const start = useRef(null);
     return {
@@ -68,7 +66,6 @@ const savedFilter = () => {
 
 const tabClass = 'whitespace-nowrap px-3 text-sm';
 
-// onUnreadChange: chat messages that arrived while closed
 const GameChat = ({
     isOpen,
     onToggle,
@@ -96,8 +93,6 @@ const GameChat = ({
         () => (filter === 'chat' ? messages.filter(isChatMessage) : messages),
         [messages, filter]
     );
-    // animate: messages arriving fade in and slide the rest up. Switching the filter swaps the whole list, so nothing
-    // arrives then.
     const shownBefore = useRef({ filter, count: shown.length });
     const switched = shownBefore.current.filter !== filter;
     const arriveFrom = animate && !switched ? shownBefore.current.count : Infinity;
@@ -105,7 +100,6 @@ const GameChat = ({
         shownBefore.current = { filter, count: shown.length };
     }, [filter, shown.length]);
 
-    // Every chat message is seen while the chat is open
     const [seen, setSeen] = useState(0);
     useEffect(() => {
         if (isOpen) {
@@ -174,7 +168,6 @@ const GameChat = ({
                                     </Tabs.List>
                                 </Tabs.ListContainer>
                             </Tabs>
-                            {/* Only where the chat covers the whole board, hiding the button that opened it */}
                             <Button
                                 aria-label='Hide chat'
                                 title='Hide chat'

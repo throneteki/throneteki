@@ -5,7 +5,6 @@ import { useGetCardsQuery } from '../../redux/middleware/api';
 export const failedWatermark = { top: 'Image', middle: 'FAILED', bottom: 'to load' };
 export const slowWatermark = { top: 'Image', middle: 'LOADING', bottom: 'slowly' };
 
-// The same plain card the preview draws when a card has no faction and no type, with only the watermark on it
 const blankCard = {
     background: 'white',
     boxSizing: 'border-box',
@@ -20,7 +19,6 @@ const blankCard = {
     fontSize: 14
 };
 
-// Used for card backs and other things that are not cards, and while the card details are still on their way
 const BlankFallback = ({ watermark }) => (
     <div className='absolute inset-0 overflow-hidden'>
         <CardBlank styles={{ inner: blankCard }}>

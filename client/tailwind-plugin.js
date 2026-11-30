@@ -2,8 +2,6 @@ import plugin from 'tailwindcss/plugin';
 
 const textStroke = { sm: 0.15, md: 0.3, lg: 0.45 };
 
-// The game board's own type scale, tighter than the site's: text-xs and the rest take these steps inside the board
-// (hud-text) and its panels (hud-zoom), and the site's steps everywhere else
 const boardSteps = Object.fromEntries(
     Object.entries({
         xs: 0.6,

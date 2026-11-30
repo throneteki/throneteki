@@ -571,7 +571,6 @@ class GameServer {
         }
 
         if (command !== 'leavegame' && !GameCommands.isCommand(command)) {
-            // Only the sender's count of handled messages has changed
             this.sendGameState(game, socket.user.username);
             return;
         }

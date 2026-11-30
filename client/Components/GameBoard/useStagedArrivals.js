@@ -9,8 +9,6 @@ import {
 
 export const stepForArrivals = sequenceStep;
 
-// Which cards to hold back this update. A hand that is swapped during setup (a mulligan) is dealt
-// again in full, even for cards that happen to be in the new hand as well.
 export const arrivalsToStage = ({ previous, cards, queued, redeal, enabled, isOnBoard }) => {
     if (!enabled) {
         return {};
@@ -30,7 +28,6 @@ export const arrivalsToStage = ({ previous, cards, queued, redeal, enabled, isOn
     return {};
 };
 
-// Holds back newly drawn cards and releases them one at a time, so the area grows by one slot per card
 export const useStagedArrivals = (cards, enabled, redeal = false) => {
     const seen = useRef(null);
     const queue = useRef([]);

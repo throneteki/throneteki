@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Label, ProgressBar } from '@heroui/react';
 
-// slim: just a thin line that runs down, for an edge of something else
 const ResponseDelay = ({ duration, paused, slim = false }) => {
     const startTime = useRef(Date.now());
     const [remaining, setRemaining] = useState(100);

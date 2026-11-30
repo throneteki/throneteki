@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motionOff } from '../../../flip';
 
-// How much of the view the table's sides keep for what covers them (the desktop's prompt): the width of the columns
-// it keeps for it at each side
 const insetsOf = (table) => {
     const width = (end) => table.querySelector(`[data-table-cover='${end}']`)?.offsetWidth ?? 0;
     return { left: width('left'), right: width('right') };
 };
 
-// The scroll that brings a board wholly into view, moving as little as it can; a board larger than the view shows
-// from its start. Nothing when it is in view already.
 const scrollFor = (scroller, seat, insets) => {
     const view = scroller.getBoundingClientRect();
     const board = seat.getBoundingClientRect();
@@ -27,15 +23,11 @@ const scrollFor = (scroller, seat, insets) => {
     };
 };
 
-// Melee: scroll the table to whose board matters (target), unless the table has been scrolled by hand since the
-// action last moved to a different player (active), or following has been turned off (manual, until turned back on).
-// Waits while a card is carried.
 const useAutoFollow = ({ boardRef, target, active, enabled, waiting }) => {
     const [scrolled, setScrolled] = useState(false);
     const [manual, setManual] = useState(false);
     const paused = scrolled || manual;
 
-    // The action moving on to someone else picks following back up after scrolling by hand
     useEffect(() => {
         setScrolled(false);
     }, [active]);
@@ -53,7 +45,6 @@ const useAutoFollow = ({ boardRef, target, active, enabled, waiting }) => {
             return;
         }
         const by = scrollFor(scroller, seat, insetsOf(table));
-        // A board a pixel or two out of view is in view enough, as the table's own scrolling allows
         const left = Math.abs(by.left) > 2 ? by.left : 0;
         const top = Math.abs(by.top) > 2 ? by.top : 0;
         if (!left && !top) {
@@ -66,7 +57,6 @@ const useAutoFollow = ({ boardRef, target, active, enabled, waiting }) => {
         });
     }, [scrollerOf, target]);
 
-    // Followed again as the board changes size (its cards arriving, or the scale fitting), so it stays in view
     useEffect(() => {
         if (!enabled || paused || waiting) {
             return;
@@ -83,7 +73,6 @@ const useAutoFollow = ({ boardRef, target, active, enabled, waiting }) => {
         return () => observer.disconnect();
     }, [enabled, paused, waiting, follow, target, scrollerOf]);
 
-    // Scrolled by hand (a wheel, a swipe or the keys), it stops following
     useEffect(() => {
         const scroller = scrollerOf();
         if (!enabled || !scroller) {

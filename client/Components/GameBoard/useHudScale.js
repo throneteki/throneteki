@@ -4,11 +4,8 @@ const rescaleHold = 400;
 let rescaleTimer = null;
 const properties = { cards: ['--card-scale'], interface: ['--ui-scale', '--text-scale'] };
 
-// Sent on the window when the board's scales change, for parts that measure themselves in cards
 export const boardRescaleEvent = 'boardrescale';
 
-// Sets the board's scale variables on the page. Resizing the board is not a card moving: nothing should glide or
-// animate because of it
 export const applyScaleProperties = (values) => {
     const root = document.documentElement;
     let changed = false;

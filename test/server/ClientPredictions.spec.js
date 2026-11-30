@@ -11,7 +11,6 @@ import gameMiddleware from '../../client/redux/middleware/game.js';
 import { predictions } from '../../client/Components/GameBoard/predictions.js';
 import { serverWait } from '../../client/Components/GameBoard/serverWait.js';
 
-// The client's socket, wired straight to a game server in the same process
 const network = {
     handlers: {},
     managerHandlers: {},
@@ -47,7 +46,6 @@ vi.mock('socket.io-client', () => ({
         })
 }));
 
-// The first player's client, with its store and socket middleware, joined to the game the test set up
 const joinAsPlayer1 = (context) => {
     const server = Object.assign(Object.create(GameServer.prototype), {
         games: { [context.game.id]: context.game },

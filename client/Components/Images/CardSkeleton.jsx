@@ -1,8 +1,6 @@
 import React from 'react';
 import classNames from 'classnames';
 
-// Where each type's card lays out its parts, as boxes in percent of the card: [left, top, width, height]. Upright
-// cards are drawn at 300 by 420, plots on their side at 420 by 300.
 const cost = { box: [4, 2, 16, 11.5], shape: 'circle' };
 const templates = {
     character: [
@@ -76,7 +74,6 @@ const shapeClass = {
     frame: 'rounded-sm border-2 border-zinc-600'
 };
 
-// Text lines, each shorter than a full line by a little more, so they read as a paragraph
 const lineWidths = ['90%', '100%', '80%', '95%', '65%'];
 
 const Part = ({ box: [left, top, width, height], shape, lines }) => (
@@ -97,8 +94,6 @@ const Part = ({ box: [left, top, width, height], shape, lines }) => (
     </div>
 );
 
-// A card-shaped placeholder while the image loads, gently pulsing: laid out as its type's card is when the type is
-// known (kind), otherwise a frame, the art and a text box
 const CardSkeleton = ({ kind, orientation }) => {
     const template = templates[kind];
     return (
@@ -132,7 +127,6 @@ const CardSkeleton = ({ kind, orientation }) => {
     );
 };
 
-// The template for a card: its back, its type, or, where the type is not given, what its image says it is
 export const skeletonKind = (code, type, orientation, isFaction) => {
     if (code?.startsWith('cardback')) {
         return 'back';

@@ -19,8 +19,6 @@ export const remember = (id, value) => values.set(id, value);
 
 export const hold = (id) => holders.set(id, (holders.get(id) ?? 0) + 1);
 
-// A counter that is drawn again elsewhere in the same update keeps its value; one that is gone is forgotten,
-// so if it comes back later it is placed again
 export const release = (id) => {
     holders.set(id, (holders.get(id) ?? 1) - 1);
     setTimeout(() => {
@@ -31,8 +29,6 @@ export const release = (id) => {
     }, 0);
 };
 
-// How a counter first shows its value: as it was, as a change from what it last showed, or placed fresh.
-// Tokens placed fresh count up one at a time from 1.
 export const firstSight = (id, value, countsUp) => {
     if (values.has(id)) {
         return { previous: values.get(id), shown: value };

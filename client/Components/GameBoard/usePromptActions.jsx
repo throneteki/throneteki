@@ -16,7 +16,6 @@ import {
 const pressDelay = 300;
 const endTurnDelay = 500;
 
-// What every prompt does with its buttons and controls, however it is drawn
 export const usePromptActions = ({ buttons, controls, promptText, onButtonClick }) => {
     const { data: cards, isLoading } = useGetCardsQuery({});
     const [pausedPromptId, setPausedPromptId] = useState();
@@ -151,7 +150,6 @@ export const usePromptActions = ({ buttons, controls, promptText, onButtonClick 
     };
 };
 
-// The controls a prompt can carry beside its buttons
 export const PromptControls = ({
     controls,
     only,
@@ -168,7 +166,6 @@ export const PromptControls = ({
     return controls
         .filter((control) => !only || only(control))
         .map((control) => {
-            // The lookups search every card, so they wait until the cards have loaded
             if (['card-name', 'trait-name'].includes(control.type) && !cards) {
                 return (
                     <div key={control.promptId} className='px-2 py-1 text-xs italic'>

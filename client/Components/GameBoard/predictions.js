@@ -61,8 +61,6 @@ const findCard = (state, uuid) => {
     return path ? at(state, path) : undefined;
 };
 
-// A click toggles the card only in a prompt that says so, and adds none past its limit. Choosing a plot
-// (replace) makes the card clicked the only one chosen.
 const selectionPrediction = (state, me, uuid) => {
     const toggle = me?.selectToggle;
     const card = toggle && findCard(state, uuid);
@@ -82,8 +80,6 @@ const selectionPrediction = (state, me, uuid) => {
     return { kind: 'select', uuid };
 };
 
-// A card clicked shows as pressed until the server has handled the click, unless the board already shows the click
-// can do nothing (a card that cannot be chosen or used now, outside manual mode)
 export const pressFor = (action, state, user) => {
     const me = user?.username && state?.players?.[user.username];
     const card =
@@ -153,7 +149,6 @@ export const predictionFor = (action, state, user) => {
     }
 };
 
-// As the server numbers an ordered choice: a card chosen goes last, and taking one out moves those after it up
 const renumber = (draft, card) => {
     const numbered = cardPaths(
         draft,
@@ -246,7 +241,6 @@ const applyOne = (draft, prediction, username, base, settled) => {
     }
 };
 
-// settled: as the server would leave it, for the mock board's pretend server
 export const applyPredictions = (state, list, username, settled = false) => {
     if (!state || list.length === 0) {
         return state;

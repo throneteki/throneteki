@@ -25,17 +25,14 @@ import { ManualModeContext } from './ManualModeContext';
 
 const raiseTime = 150;
 
-// Above the cards it overlaps, and lifted a little so the whole of it shows
 const raisedStyle = {
     zIndex: 220,
     translate: '0 calc(var(--card-scale, 1) * -0.75rem)',
     transition: `translate ${raiseTime}ms ease-out`
 };
 
-// A card being lowered stays above its neighbours until it is back in place
 const loweringStyle = { zIndex: 220, transition: `translate ${raiseTime}ms ease-out` };
 
-// Fitted to its width, the panel holds as many cards side by side as that width takes at its card size
 const useFittedCards = (areaRef, enabled) => {
     const [fitted, setFitted] = useState(null);
     useLayoutEffect(() => {
@@ -91,7 +88,6 @@ const SquishableCardPanel = ({
 
     const areaRef = useRef(null);
     const fittedCards = useFittedCards(areaRef, fitWidth);
-    // Fitted, the panel fills its width, but holds no more than maxCards side by side before overlapping them
     const maxCards = fitWidth && fittedCards ? Math.min(fittedCards, fixedMaxCards) : fixedMaxCards;
 
     const slotCount = cards.length + (incoming ? 1 : 0);
@@ -126,11 +122,8 @@ const SquishableCardPanel = ({
         return () => clearTimeout(timer);
     }, [loweringUuid]);
 
-    // A raised card tapped again stays up, pressed in, until the game answers, so it is not seen
-    // to drop back as though nothing happened. A click the board knows does nothing is not pressed, so it drops at once.
     const manualMode = useContext(ManualModeContext);
     const [awaiting, setAwaiting] = useState(null);
-    // The card shows as pressed (predictions.js) until the game server has handled its click
     const awaitingPending =
         !!awaiting && allCards.some((card) => card.uuid === awaiting && card.pressed);
     useEffect(() => {
@@ -147,8 +140,6 @@ const SquishableCardPanel = ({
             !!state.lobby.currentGame?.players?.[state.auth.user?.username]?.selectFiresOnClick
     );
 
-    // A tap that acts at once is only sent from a raised card, so the player sees which card they hit. A choice
-    // confirmed with Done is sent on the first tap.
     const onSquishedCardClick = useCallback(
         (card) => {
             const raised = card.uuid === raisedUuid;
@@ -185,8 +176,6 @@ const SquishableCardPanel = ({
         return () => document.removeEventListener('pointerdown', lower, true);
     }, [raisedUuid, raise]);
 
-    // A card raised from underneath another is shown above the whole board, so neither the card it lies under nor
-    // the rows, hand or player bar around it can cover it
     const floats = source === 'underneath';
     const floatingUuid = floats ? raisedUuid || loweringUuid : null;
     const floatingCard = floatingUuid && staged.find((card) => card.uuid === floatingUuid);
@@ -294,7 +283,6 @@ const SquishableCardPanel = ({
     );
 };
 
-// Raised from underneath, the card comes out below the card it lies under, turned face up when its owner may see it
 const FloatingCard = ({ card, raised, onClick }) => {
     const ref = useRef(null);
     const [rect] = useState(() =>

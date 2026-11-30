@@ -7,11 +7,8 @@ import { InspectLabel } from '../LabelledGameArea';
 import { remSize } from '../../../cardScale';
 
 const fanTime = 0.35;
-// How much of a card each card in the fan leaves showing of the one under it
 const spreadShare = 0.55;
 
-// The player's own board (their strips and play area), as far as it can be seen: the fan's backdrop covers it, and
-// the fan keeps within it. Room is kept for the fan's label on the side away from the divider.
 const boardArea = (side, playerName) => {
     const view = document.querySelector('[data-board-scroll]')?.getBoundingClientRect() ?? {
         left: 0,
@@ -44,8 +41,6 @@ const boardArea = (side, playerName) => {
     };
 };
 
-// Each card's place in the fan and the card size that fits it in the area, centred near the hand (centreX).
-// mirrored: held by a player across the table, so turned to face them.
 const fanLayout = (count, area, centreX, mirrored) => {
     const rem = remSize();
     const step = count > 1 ? Math.min(8, 48 / (count - 1)) : 0;
@@ -90,7 +85,6 @@ const fanLayout = (count, area, centreX, mirrored) => {
     };
 };
 
-// Where a card lies in the strip, as a place for the fan to start from and go back to
 const stripPlace = (strip, uuid, cardWidth, cardHeight) => {
     const element = strip?.querySelector(`[data-flip="${CSS.escape(uuid)}"]`);
     if (!element) {
@@ -105,8 +99,6 @@ const stripPlace = (strip, uuid, cardWidth, cardHeight) => {
     };
 };
 
-// The opponent's hand: fans out over their half when tapped, when its cards are to be chosen from, or when cards in
-// it are shown to us
 const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => {
     const below = side === 'bottom';
     const stripRef = useRef(null);
@@ -118,7 +110,6 @@ const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => 
         .map((card) => card.uuid)
         .join(',');
 
-    // Across the table the player holds their cards facing them, so the fan is turned their way
     const mirrored = side === 'top';
     const measure = useCallback(() => {
         const hand = stripRef.current?.getBoundingClientRect();
@@ -151,14 +142,12 @@ const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => 
         }
     }, [shownToUs, open]);
 
-    // With no cards to fly home, there is nothing to wait for
     useEffect(() => {
         if (state === 'closing' && cards.length === 0) {
             setState('closed');
         }
     }, [state, cards.length]);
 
-    // The fan follows the hand while it is out
     useLayoutEffect(() => {
         if (state === 'open') {
             setLayout(measure());

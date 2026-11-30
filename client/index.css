@@ -27,8 +27,6 @@
     --shadow-selected: 0 0 1px 4px;
 }
 
-/* The site's colours by role. Each is set per theme (below), so the classes follow the theme of the element they are
-   on: the game board's surface stays dark whatever the site's theme is. */
 @theme inline {
     --color-gold: var(--gold);
     --color-gold-line: var(--gold-line);
@@ -95,7 +93,6 @@
 }
 
 @layer base {
-    /* The dark theme, which the game board's surface (cards, play areas and the overlays over them) always uses */
     .dark,
     [data-theme='dark'],
     [data-board-surface] {
@@ -115,16 +112,13 @@
         --banner-current: #6b5530;
         --banner-deep: #3a2e18;
 
-        /* Taking an action in the game: a gold outline, washed with gold under the pointer */
         --action: #c9a45c;
         --action-wash: rgba(201, 164, 92, 0.16);
         --action-fg: #ece6d8;
 
-        /* A card that can be chosen (gold, breathing), and a chosen card (ink) */
         --select: #c9a45c;
         --selected: #ece6d8;
 
-        /* The faction colours that are too pale to read on a light page */
         --baratheon: #e3d852;
         --stark: #cfcfcf;
 
@@ -137,7 +131,6 @@
         --first-player: #e0a526;
         --first-player-fg: #17130a;
 
-        /* Behind every page: the base, a fine grain, light from above and darker edges */
         --site-base: #0b0c10;
         --frame-shadow: rgba(0, 0, 0, 0.55);
         --site-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.79 0 0 0 0 0.64 0 0 0 0 0.36 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -188,7 +181,6 @@
         --radius: 0.5rem;
     }
 
-    /* The light theme: parchment frames and panels, ink text, and a darker gold that reads on them */
     .light,
     [data-theme='light'] {
         --gold: #85601c;
@@ -681,7 +673,6 @@
     --layer-cards: 10;
 }
 
-/* On Android in landscape the board runs under the camera cut-out rather than leaving a band beside it */
 @media (orientation: landscape) {
     :root[data-android-board] {
         --safe-top: 0px;
@@ -700,7 +691,6 @@
     }
 }
 
-/* A rescale stills the board, not an overlay playing over it */
 [data-rescaling] *:not(.overlay-root, .overlay-root *),
 [data-rescaling] *:not(.overlay-root, .overlay-root *)::before,
 [data-rescaling] *:not(.overlay-root, .overlay-root *)::after,
@@ -719,17 +709,14 @@ html.card-dragging * {
     cursor: grabbing !important;
 }
 
-/* The top card of a pile opens the pile when it cannot be chosen itself */
 [data-pile-top] .cursor-not-allowed {
     cursor: inherit;
 }
 
-/* A long press shows the card, not the browser's menu for its image */
 .card-body img {
     -webkit-touch-callout: none;
 }
 
-/* Small buttons are easy to hit with a finger, however small they are drawn */
 @media (pointer: coarse) {
     .tap-target::after {
         content: '';
@@ -742,7 +729,6 @@ html.card-dragging * {
     }
 }
 
-/* A carried card held over this card goes underneath it when let go */
 .under-target {
     animation: under-arm 200ms ease-out;
 }
@@ -755,8 +741,6 @@ html.card-dragging * {
     animation: none;
 }
 
-/* The chat panel. Wide screens: it slides in from the right. Phones: it drops from the top, opened by the tools' chat
-   button. */
 .chat-drawer {
     position: relative;
     width: 0;
@@ -769,7 +753,6 @@ html.card-dragging * {
 .chat-body {
     min-width: 24rem;
 }
-/* On a phone the board behind the open chat is dimmed, fading in and out with it */
 .chat-dim {
     display: none;
     position: absolute;
@@ -794,14 +777,12 @@ html.card-dragging * {
     pointer-events: none;
 }
 
-/* The phone chat: small screens, and the adaptive board laid out for a phone */
 @media (max-width: 767px) {
     .chat-drawer {
         position: absolute;
         left: 0;
         right: 0;
         top: 0;
-        /* Over the board's overlays, which never cover the chat */
         z-index: 360;
         width: auto;
         height: 0;
@@ -829,7 +810,6 @@ html[data-board-layout='narrow'],
 html[data-board-layout='short'] {
     .chat-drawer {
         position: absolute;
-        /* Over the board's overlays, which never cover the chat */
         z-index: 360;
         width: auto;
     }
@@ -844,9 +824,6 @@ html[data-board-layout='short'] {
         height: 1px;
     }
 
-    /* Opened and closed by the chat button at the top of the screen, which stays in view: in portrait the chat starts
-       just below the bar holding it (--board-chat-top); in landscape it covers the whole screen, the button floating
-       over it. It covers the prompt too, down to where the keyboard begins (--visual-height, useAdaptivePage). */
     .chat-dim {
         display: none;
     }
@@ -855,8 +832,6 @@ html[data-board-layout='short'] {
             env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
         background: color-mix(in srgb, var(--panel) 95%, transparent);
     }
-    /* Slides rather than grows, so its height can follow the keyboard at once; unrolls within its own box, clear of
-       the bar above */
     .chat-drawer,
     .chat-drawer.chat-open {
         top: var(--board-chat-top, 0px);
@@ -876,7 +851,6 @@ html[data-board-layout='short'] {
     }
 }
 
-/* Phone landscape: the chat's button floats over its header */
 html[data-board-layout='short'] .chat-head {
     padding-right: calc(var(--board-top-tools-width, 0px) / var(--ui-scale, 1) + 0.5rem);
 }
@@ -894,13 +868,11 @@ label.touch-none:has(> input[type='checkbox']) {
     touch-action: pan-x pan-y;
 }
 
-/* Over an area the carried card cannot be put in */
 html.card-dragging.card-drop-refused,
 html.card-dragging.card-drop-refused * {
     cursor: no-drop !important;
 }
 
-/* The card itself, with its shadow, which turns with it; a deeper shadow while lifted */
 .card-body {
     position: absolute;
     inset: 0;
@@ -921,7 +893,6 @@ html.card-dragging.card-drop-refused * {
     pointer-events: none;
 }
 
-/* A card turning to kneel or stand overshoots a little and settles, like it was flicked */
 .card-turn {
     transition:
         transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -931,7 +902,6 @@ html.card-dragging.card-drop-refused * {
         filter 150ms;
 }
 
-/* Anything that grows, shrinks or makes room for a neighbour does it smoothly instead of jumping */
 .shift-smooth {
     transition-property: width, height, margin, padding, grid-template-columns, opacity;
     transition-duration: 280ms;
@@ -942,7 +912,6 @@ html.card-dragging.card-drop-refused * {
     transition: none;
 }
 
-/* Status rings around cards, sized by --card-scale (or --ring-scale around something else); urgent ones breathe */
 .ring-selected,
 .ring-selectable,
 .ring-participating,
@@ -1009,7 +978,6 @@ html.card-dragging.card-drop-refused * {
     animation: none;
 }
 
-/* A long press previews or picks up a card, so it never selects text or opens the browser's image menu */
 [data-layout],
 [data-sheet] {
     -webkit-user-select: none;
@@ -1021,14 +989,12 @@ html.card-dragging.card-drop-refused * {
     -webkit-user-drag: none;
 }
 
-/* In a board's sheet the sheet is a pile's cards' only frame */
 [data-sheet] [data-pile-popup] {
     border: 0;
     border-radius: 0;
     background: transparent;
 }
 
-/* On the adaptive board a chosen card keeps its size; its ring shows it is chosen */
 [data-layout] [data-card-surface].ring-selected {
     scale: 1;
 }
@@ -1040,9 +1006,6 @@ html.card-dragging.card-drop-refused * {
     transition: none;
 }
 
-/* On the adaptive board, a card clicked stays pressed in until the game server has answered the click. The whole
-   card presses in: its surface (with its ring) and the tokens and badges over it, so nothing is left standing
-   apart from it. Filters compose with Tailwind's, so an unselectable card stays desaturated. */
 :is([data-layout], [data-sheet]) [data-card-surface] ~ [data-card-overlay] {
     transition:
         scale 150ms,
@@ -1067,7 +1030,6 @@ html.card-dragging.card-drop-refused * {
     scale: none;
 }
 
-/* A message arriving in the game chat fades in, to its own opacity */
 .chat-arrive {
     animation: chat-arrive 250ms ease-out;
 }
@@ -1080,8 +1042,6 @@ html.card-dragging.card-drop-refused * {
     animation: none;
 }
 
-/* A log line too long for the prompt fades out at the edges it runs past, as the phase wheel does: the end while
-   there is more to come, the start once it has scrolled */
 @property --log-fade-start {
     syntax: '<length>';
     inherits: false;
@@ -1211,7 +1171,6 @@ html.card-dragging.card-drop-refused * {
 .overlay-root {
     animation: overlay-fade 250ms ease-out backwards;
 }
-/* The eliminated seal slams down and the cards go grey; with motion off, that resting state shows */
 .overlay-seal {
     animation: overlay-seal 560ms 750ms both;
 }
@@ -1270,15 +1229,12 @@ html.card-dragging.card-drop-refused * {
         animation: none;
     }
 }
-/* A player's cards in the start and end overlays slide between stacked and fanned out side by side */
 .overlay-fan-card {
     transition:
         margin 450ms cubic-bezier(0.25, 0.8, 0.3, 1),
         rotate 450ms cubic-bezier(0.25, 0.8, 0.3, 1),
         translate 250ms ease-out;
 }
-/* Under a mouse, stacked cards lean a little towards where they fan out (--nudge: their place), as a hint that
-   pressing fans them */
 @media (hover: hover) {
     .group:hover .overlay-fan-card {
         translate: calc(var(--nudge, 0) * var(--card-scale, 1) * 0.3rem) 0;
@@ -1308,7 +1264,6 @@ html.card-dragging.card-drop-refused * {
     }
 }
 
-/* Initiative pills: a gold ring when tied, then green for the winner and faded for the rest */
 .overlay-tie {
     animation:
         overlay-tie 350ms ease-out var(--tie-delay, 0ms) both,
@@ -1361,7 +1316,6 @@ html.card-dragging.card-drop-refused * {
         opacity: 0.55;
     }
 }
-/* The tie line, struck through when a coin decides */
 .overlay-strike {
     animation: overlay-strike-dim 250ms ease-out var(--strike-delay, 0ms) both;
 }
@@ -1399,7 +1353,6 @@ html.card-dragging.card-drop-refused * {
         animation-duration: 1ms;
     }
 }
-/* The coin: tossed spinning, it slams down on the winner's face (the back, so with motion off that shows at once) */
 .overlay-coin-toss {
     animation: overlay-coin-toss 800ms var(--coin-delay, 0ms) both;
 }
@@ -1489,7 +1442,6 @@ html.card-dragging.card-drop-refused * {
     }
 }
 
-/* A title's Rivals or Supports pill: a light runs once round its edge, then it pulses */
 @property --relation-turn {
     syntax: '<angle>';
     inherits: false;
@@ -1547,8 +1499,6 @@ html.card-dragging.card-drop-refused * {
     }
 }
 
-/* The start's ambience: embers rising, and crossed swords that swing in and then glow slowly. With motion off the
-   embers are gone and the swords still. */
 .overlay-ember {
     opacity: 0;
     animation: overlay-ember linear infinite;
@@ -1609,7 +1559,6 @@ html.card-dragging.card-drop-refused * {
     }
 }
 
-/* Once an overlay's cards have landed, the board shows its own again in their place */
 .overlay-landed [data-fly] {
     visibility: hidden;
 }
@@ -1617,7 +1566,6 @@ html.card-dragging.card-drop-refused * {
     animation: none;
 }
 
-/* Cards tossed onto the overlays' table; each card's start (--toss-x/y/r) is set by BoardOverlays' useToss */
 .overlay-toss {
     animation: overlay-toss 620ms var(--toss-delay, 0ms) both;
 }
@@ -1666,7 +1614,6 @@ html.card-dragging.card-drop-refused * {
         scale: 0.4;
     }
 }
-/* A card turned face up where it lies */
 .overlay-flip {
     transform-style: preserve-3d;
     animation: overlay-flip 560ms cubic-bezier(0.3, 1.35, 0.5, 1) var(--flip-delay, 500ms) both;
@@ -1691,12 +1638,10 @@ html.card-dragging.card-drop-refused * {
         transform: perspective(60rem) rotateY(0deg);
     }
 }
-/* A bar filling to its value */
 .overlay-grow {
     transform-origin: left;
     animation: overlay-timer 800ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--after-delay, 600ms) both;
 }
-/* The table jolting, and a flash of red, as the elimination's seal comes down */
 .overlay-quake {
     animation: overlay-quake 380ms ease-out 1120ms both;
 }
@@ -1733,8 +1678,6 @@ html.card-dragging.card-drop-refused * {
         opacity: 0;
     }
 }
-/* The winner's crown drops onto their cards and then bobs gently, a warm glow pulsing behind them; a loser's cards
-   dim once everyone's have landed */
 .overlay-crown {
     filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 60%, transparent))
         drop-shadow(0 4px 6px rgb(0 0 0 / 0.6));

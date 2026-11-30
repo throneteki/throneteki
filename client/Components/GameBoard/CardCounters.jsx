@@ -2,10 +2,8 @@ import React from 'react';
 import classNames from 'classnames';
 import Counter from './Counter';
 
-// Tokens, power and dupes are placed one at a time, so several placed at once count up
 const countsUp = (counter) => !counter.icon && counter.name !== 'strength';
 
-// The same counter keeps the same key as others come and go, so a change pops the right one
 const keysFor = (counters) => {
     const seen = new Map();
     return counters.map((counter) => {
@@ -16,8 +14,6 @@ const keysFor = (counters) => {
     });
 };
 
-// Counters are sized to the card, not the screen: one small badge for each kind, its letter and
-// count ("J5" for five journey tokens), padded so the text stays inside
 const look = {
     container: 'gap-px px-0.5',
     style: { '--counter-size': 'max(0.85rem, calc(var(--card-scale, 1) * 1rem))' },

@@ -36,8 +36,6 @@ const ChatArea = forwardRef(function ChatArea(
     // Tolerance (px) for scroll position to determine if the user is at the bottom
     const scrollTolerance = 25;
 
-    // glide: messages arriving in the open chat slide the older ones up quickly rather than jumping them. The glide
-    // follows the bottom each frame, so anything else keeping the chat anchored meanwhile leaves it to finish.
     const glideFrame = useRef(0);
     const wasOpen = useRef(isOpen);
     useEffect(() => () => cancelAnimationFrame(glideFrame.current), []);
@@ -83,7 +81,6 @@ const ChatArea = forwardRef(function ChatArea(
         const arrivedWhileOpen = wasOpen.current && unread > 0 && lastMessageCount > 0;
         wasOpen.current = isOpen;
         if (isOpen && isAnchored) {
-            // Keep it anchored to the bottom
             scrollToBottom(glide && arrivedWhileOpen);
             setLastMessageCount(messageCount);
             setUnreadMessages(0);

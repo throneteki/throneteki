@@ -121,7 +121,6 @@ const Application = () => {
         }
     }, [boardBackground, user]);
 
-    // On a phone the adaptive board takes the whole screen, and the navbar shows over it with the game menu
     const fullScreenBoard = hidesNavbar(adaptiveLayoutMode);
     const containerClass = classNames('container h-full relative z-0', {
         'max-w-full': boardBackground || fullScreenBoard

@@ -29,8 +29,6 @@ const floatChange = (el, change) => {
     float.onfinish = float.oncancel = () => delta.remove();
 };
 
-// A counter pops whenever its value changes, and how much it changed by floats up off it. A counter placed on
-// a card pops as it appears, with nothing floating up; tokens placed several at once count up one at a time.
 const useCounterMotion = (id, value, countsUp) => {
     const ref = useRef(null);
     const [start] = useState(() => firstSight(id, value, countsUp));
@@ -87,7 +85,6 @@ const useCounterMotion = (id, value, countsUp) => {
     return { ref, shown };
 };
 
-// The colour each kind of counter is drawn in
 const counterColours = (name) => ({
     'bg-green-900/85': name === 'dupe',
     'bg-red-800/85': name === 'strength' || name === 'blood',

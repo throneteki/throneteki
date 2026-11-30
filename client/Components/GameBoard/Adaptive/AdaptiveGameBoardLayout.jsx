@@ -38,7 +38,6 @@ import useAutoFollow from './useAutoFollow';
 import { useCardHover } from '../../Images/cardHoverStore';
 import { boardRescaleEvent } from '../useHudScale';
 
-// A part drawn at another of the board's scales: every card size inside follows --card-scale
 const Part = ({ area, scale, className, style, children }) => (
     <div
         data-region={area}
@@ -49,8 +48,6 @@ const Part = ({ area, scale, className, style, children }) => (
     </div>
 );
 
-// The sides start from their strips' heights and share the rest equally, so both play areas match even when one
-// strip wraps
 const useEqualPlayAreas = (boardRef, mode) => {
     const [chrome, setChrome] = useState({ top: 0, bottom: 0 });
     useLayoutEffect(() => {
@@ -102,7 +99,6 @@ const useGameClockBelow = (boardRef, enabled) => {
             return;
         }
         const widthOf = (element) => element?.getBoundingClientRect().width ?? 0;
-        // In joust the buttons are in the bar itself; in melee they lie over the seats' bars
         const ownBars = anchor.querySelectorAll('[data-stats-bar]');
         const bars = ownBars.length
             ? ownBars
@@ -141,23 +137,14 @@ const useGameClockBelow = (boardRef, enabled) => {
     return enabled && below;
 };
 
-// The desktop's prompt is a size up from the rest of the interface, being what is read most
 const promptBoost = 1.15;
 const floatingPromptWidth = `calc(var(--ui-scale, 1) * ${promptBoost} * clamp(12rem, 20vw, 16rem))`;
-// Pixels at the interface's size
 const chatButtonRoom = 50;
-// A stats bar's padding, and a gap before what is at its end
 const barPadding = 24;
-// A melee board's tint while its player is waited on. Its dark bands (the strip, our hand) lay it again over their
-// own darkness, so they stay as much darker than the play area.
 const waitedOn = 'bg-accent/6';
 const waitedOnBand = 'bg-[linear-gradient(rgb(125_211_252/0.05),rgb(125_211_252/0.05))]';
-// Phone landscape's column down the left: the stats at its top and bottom, the prompt and our tools between
 const columnWidth = 'clamp(13rem, 30vw, 20rem)';
 
-// Room at the start of a play area for the prompt lying over the board's left side. With the prompt in it (desktop),
-// the room sticks to the left of the view and the prompt sits at its foot, rising over the opponent's room when it is
-// taller, so it never makes the play area taller
 const Room = ({ width, children }) =>
     children ? (
         <div className='sticky left-0 z-250 shrink-0' style={{ width }}>
@@ -189,7 +176,6 @@ const PlayArea = ({ inline, column, prompt, children }) => {
     );
 };
 
-// A row shrunk as a whole to fit, by lowering --ui-scale for its contents
 const FitRow = ({ className, start = false, children }) => {
     const outerRef = useRef(null);
     const innerRef = useRef(null);
@@ -207,7 +193,6 @@ const FitRow = ({ className, start = false, children }) => {
                     getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')
                 ) || 1;
             const current = scaleRef.current;
-            // The row is drawn at the scale it was last given (the page's, before the first measure)
             const shown = (current.ui ?? ui) * current.fit;
             const natural = (inner.getBoundingClientRect().width * ui) / shown;
             const fit = natural > 0 ? Math.min(1, outer.clientWidth / natural) : 1;
@@ -246,9 +231,6 @@ const FitRow = ({ className, start = false, children }) => {
     );
 };
 
-// A player's avatar and stats on a slim band, shrunk to fit, with their chess clock on the prompt's side (phone
-// landscape).
-// active: tinted while they are waited on, at a melee table. start: left-aligned rather than centred (portrait).
 const StatsCard = ({
     player,
     canChange,
@@ -285,9 +267,6 @@ const StatsCard = ({
     </div>
 );
 
-// A player's stats along the top or bottom of the board (not phone landscape). active: waited on (melee).
-// stick: the band runs the board's width and the stats stick to the view's left; at the bottom they keep clear of our
-// tools. The bar is zoomed by --ui-scale, so screen lengths are divided by it.
 const EdgeStatsBar = ({ edge, active = false, stick = false, className, ...props }) => {
     const band = classNames(edge === 'top' ? 'border-b' : 'border-t', className);
     if (!stick) {
@@ -321,8 +300,6 @@ const EdgeStatsBar = ({ edge, active = false, stick = false, className, ...props
     );
 };
 
-// Tools (menu, chat, full screen), their buttons filling its height. inBar: framed by its stats bar, with only a line
-// on its left; otherwise bordered. zoom: scales with the interface, outside a bar. solid: hides what lies under it.
 const ToolGroup = ({
     className,
     zoom = false,
@@ -362,12 +339,10 @@ const AdaptiveGameBoardLayout = ({
     const floatingPrompt = mode === 'wide';
     const melee = otherPlayers.length > 1;
     const columnRef = useRef(null);
-    // The room at the board's left that the desktop prompt lies over
     const cover = floatingPrompt ? 'var(--board-prompt-width)' : '0px';
     const boardRef = useRef(null);
     const sideFlex = useEqualPlayAreas(boardRef, mode);
     const zoomed = useCardHover((current) => !!current.code);
-    // Melee: the scroll hints show inside the stats bars, not under them
     useLayoutEffect(() => {
         const board = boardRef.current;
         if (!board) {
@@ -405,18 +380,14 @@ const AdaptiveGameBoardLayout = ({
     const username = useSelector((state) => state.auth.user?.username);
     const isPlaying = !!thisPlayer && thisPlayer.user?.username === username;
     const canChangeStats = isPlaying && manualMode;
-    // Our piles that only show while they hold cards are offered empty while a card is carried, to put it in
     const offerEmpty = isDragging;
     const phoneLayout = mode !== 'wide';
     const portrait = mode === 'narrow';
     const gameClockBelow = useGameClockBelow(boardRef, portrait);
     const pileScale = phoneLayout ? 'pile' : null;
-    // In portrait our hand has a row of its own below our board, scrolling with it; elsewhere it sits in our strip
     const handTrayShown = portrait && isPlaying;
 
-    // seat: index in its melee row; below: what goes under our board
     const renderSide = (player, side, { seat = 0, below = null, prompt = false } = {}) => {
-        // A spectator watches the bottom player, but cannot act for them: no drops, and no hand of their own
         const isMe = isPlaying && player === thisPlayer;
         const pileProps = {
             onCardClick,
@@ -437,11 +408,9 @@ const AdaptiveGameBoardLayout = ({
                 children
             );
         const handInStrip = !(isMe && handTrayShown);
-        // An opponent's hand is squeezed to fit on a phone; on a desktop it is as wide as ours
         const squishHand = !isMe && phoneLayout;
         const hand = withoutPendingAttachment(player.cardPiles.hand);
         const shadows = withoutPendingAttachment(player.cardPiles.shadows);
-        // An opponent's hand fans out over their half when tapped or chosen from
         const fanned = (panel) =>
             player !== thisPlayer ? (
                 <HandFan
@@ -456,7 +425,6 @@ const AdaptiveGameBoardLayout = ({
                 panel
             );
 
-        // Plots, agenda, faction, hand and piles in one row, as a dark band so cards scrolling under it end cleanly
         const strip = (
             <div
                 data-region='strip'
@@ -466,8 +434,7 @@ const AdaptiveGameBoardLayout = ({
                     portrait
                         ? 'gap-1 py-2'
                         : short
-                          ? // Room for a raised hand card, which the strip clips; on every strip, so they mirror
-                            classNames(
+                          ? classNames(
                                 'gap-2',
                                 side === 'top'
                                     ? 'pb-[calc(var(--pile-scale,1)*0.75rem+0.25rem)] pt-1'
@@ -560,8 +527,6 @@ const AdaptiveGameBoardLayout = ({
             </PlayArea>
         );
 
-        // Phone landscape: the stats card at the top (theirs) or bottom (ours) of the prompt's column, in a layer over
-        // the whole board so it can stick across boards
         const rail = short && (
             <div
                 className={classNames(
@@ -586,13 +551,11 @@ const AdaptiveGameBoardLayout = ({
             </div>
         );
 
-        // At a melee table each player's stats bar sticks to their board's outer edge as the table scrolls
         const seatBar = melee && !short && (
             <div
                 data-seat-bar={side}
                 className={classNames(
                     'sticky shrink-0',
-                    // Over a phone's sheets (z-300)
                     phoneLayout ? 'z-301' : 'z-245',
                     side === 'top' ? 'top-0' : 'bottom-0'
                 )}
@@ -664,7 +627,6 @@ const AdaptiveGameBoardLayout = ({
                 )}
             </Button>
         );
-    // Phones have the view mode in the menu instead
     const followToggle = melee && !phoneLayout && (
         <Button
             size='sm'
@@ -685,8 +647,6 @@ const AdaptiveGameBoardLayout = ({
             {followed.paused ? 'Free' : 'Auto'}
         </Button>
     );
-    // room: what our stats leave in the desktop's joust bar, for menu items shown as buttons. before: beside the menu's
-    // button. A desktop always shows the game's result as a button.
     const gameMenu = (room, before) => (
         <GameMenu
             isPlaying={isPlaying}
@@ -699,16 +659,12 @@ const AdaptiveGameBoardLayout = ({
         />
     );
 
-    // Phones: at the top of the screen, so the open chat leaves its button in view (portrait: the chat starts below
-    // them; landscape: they float over it)
     const screenTools = (
         <>
             <FullscreenToggle />
             {chatButton()}
         </>
     );
-    // Melee: tools in a corner of the view, lined up with the seat bars (h-9 or h-10). Solid, as the stats of boards
-    // further along the row run under them.
     const cornerTools = (edge, props, children, before) => (
         <div
             {...props}
@@ -727,7 +683,6 @@ const AdaptiveGameBoardLayout = ({
             )}
         </div>
     );
-    // Portrait keeps only the menu at the bottom (full screen and the chat are at the top)
     const barTools =
         melee &&
         !short &&
@@ -743,7 +698,6 @@ const AdaptiveGameBoardLayout = ({
                 </>
             )
         );
-    // Hangs below the top bar when there is no room in it
     const gameClock = (className) => (
         <GameClock
             compact={phoneLayout}
@@ -780,7 +734,6 @@ const AdaptiveGameBoardLayout = ({
         />
     );
 
-    // The line between the play areas, as the layout measures it. Elsewhere the line is the middle of the view.
     const divider = floatingPrompt ? (
         <div
             ref={dividerRef}
@@ -789,7 +742,6 @@ const AdaptiveGameBoardLayout = ({
             className='pointer-events-none sticky left-0 h-0 shrink-0'
         />
     ) : null;
-    // Desktop: the prompt is at the foot of the bottom row's play area on its side (Room)
     const floatingPanel = floatingPrompt && (
         <div
             data-region='prompt-float'
@@ -815,8 +767,6 @@ const AdaptiveGameBoardLayout = ({
         />
     );
 
-    // Publishes overlay positions as CSS variables on :root, for what lies over the board (the docked prompt's panel,
-    // the prompt's column)
     const topBarsRef = useRef(null);
     useLayoutEffect(() => {
         const divider = dividerRef.current;
@@ -833,11 +783,9 @@ const AdaptiveGameBoardLayout = ({
             const tools = rectOf('[data-region="tools"]');
             const topRail = rectOf('[data-rail-side="top"]');
             const bottomRail = rectOf('[data-rail-side="bottom"]');
-            // Outside the board in phone landscape, floating over it
             const topTools = document
                 .querySelector('[data-region="top-tools"]')
                 ?.getBoundingClientRect();
-            // Where a phone's chat starts: below the bar holding its button, from the chat's own container
             const chatAnchor = document
                 .querySelector('[data-chat-anchor]')
                 ?.getBoundingClientRect();
@@ -882,7 +830,6 @@ const AdaptiveGameBoardLayout = ({
             ...(boardRef.current?.querySelectorAll('[data-region="stats-rail"]') ?? [])
         ].forEach((element) => element && observer.observe(element));
         window.addEventListener('resize', place);
-        // The stats in phone landscape move with the board as it scrolls
         const scroller = boardRef.current?.querySelector('[data-board-scroll] [data-clips]');
         scroller?.addEventListener('scroll', placeSoon, { passive: true });
         return () => {
@@ -929,8 +876,6 @@ const AdaptiveGameBoardLayout = ({
         </div>
     );
 
-    // Melee: two rows of boards, us at the bottom left. The desktop prompt's room is a column at each side, which only
-    // the end boards' play areas keep clear of.
     const table = melee
         ? (() => {
               const rows = tableRows(thisPlayer, [thisPlayer, ...otherPlayers]);
@@ -990,7 +935,6 @@ const AdaptiveGameBoardLayout = ({
 
     return (
         <>
-            {/* A desktop opens each pile in a panel of its own; phones in a sheet */}
             <PopupHostContext.Provider value={phoneLayout ? 'sheet' : 'panel'}>
                 <AreaLabelContext.Provider value={phoneLayout ? 'inspect' : 'full'}>
                     <div
@@ -1030,7 +974,6 @@ const AdaptiveGameBoardLayout = ({
                         )}
                         {short && (
                             <>
-                                {/* Over the open chat, which covers the whole screen, so its button closes it */}
                                 <div
                                     data-region='top-tools'
                                     className={classNames(
@@ -1123,7 +1066,6 @@ const AdaptiveGameBoardLayout = ({
                                     data-region='tools'
                                     className='relative z-306 shrink-0'
                                 >
-                                    {/* In portrait the prompt lies below, clear of the screen's bottom edge */}
                                     <EdgeStatsBar
                                         player={thisPlayer}
                                         canChange={canChangeStats}

@@ -32,7 +32,6 @@ export const classifyLayout = (size, previous) => {
 
 const kneeledWidth = 5.6 / 4;
 
-// How wide the widest row in play is, in card widths: a kneeling card lies on its side and takes more room
 export const widestRowUnits = (players) => {
     let widest = 0;
     for (const player of players || []) {
@@ -46,7 +45,6 @@ export const widestRowUnits = (players) => {
     return widest;
 };
 
-// The piles a player's strip shows only while they hold cards, and how many card widths each adds
 const optionalPiles = [
     { units: 1.5, holds: (player) => player?.cardPiles?.shadows?.length > 0 },
     { units: 1.4, holds: (player) => player?.cardPiles?.outOfGamePile?.length > 0 },
@@ -54,7 +52,6 @@ const optionalPiles = [
     { units: 0.35, holds: (player) => player?.agendas?.length > 1 }
 ];
 
-// How much wider than its base the widest strip is, in card widths
 export const stripExtraUnits = (players) =>
     Math.max(
         0,
@@ -63,10 +60,8 @@ export const stripExtraUnits = (players) =>
         )
     );
 
-// Space at card scale 1, in rem
 const card = { width: 4, height: 5.6 };
 const gapRem = 0.375;
-// A row holding a card with attachments stands taller than one card, by about this many cards
 const attachmentAllowance = 0.1;
 
 // Per mode: rows (card heights), strips (card widths at pile scale, before stripExtraUnits), chrome (rem, at the
@@ -79,8 +74,6 @@ const layoutBudgets = {
         handRatio: 1.1,
         min: 0.85,
         max: 1.8,
-        // Piles share one size, as large as lets our strip (three cards narrower than theirs) fit, within pileMin and
-        // pileCap; a strip still too wide scrolls sideways
         pileMin: 0.7,
         pileCap: 0.8,
         ourStripLess: 3,
@@ -90,15 +83,12 @@ const layoutBudgets = {
         chrome: { width: 1, height: 10.875 },
         fixedHeight: 5.75
     },
-    // Strips and play areas are one row each, scrolling sideways, so they cost height but never width. The prompt and
-    // stats take a side column about a third of the width.
     short: {
         pileRatio: 1,
         handRatio: 1,
         min: 0.7,
         max: 1.6,
         rows: { play: 2, pile: 2, hand: 0 },
-        // Each strip's room for a raised hand card, at pile scale
         stripLift: 0.75,
         stripUnits: 0,
         chrome: { width: 15, height: 0 },
@@ -106,7 +96,6 @@ const layoutBudgets = {
         // The safe areas pad the board itself, not its zoomed bars
         zoomsSafeArea: false
     },
-    // On a desktop the cards fill most of the room rather than all of it, and stop growing at max
     wide: {
         pilesAtCardSize: true,
         pileRatio: 1,
@@ -127,7 +116,6 @@ const absoluteMin = 0.3;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const toStep = (value) => Math.round(Math.floor(value / scaleStep + 1e-9) * scaleStep * 100) / 100;
 
-// Fitted, the play areas fill the screen's height; the chosen card size applies on top (larger scrolls)
 const fitScales = (
     {
         mode,
@@ -147,17 +135,14 @@ const fitScales = (
     const cardHeight = card.height * rem;
     const gap = gapRem * rem;
 
-    // The prompt, the stats and their padding are drawn at the interface's size
     const chromeRem = rem * interfaceScale;
     const freeWidth = width - budget.chrome.width * chromeRem;
-    // The largest pile scale at which a strip of piles fits across the board
     const stripPileFit =
         budget.stripUnits > 0
             ? (freeWidth - (budget.stripUnits + stripExtra) * gap) /
               ((budget.stripUnits + stripExtra) * cardWidth)
             : Infinity;
 
-    // Piles with a size of their own take their strips' height first; the play areas fit the rest
     let ownPile = null;
     const pileLines = budget.rows.pile;
     if (!budget.pilesAtCardSize && budget.pileMin) {
@@ -186,8 +171,6 @@ const fitScales = (
     const rowFit =
         widestRow > 0 ? (freeWidth - widestRow * gap) / (widestRow * cardWidth) : Infinity;
 
-    // Where piles are drawn at the board's card size, a strip too wide for the board makes every card smaller;
-    // elsewhere the piles shrink on their own and the play areas keep their size
     const stripLimit = budget.pilesAtCardSize ? stripPileFit : Infinity;
     const fitted =
         Math.min(
@@ -209,8 +192,6 @@ const fitScales = (
     };
 };
 
-// The interface is drawn larger or smaller than normal as the screen is larger or smaller than a usual one for
-// its layout: a phone held upright, a phone on its side, or a desktop
 const interfaceReferences = {
     narrow: { width: 390, height: 844 },
     short: { width: 844, height: 390 },
@@ -218,7 +199,6 @@ const interfaceReferences = {
 };
 const interfaceRanges = { phone: { min: 0.85, max: 1.4 }, wide: { min: 0.8, max: 1.15 } };
 
-// A desktop's interface follows desktopInterfaceFit: a step below normal, growing slowly
 export const adaptiveInterfaceScale = (mode, { width, height } = {}) => {
     const wide = !interfaceReferences[mode] || mode === 'wide';
     const reference = wide ? interfaceReferences.wide : interfaceReferences[mode];
@@ -230,8 +210,6 @@ export const adaptiveInterfaceScale = (mode, { width, height } = {}) => {
     return clamp(toStep(wide ? desktopInterfaceFit(fit) : fit), range.min, range.max);
 };
 
-// How much of a larger card size than normal the board adds, by the length of its shorter side: all of it on a
-// desktop, a quarter on a phone, where cards fitted to the screen already fill it
 const growthSides = { phone: 400, desktop: 950 };
 const phoneGrowth = 0.25;
 
@@ -248,11 +226,8 @@ export const effectiveCardsSize = (cardsSize = 1, { width, height } = {}) => {
     return 1 + (cardsSize - 1) * growth;
 };
 
-// The largest card scale whose rows fit the board's height without scrolling, with the prompt and stats drawn at
-// interfaceScale
 export const cardRoom = (options) => fitScales({ ...options, cardsSize: 1 }).room;
 
-// auto: fit the cards to the board, then apply the chosen size; off, the chosen size is the size
 export const computeAdaptiveScales = (options) => {
     const budget = layoutBudgets[options.mode] || layoutBudgets.wide;
     if (options.auto === false) {
@@ -269,8 +244,6 @@ export const computeAdaptiveScales = (options) => {
     if (!budget.pileMin || first.pile < budget.pileCap) {
         return first;
     }
-    // Where the play areas are drawn large (a tablet held upright), the piles may grow with them, as far as their
-    // strips still fit
     const grown = fitScales(options, Math.max(budget.pileCap, first.card * budget.pileRatio));
     return grown.card >= first.card * 0.9 ? grown : first;
 };

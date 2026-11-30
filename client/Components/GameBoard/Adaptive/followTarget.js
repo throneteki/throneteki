@@ -19,9 +19,6 @@ const hasSelectable = (player) => {
 
 export const nameOf = (player) => player?.user?.username ?? player?.name;
 
-// Whose board a melee table should show: during our prompt, the first opponent round the table from us with a card
-// on their board we can choose, else our own board; otherwise the player whose prompt is active; else nobody, and
-// the table stays where it is.
 export const followTarget = (thisPlayer, otherPlayers) => {
     if (!thisPlayer) {
         return null;
@@ -35,6 +32,5 @@ export const followTarget = (thisPlayer, otherPlayers) => {
     return acting ? nameOf(acting) : null;
 };
 
-// Whose prompt is active, whoever's it is
 export const activePlayerOf = (thisPlayer, otherPlayers) =>
     nameOf([thisPlayer, ...otherPlayers].find((player) => player?.isActivePrompt)) ?? null;

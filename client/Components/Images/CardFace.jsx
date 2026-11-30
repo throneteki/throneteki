@@ -5,14 +5,12 @@ import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
 
-// An image still loading after this long has the card drawn from its details under it, as a failed one does
 const slowImageMs = 3000;
 
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
 
-// type: the card's type, for its placeholder to follow that type's layout while the image loads
 const CardFace = ({
     code,
     type,
@@ -65,7 +63,6 @@ const CardFace = ({
                     orientation={orientation}
                 />
             )}
-            {/* Shown while it loads, over the placeholder, so it reveals itself as it arrives */}
             <img
                 ref={imageRef}
                 src={src}

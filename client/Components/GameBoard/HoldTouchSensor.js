@@ -3,8 +3,6 @@ import { getEventCoordinates } from '@dnd-kit/utilities';
 
 export const holdToDrag = { hold: 250, distance: 10, tolerance: 8 };
 
-// A finger that moves before the hold is up is scrolling. Once held still long enough (when the card is shown),
-// moving it picks the card up.
 export const holdDecision = ({ elapsed, moved }, { hold, distance, tolerance }) => {
     if (elapsed < hold) {
         return moved > tolerance ? 'cancel' : 'wait';

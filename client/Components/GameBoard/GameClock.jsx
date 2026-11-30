@@ -29,7 +29,6 @@ const limitState = ({ active, paused }, seconds) => {
         : { icon: faHourglassStart, title: 'Game time left (starts after setup)' };
 };
 
-// What is left of the game's time limit or, fainter, the time played. Hidden in a game with only chess clocks.
 const GameClock = ({ compact = false, className }) => {
     const game = useSelector((state) => state.lobby.currentGame);
     const { startedAt, finishedAt, gameOver } = game ?? {};

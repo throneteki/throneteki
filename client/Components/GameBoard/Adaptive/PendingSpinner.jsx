@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import classNames from 'classnames';
 import { motionSettingOff } from '../../../flip';
 
-// A prompt button pressed and not yet answered, at its right to mirror the shortcut at its left, or small in its
-// top right corner
 const PendingSpinner = ({ pending, corner = false }) => (
     <AnimatePresence initial={false}>
         {pending && (

@@ -13,7 +13,6 @@ import PlayerAvatar from './Adaptive/PlayerAvatar';
 const enterDuration = 240;
 const exitDuration = 180;
 
-// The panel grows out of the pile it belongs to and shrinks back into it
 const fromAnchor = (panel, anchor) => {
     if (!anchor) {
         return { translate: '0px 0px', scale: 0.9 };
@@ -67,7 +66,6 @@ const PanelBody = ({
         }
     });
 
-    // The panel last opened or used is drawn above the others
     useLayoutEffect(() => {
         const panel = panelRef.current;
         if (!panel) {
@@ -120,7 +118,6 @@ const PanelBody = ({
 
     return createPortal(
         <div ref={panelRef} data-popup='' className={wrapperClass}>
-            {/* Whose pile it is by avatar, its name as the board's labels are */}
             <div
                 ref={handleRef}
                 className='hud-zoom flex cursor-grab touch-none select-none items-center gap-2 border-b border-gold-hair px-2 py-1.5'
@@ -146,7 +143,6 @@ const PanelBody = ({
     );
 };
 
-// Stays mounted while it shrinks away, so a panel closes as smoothly as it opens
 const MovablePanel = ({ open = true, ...props }) => {
     const [mounted, setMounted] = useState(open);
     if (open && !mounted) {

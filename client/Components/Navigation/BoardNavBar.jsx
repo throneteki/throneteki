@@ -3,8 +3,6 @@ import classNames from 'classnames';
 import NavBar from './NavBar';
 import { navbarMenuOpen, useBoardNavbar } from '../../boardLayoutStore';
 
-// On a phone the board takes the whole screen; the navbar slides down over it while the game menu is open, so the
-// rest of the site (such as the profile) can still be reached
 const BoardNavBar = () => {
     const open = useBoardNavbar();
     const shown = open.gameMenu || navbarMenuOpen(open);

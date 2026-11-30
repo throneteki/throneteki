@@ -13,8 +13,6 @@ export const phases = [
     { name: 'taxation', label: 'Taxation' }
 ];
 const setup = { name: 'setup', label: 'Setup' };
-// Either side of the current phase, the names shown; one more each way is drawn invisible, so a name rolling in
-// or out fades rather than appearing or vanishing
 const reach = 3;
 const gapRem = 0.75;
 const rollTime = 450;
@@ -51,16 +49,11 @@ const usePosition = (phase) => {
 const entryAt = (position, sawSetup) =>
     sawSetup && position === 0 ? setup : phases[mod(position - 1, phases.length)];
 
-// The round's phases as one line of full names that rolls along as the game moves on: the current phase in the
-// middle and lit, those gone by rolling off to the left and those to come rolling in from the right, the line
-// fading out at its edges. It only ever holds one of each phase (setup only before the first round), so it never
-// repeats a name however wide it is, and keeps only the names near the current one.
 const PhaseRoll = ({ phase, className }) => {
     const at = usePosition(phase);
     const measureRef = useRef(null);
     const [widths, setWidths] = useState(null);
 
-    // Every name's width, measured once from a hidden copy, and again if the text changes size
     useLayoutEffect(() => {
         const row = measureRef.current;
         if (!row) {
@@ -92,7 +85,6 @@ const PhaseRoll = ({ phase, className }) => {
         for (let position = first; position <= at.position + reach + 1; position++) {
             items.push({ position, entry: entryAt(position, at.sawSetup) });
         }
-        // Each name's centre, measured from the current one's
         const current = items.findIndex((item) => item.position === at.position);
         const centre = new Array(items.length).fill(0);
         for (let index = current + 1; index < items.length; index++) {

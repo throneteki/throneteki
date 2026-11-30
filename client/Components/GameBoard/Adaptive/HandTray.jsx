@@ -4,8 +4,6 @@ import { withoutPendingAttachment } from '../pendingAttachment';
 import Reveal from './Reveal';
 import ShadowsZone from './ShadowsZone';
 
-// Our hand below our board in portrait, no wider than the view (five cards before they overlap). Shadows sit beside
-// it while they hold cards, or empty while a card is carried.
 const HandTray = ({ player, onCardClick, droppable, offerEmpty = false }) => {
     const shadows = withoutPendingAttachment(player.cardPiles.shadows);
     return (

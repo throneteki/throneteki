@@ -3,10 +3,6 @@ import { clockAt } from '../../shared/clock.js';
 // Node fires a longer timeout at once, so a longer wait is done in parts
 const maxTimeout = 2 ** 31 - 1;
 
-/**
- * A countdown that runs while it is enabled, active and not paused (see "Clocks" in
- * docs/engine.md). Each is kept on its own, so a turn that passes during a pause still counts.
- */
 class Clock {
     constructor({ minutes, delaySeconds = 0, onExpired }) {
         this.delay = (Number(delaySeconds) || 0) * 1000;
@@ -38,9 +34,6 @@ class Clock {
         });
     }
 
-    /**
-     * The delay starts again each time the clock becomes active.
-     */
     setActive(active) {
         if (active === this.active) {
             return;
@@ -60,9 +53,6 @@ class Clock {
         });
     }
 
-    /**
-     * Returns whether the time was added, which it is not once the clock has stopped for good.
-     */
     addSeconds(seconds) {
         if (this.ended) {
             return false;
@@ -74,9 +64,6 @@ class Clock {
         return true;
     }
 
-    /**
-     * Takes off what has been used so far, makes the change, then carries on from there.
-     */
     change(apply) {
         clearTimeout(this.timeout);
         const now = Date.now();

@@ -77,8 +77,6 @@ const areaOf = (collision) => {
     return rect ? rect.width * rect.height : Infinity;
 };
 
-// The area under the pointer decides where the card is, falling back to the area the card overlaps. Where
-// areas overlap (the top of a deep pile standing up into the board), the smallest one is the one meant.
 const detectCollisions = (args) => {
     const underPointer = pointerWithin(args);
     return underPointer.length > 0
@@ -92,7 +90,6 @@ const autoScrollOptions = { layoutShiftCompensation: false };
 const dropZoneLinger = 800;
 const boardSettle = 1500;
 
-// Plays the cards' moves when the drag store changes, without re-rendering the board
 const FlipOnDragChange = () => {
     const dragVersion = useDragVersion();
     useLayoutEffect(() => {
@@ -149,7 +146,6 @@ const GameBoard = () => {
     const carriedRectRef = useRef(null);
     const dragGhost = useDragGhost();
     const boardAreaRef = useRef(null);
-    // The extra drop zones stay until a dropped card has landed, so nothing moves under its flight
     const showDropZones = useLinger(!!draggingDetail || !!dragGhost, dropZoneLinger);
 
     const mouseSensor = useSensor(MouseSensor, {
@@ -186,7 +182,6 @@ const GameBoard = () => {
             orientation: data.orientation,
             source: data.source,
             start,
-            // The card is carried at the size it was picked up at, which a hand or pile may draw it at
             scale: cardScaleOf(surface),
             grab: {
                 x: start.x - rect.left,
@@ -201,7 +196,6 @@ const GameBoard = () => {
         document.documentElement.classList.add('card-dragging');
     }, []);
 
-    // The cursor shows a refused drop over an area the card cannot go in, unless it is armed to go under a card there
     const overRef = useRef(null);
     const showDropCursor = useCallback(() => {
         const detail = draggedRef.current;
@@ -278,7 +272,6 @@ const GameBoard = () => {
             rect,
             rotated,
             under,
-            // Tucked under a card, it was already shown upright and face down where it goes
             origin: rect && {
                 rect,
                 source: detail.source,
@@ -303,8 +296,6 @@ const GameBoard = () => {
                 return;
             }
 
-            // Held over a card it goes under that card; dropped in the popup of a card's underneath cards, under that
-            // card too, landing in the popup where it was dropped
             const overData = event.over?.data.current;
             const popupParent =
                 overData?.source === 'underneath' &&
@@ -408,7 +399,6 @@ const GameBoard = () => {
         ready: boardStarted
     });
     useAdaptivePage(boardStarted);
-    // Laid out for a phone, the chat drops over the board, so it starts closed
     const phoneLayout = hidesNavbar(layoutMode);
     useEffect(() => {
         if (phoneLayout) {
@@ -421,7 +411,6 @@ const GameBoard = () => {
             return;
         }
         holdFlip(boardSettle);
-        // Counters drawn while the board is first filling in were already on the cards
         const timer = setTimeout(showBoard, boardSettle);
         return () => {
             clearTimeout(timer);

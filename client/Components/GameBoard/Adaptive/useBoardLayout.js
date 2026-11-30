@@ -17,14 +17,11 @@ export const useLayoutMode = () => useContext(BoardLayoutContext);
 const scaleProperties = ['--card-scale', '--pile-scale', '--hand-scale'];
 const allProperties = [...scaleProperties, ...Object.keys(interfaceScaleProperties(1))];
 
-// Only something typed into brings up the phone's keyboard: a switch, radio or slider does not
 export const isTextEntry = (element) =>
     !!element?.matches?.(
         'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable=""], [contenteditable="true"]'
     );
 
-// Measures the board area, picks the layout mode and fits the card scales to it. While a text box has focus the
-// phone's keyboard shrinks the screen, so the board is left as it was until the keyboard goes away.
 export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
     const [mode, setMode] = useState(null);
     const modeRef = useRef(null);
@@ -53,7 +50,6 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
         let frame = 0;
 
         const update = () => {
-            // Typing holds the layout still, but the board is always measured once
             if ((frozen && measured) || !container) {
                 return;
             }
@@ -147,8 +143,6 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
         };
     }, [containerRef, ready]);
 
-    // Cards entering or leaving play, shadows or out of game change the room the rows and strips need, and a new
-    // card or interface size changes how much of it to use
     useLayoutEffect(() => {
         updateRef.current?.();
     }, [widestRow, stripExtra, cards, interfaceSize, auto]);

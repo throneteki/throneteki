@@ -8,7 +8,6 @@ import StatContainer from '../StatContainer';
 import StatDisplay from '../StatDisplay';
 import { sendChangeStatMessage } from '../../../redux/reducers/game';
 
-// What the bar shows, in order. Power is changed as 'power', the rest by their own name.
 const stats = [
     { code: 'totalPower', change: 'power', name: 'Power' },
     { code: 'gold', change: 'gold', name: 'Gold' },
@@ -17,8 +16,6 @@ const stats = [
     { code: 'reserve', change: 'reserve', name: 'Reserve' }
 ];
 
-// Where the bar has no room for +/- beside every stat (a phone), a stat that can be changed opens them when tapped:
-// the stat as the wide bar draws it, with its +/-, in a small panel off the bar's inner edge
 const StatChanger = ({ placement, display }) => (
     <Popover>
         <Popover.Trigger className='flex h-full items-center rounded-md data-[pressed=true]:bg-quiet'>
@@ -37,7 +34,6 @@ const StatChanger = ({ placement, display }) => (
     </Popover>
 );
 
-// How wide the stats are, and how much of the bar is left beside them, as the bar or the stats change size
 const useRoomBeside = (barRef, statsRef, avatarRef, enabled) => {
     const [room, setRoom] = useState(0);
     const measure = () => {
@@ -73,10 +69,6 @@ const useRoomBeside = (barRef, statsRef, avatarRef, enabled) => {
     return room;
 };
 
-// A player's avatar and stats, as a bar with their chess clock or (vertical) a stack. Ours get +/- in manual mode.
-// children: at the bar's far end; as a function, given the room the stats leave.
-// columns/mirrored: the stack's items per row, upside down for the player above the prompt.
-// showSeat: a seat-number badge (melee). backdrop: classes for a band behind a one-row stack, slimmer than its stats.
 const PlayerStatsBar = ({
     player,
     vertical = false,
@@ -105,7 +97,6 @@ const PlayerStatsBar = ({
     }
     const username = player.user?.username;
     const statClass = 'border-none';
-    // In a bar (h-9 or h-10) the stat icons and avatar fill it but for a few pixels each side
     const fill = vertical ? undefined : compact ? 'h-7.5 w-7.5' : 'h-8.5 w-8.5';
     const statHeight = vertical ? 'h-7' : compact ? 'h-7.5' : 'h-8.5';
     const end = typeof children === 'function' ? children(vertical ? 0 : room) : children;
@@ -134,7 +125,6 @@ const PlayerStatsBar = ({
                 1st
             </span>
         );
-    // In a bar, on the avatar's edge towards the board
     const [seatPlace, firstPlace] = vertical
         ? ['-left-1.5 -top-1', '-bottom-0.5 -right-1.5']
         : edge === 'bottom'
@@ -147,8 +137,6 @@ const PlayerStatsBar = ({
         : edge === 'top'
           ? 'bottom'
           : 'top';
-    // In the grid each item's place: the avatar, then the stats, then the children filling out the last row, in
-    // reverse row order when mirrored
     const items = 1 + stats.length;
     const endSpan = columns - (items % columns) || columns;
     const lastRow = Math.ceil((items + (end ? endSpan : 0)) / columns) - 1;
@@ -191,8 +179,6 @@ const PlayerStatsBar = ({
                             mirrored ? 'flex-col-reverse' : 'flex-col'
                         )
                       : classNames(
-                            // Reaches the screen's edge, its contents clear of a notch or gesture area; above the
-                            // cards (so the avatar is never hidden), below the divider
                             'relative z-245 box-content flex shrink-0 border-edge pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]',
                             compact ? 'h-9' : 'h-10',
                             {
@@ -208,7 +194,6 @@ const PlayerStatsBar = ({
                     aria-hidden
                     className={classNames(
                         'pointer-events-none absolute right-0 -z-10 border-edge shadow-[0_2px_8px_rgba(0,0,0,0.5)]',
-                        // With a row of tools under the stats it backs both, its edges framing them
                         grid && end
                             ? 'inset-y-0 left-0 rounded border'
                             : 'left-4 top-1/2 h-4.5 -translate-y-1/2 rounded-r-md border border-l-0',
@@ -233,7 +218,6 @@ const PlayerStatsBar = ({
                         className={classNames(
                             'shadow-[0_2px_6px_rgba(0,0,0,0.6)]',
                             fill ?? 'h-6 w-6',
-                            // Drawn inside the avatar; the first player's thicker and in its own colour
                             player.firstPlayer
                                 ? 'outline-2 -outline-offset-2 outline-first-player'
                                 : 'outline-1 -outline-offset-1 outline-ink-faint'
@@ -268,7 +252,6 @@ const PlayerStatsBar = ({
                         style={placeOf(index + 1)}
                         title={stat.name}
                         className={classNames(statClass, {
-                            // Makes room for the chess clock on a phone
                             '-mx-0.5': compact && !vertical && player.chessClock
                         })}
                         height={statHeight}
@@ -294,8 +277,7 @@ const PlayerStatsBar = ({
                             ? 'justify-end justify-self-stretch pl-1'
                             : vertical
                               ? 'mt-auto flex-col'
-                              : // Flush with the screen's edge, through the bar's padding
-                                'self-stretch -mr-[max(0.5rem,env(safe-area-inset-right))]'
+                              : 'self-stretch -mr-[max(0.5rem,env(safe-area-inset-right))]'
                     )}
                 >
                     {end}

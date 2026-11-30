@@ -23,8 +23,6 @@ import { motionOff, motionSettingOff } from '../../../flip';
 import Messages from '../Messages';
 import { logTiming, useLogFeed } from './useLogFeed';
 
-// A log line, on one line: when it does not fit, it scrolls along once to its end, and asks to be shown for as long
-// as that takes. While other lines wait (hurry) it scrolls at a faster, steady speed, whatever its length.
 const LogText = ({ entry, hurry, onHold }) => {
     const boxRef = useRef(null);
     const textRef = useRef(null);
@@ -57,7 +55,6 @@ const LogText = ({ entry, hurry, onHold }) => {
             { duration, delay: pause, easing: 'linear', fill: 'forwards' }
         );
         run.current = { animation, start: performance.now(), pause, duration, hurried };
-        // The start fades in once the text moves off it, and the end fades out once the text reaches it
         let frame = requestAnimationFrame(function moving() {
             if (animation.currentTime >= pause) {
                 fade('start', true);
@@ -73,7 +70,6 @@ const LogText = ({ entry, hurry, onHold }) => {
         };
     }, [id, onHold]);
 
-    // A line that comes to keep others waiting part way through speeds up for the rest
     useEffect(() => {
         const current = run.current;
         if (!hurry || !current || current.hurried) {
@@ -99,11 +95,8 @@ const LogText = ({ entry, hurry, onHold }) => {
     );
 };
 
-// The skip button is only as wide as its icon; the count of lines waiting is a small badge on the icon's corner
 const skipClass = 'flex h-full items-center px-1.5 text-[11px] leading-none';
 
-// The phase track, giving way to the game log's newest line while one shows. Tapping a line or the skip button moves
-// to the next, and the track comes back once none are left.
 const PhaseOrLog = ({ phase, feed, className }) => (
     <div className={classNames('relative', className)}>
         <PhaseRoll
@@ -121,8 +114,6 @@ const PhaseOrLog = ({ phase, feed, className }) => (
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: logTiming.fade / 1000, ease: 'easeInOut' }}
-                    // The skip button sits at the right, and an unseen copy of it at the left, so the line has the
-                    // same room each side and stays centred while taking the rest of the width
                     className='absolute inset-0 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center'
                 >
                     <span aria-hidden className={classNames(skipClass, 'invisible')}>
@@ -188,7 +179,6 @@ const eachCard = function* (player) {
     }
 };
 
-// While we choose cards, how many can be chosen and how many are chosen, across every player's cards
 const useSelection = (active) => {
     const players = useSelector((state) => state.lobby.currentGame?.players);
     return useMemo(() => {
@@ -218,7 +208,6 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                 'relative',
                 button.icon && 'gap-2',
                 fullWidth ? 'h-9 w-full' : 'h-7',
-                // Room for the shortcut and spinner, keeping the label centred
                 (shortcut || (button.pending && fullWidth)) && 'px-6'
             )}
             onPress={(event) => onPress(event, button)}
@@ -232,23 +221,18 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                     className='flex! h-[1.4rem]! w-[1.4rem]! shrink-0 items-center justify-center rounded-full text-[0.75rem] leading-none!'
                 />
             )}
-            {/* At the left, apart from the label so it stays put however the label shortens */}
             {shortcut && (
                 <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[10px] font-normal opacity-60'>
                     {shortcut}
                 </kbd>
             )}
             <span className='truncate leading-normal'>{button.text}</span>
-            {/* A chip as wide as its label (on phones) has no room beside it */}
             <PendingSpinner pending={button.pending} corner={!fullWidth} />
         </Button>
     );
     return button.card ? <CardHoverable code={button.card.code}>{chip}</CardHoverable> : chip;
 };
 
-// The buttons as chips; stacked: one full-width chip per line. shortcuts: each says the key that presses it,
-// whether or not it can be pressed just now, so the numbers never shift. fill: they take the
-// line's room, rather than sitting beside something that does
 const ChipRows = ({ buttons, stacked = false, shortcuts = false, fill = true, onPress }) => (
     <div
         data-prompt-chips=''
@@ -270,8 +254,6 @@ const ChipRows = ({ buttons, stacked = false, shortcuts = false, fill = true, on
     </div>
 );
 
-// Every option of the prompt, in a panel along the bottom of the screen. It covers the bar, so the question
-// (heading) is asked again at its top.
 const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
     <div
         className='fixed inset-x-0 bottom-0 z-320 flex flex-col border-t border-gold-line bg-panel/95 pb-(--safe-bottom)'
@@ -293,17 +275,13 @@ const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
     </div>
 );
 
-// A thin line between the phase track and the prompt
 const Rule = () => (
     <div aria-hidden className='mx-auto mt-1 h-px w-[min(80%,36rem)] shrink-0 bg-gold-hair' />
 );
 
-// Seconds the line rests at each end before scrolling, and how fast it scrolls (pixels a second)
 const lineRest = 1.6;
 const lineSpeed = 18;
 
-// Text kept to one line's height, scrolling up through the rest and back by itself, resting at each end. With
-// motion off it scrolls by hand instead.
 const OneLine = ({ lines, children }) => {
     const boxRef = useRef(null);
     const innerRef = useRef(null);
@@ -374,7 +352,6 @@ const titleFade = {
     transition: { duration: 0.25 }
 };
 
-// The round's phases, giving way to new log lines; beside: shown on each side of it (the dock's chevrons)
 const PhaseTrack = ({ phase, feed, beside }) => (
     <div className='flex items-center justify-center gap-2 px-2 pt-1'>
         {beside}
@@ -383,9 +360,6 @@ const PhaseTrack = ({ phase, feed, beside }) => (
     </div>
 );
 
-// The prompt: the phase track, its text and its buttons as chips. mode 'panel': beside the board. mode 'dock':
-// portrait's bottom bar, a fixed height (one line of text, one of chips) so it never resizes the board; more options
-// spill up over it and a tap on the bar draws them back. stackOptions: one full-width option per line.
 const PromptBar = ({
     className,
     mode,
@@ -429,8 +403,6 @@ const PromptBar = ({
     const selection = useSelection(selecting);
     const panelControls = (controls || []).filter((control) => !isInlineControl(control));
     const needsInput = panelControls.some((control) => inputControls.includes(control.type));
-    // Docked, a lookup (a value or a name to choose) is asked for in the bar, on the options' line; anything else the
-    // prompt shows (its targets) opens over the bar from Details
     const dock = mode === 'dock';
     const inputsInBar = dock && needsInput;
     const detailControls = inputsInBar
@@ -443,7 +415,6 @@ const PromptBar = ({
         setMoreOpen(false);
     }, [promptKey]);
     const barRef = useRef(null);
-    // Docked: whether the options past their first line are drawn back. Reset for each new prompt.
     const [retracted, setRetracted] = useState(false);
     useEffect(() => {
         setRetracted(false);
@@ -453,9 +424,6 @@ const PromptBar = ({
     const chipsClipRef = useRef(null);
     const chipsLayerRef = useRef(null);
     const hintRef = useRef(null);
-    // Docked: the room it keeps (the same drawn back or out, so the board never moves), whether the options spill
-    // past one line, and the heights of the options and of the hint. The bar is zoomed, so heights set inside it
-    // are divided by its zoom.
     const [spill, setSpill] = useState({ over: false, full: null, hint: null });
     // Measured after every render, so only a real change may set state, or it loops
     const roomNow = useRef(null);
@@ -523,7 +491,6 @@ const PromptBar = ({
         return () => observer.disconnect();
     }, [dock]);
     const drawnBack = dock && spill.over && retracted;
-    // A tap on the docked prompt, anywhere but something to press, draws its options back or out again
     const toggleSpill = (event) => {
         if (
             !dock ||
@@ -579,7 +546,6 @@ const PromptBar = ({
             )}
         >
             {dock ? (
-                // The docked bar keeps its height, so a long wait takes the title's line for a while
                 <AnimatePresence mode='wait' initial={false}>
                     {waitingForServer ? (
                         <motion.div key='waiting' {...titleFade}>
@@ -596,7 +562,6 @@ const PromptBar = ({
             ) : (
                 title
             )}
-            {/* Docked, the prompt keeps its height whatever it says: longer text scrolls through one line */}
             <OneLine lines={dock}>
                 {promptText}
                 {selection && selection.selected > 0 && (
@@ -608,7 +573,6 @@ const PromptBar = ({
         </div>
     );
     const hasChips = buttons.length > 0 || panelControls.length > 0;
-    // Beside the board (not docked) there is room for a lookup's input in the prompt itself
     const inlineControls = !dock && panelControls.length > 0;
     const chips = hasChips && (
         <div
@@ -671,7 +635,6 @@ const PromptBar = ({
                 {!dock && <WaitingRow waiting={waitingForServer} />}
                 {text}
                 {dock ? (
-                    // Drawn back, the options cross-fade with a hint to tap, as the height slides
                     <motion.div
                         ref={chipsClipRef}
                         data-prompt-clip=''
@@ -779,7 +742,6 @@ const PromptBar = ({
             data-prompt-dock=''
             className={classNames(
                 'relative shrink-0',
-                // Spilled out, its options rise over our tools (z-306), so none is hidden under them
                 moreOpen || (spill.over && !drawnBack) ? 'z-320' : 'z-260'
             )}
             style={room === null ? undefined : { height: room }}

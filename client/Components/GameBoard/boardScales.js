@@ -9,9 +9,6 @@ import {
     computeAdaptiveScales
 } from './Adaptive/adaptiveScale';
 
-// The scales the board and the settings' previews draw at. Cards are fitted as though the interface were normal, so
-// the two sizes are independent (a larger interface scrolls). fits: whether the rows fit without scrolling.
-// overflow: which size is to blame (the cards if they would not fit beside a normal interface, else the interface).
 export const adaptiveScales = (
     hud,
     { container, viewport, rem = 16, safeArea = 0, mode, content }
@@ -45,11 +42,8 @@ export const adaptiveScales = (
     };
 };
 
-// The settings' sliders' ranges
 export const sliderRanges = { cards: { min: 0.5, max: 3 }, interface: { min: 0.6, max: 2 } };
 
-// A fixed size (auto off, the sizing every board fits now replaced) as fitted sizes that draw the same on this board
-// and screen: each size divided by the fit it would otherwise be scaled by
 export const fitSizedHud = (hud, measure) => {
     if (hud.auto !== false) {
         return hud;
@@ -66,9 +60,6 @@ export const fitSizedHud = (hud, measure) => {
 
 const navbarHeight = 48;
 
-// Away from a game, the board's room is estimated from the window: the whole of it where the board hides
-// the navbar (a phone), below the navbar elsewhere, with nothing yet in play. On a phone with safe areas, it is the
-// room its last board had.
 export const estimateBoardMeasure = (viewport) => {
     const rem = remSize();
     const mode = classifyLayout(viewport);

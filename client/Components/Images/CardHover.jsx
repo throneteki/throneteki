@@ -7,8 +7,6 @@ import { createPortal } from 'react-dom';
 import { useAdaptiveLayoutMode } from '../../boardLayoutStore';
 import { remSize } from '../../cardScale';
 
-// On the adaptive board a card held on a touch screen is shown as large as half the screen allows, in the half away
-// from the finger, so the finger never covers it
 const fittedPlacement = ({ x, y }, orientation) => {
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -80,13 +78,11 @@ const CardHover = ({ children, size = '3x-large' }) => {
         }
     }, []);
 
-    // The card is kept hidden until its image has loaded or failed, so it never shows at the wrong shape
     useEffect(() => {
         setIsLoading(true);
         setFailed(false);
     }, [code]);
 
-    // When the image fails, the card is drawn instead, and its shape comes from the card's details
     const { data: cards } = useGetCardsQuery({}, { skip: !failed });
     useEffect(() => {
         if (failed && cards?.[code]) {

@@ -44,7 +44,6 @@ const TypeAndFormat = ({ game }) => (
     </span>
 );
 
-// The event and the game's options, after its type and format unless they are shown elsewhere
 const GameDetails = ({ game, isAdmin, showType = true, className }) => {
     const flags = [
         game.needsPassword && (
@@ -147,8 +146,6 @@ const OpenGame = ({ game, canJoin, canWatch, isAdmin, onJoin, onWatch, onRemove 
     );
 };
 
-// A player's agenda as a card, with any further agendas (banners) fanned behind it and the faction as a badge on
-// its corner. Hidden agendas (a private game) leave the faction on its own, in the same space.
 const Seat = ({ player, mirrored = false }) => {
     const agendas = player.agendas?.filter(Boolean) ?? [];
 

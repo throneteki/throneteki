@@ -23,7 +23,6 @@ export function tryParseJSON(jsonString) {
     return false;
 }
 
-// Tracking parameters make links long and hard to read, so show only the site and path
 function linkLabel(link) {
     try {
         const url = new URL(link);

@@ -36,7 +36,6 @@ const sectionComponents = {
     blocklist: BlockListSettings
 };
 
-// A fixed size is shown, and saved, as the fitted sizes that look the same on this screen
 const fittedHud = (settings) => {
     const hud = normalizeHud(settings);
     return fitSizedHud(

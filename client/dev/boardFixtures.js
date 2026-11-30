@@ -1,7 +1,5 @@
 import { clockAt } from '../../shared/clock.js';
 
-// Canned game states for looking at the board without a game server. Development only.
-
 export const fixtureUsername = 'You';
 const opponentName = 'Rival';
 
@@ -175,7 +173,6 @@ const player = ({ name, seatNo, faction, agenda, phase, ...rest }) => ({
     ...promptState(),
     ...rest,
     cardPiles: {
-        // The server sends a face-down entry for every card in the draw deck
         drawDeck: Array.from({ length: rest.numDrawCards ?? 30 }, (_, index) => ({
             uuid: `${name}-deck-${index}`,
             facedown: true,
@@ -212,7 +209,6 @@ const game = (players, extra = {}) => ({
     ...extra
 });
 
-// Whom each title rivals and supports, by name, as the server sends them
 const titleRelations = {
     '01206': { rivals: ['Master of Laws', 'Master of Coin'], supports: ['Hand of the King'] },
     '01207': { rivals: ['Master of Laws', 'Hand of the King'], supports: ['Master of Whispers'] },
@@ -437,13 +433,11 @@ const crowded = () => {
     ]);
 };
 
-// The middle of a game, for any number of players
 const midGameTable = (options) => (options.players > 2 ? meleeTable(options) : midGame());
 
 const opponentOf = (state) =>
     Object.values(state.players).find((each) => each.name !== fixtureUsername).name;
 
-// What our face-down cards turn out to be when drawn, and an opponent's when shown
 const drawPool = ['01141', '01142', '01143', '01157', '01153', '01154'];
 
 const choosingFromHand = (options) => {
@@ -533,7 +527,6 @@ const choosingFromDiscard = (options) => {
     return state;
 };
 
-// Cards to choose that are not on top of their pile: the draw deck, face down, searched for a character
 const searchingDeck = (options) => {
     const state = midGameTable(options);
     const me = state.players[fixtureUsername];
@@ -618,7 +611,6 @@ const namingCard = (options) => {
     return state;
 };
 
-// Choosing X for an event, as Gifts for the Widow asks: a list of values and no buttons
 const choosingX = (options) => {
     const state = midGameTable(options);
     Object.assign(
@@ -641,8 +633,6 @@ const choosingX = (options) => {
     return state;
 };
 
-// A reaction window with something to trigger: the cards that can react are chosen on the board, and only cards
-// that cannot be shown there (in a draw deck, discard or dead pile) become buttons, as the server sends them
 const reactionWindow = () => {
     const state = crowded();
     const me = state.players[fixtureUsername];
@@ -685,7 +675,6 @@ const reactionWindow = () => {
     return state;
 };
 
-// What every player who might be able to respond sees, whether or not they can, so nobody can tell who can
 const possibleResponder = (options) => {
     const state = midGameTable(options);
     Object.assign(
@@ -738,7 +727,6 @@ const manyChoices = (options) => {
     return state;
 };
 
-// Plot selection with The Rains of Castamere: the plot deck is grouped into plots and schemes, as the server sends it
 const rainsPlotSelection = () => {
     const state = plotSelection();
     const me = state.players[fixtureUsername];
@@ -763,7 +751,6 @@ const rainsPlotSelection = () => {
     return state;
 };
 
-// Melee: up to six seats around the table, us in seat 1. options.players (3 to 6) says how many sit down.
 const meleeSeats = [
     {
         name: fixtureUsername,
@@ -856,7 +843,6 @@ const meleeGame = ({ players = 4, titles = true } = {}) => {
 
 const meleeName = (state, at) => Object.values(state.players).find((p) => p.seatNo === at)?.name;
 
-// Our prompt: initiate a challenge
 const meleeTable = (options) => {
     const state = meleeGame(options);
     Object.assign(
@@ -876,7 +862,6 @@ const meleeTable = (options) => {
     return state;
 };
 
-// Our prompt chooses characters on two opponents' boards
 const meleeChoosing = (options) => {
     const state = meleeGame(options);
     const count = Object.keys(state.players).length;
@@ -902,7 +887,6 @@ const meleeChoosing = (options) => {
     return state;
 };
 
-// The plot phase's title choice: every title still to choose, as buttons with their cards
 const meleeTitleSelection = (options) => {
     const state = meleeGame({ ...options, titles: false });
     for (const each of Object.values(state.players)) {
@@ -945,7 +929,6 @@ const choosingFirstPlayer = (options) => {
     return state;
 };
 
-// What the board opens on. only: for a joust (two players) or a melee, rather than both.
 export const boardFixtures = {
     mid: { label: 'Mid-game', build: midGameTable },
     empty: { label: 'Empty board', only: 'joust', build: empty },
@@ -966,11 +949,9 @@ export const boardFixtures = {
     responder: { label: 'Reactions (countdown)', build: possibleResponder }
 };
 
-// Whether a scenario or an action is for a game of this many players
 export const suits = ({ only }, players) =>
     !only || only === (Number(players) > 2 ? 'melee' : 'joust');
 
-// The next player round the melee table from the one acting (seat numbers going down, as the table seats them)
 const nextAround = (players, from) => {
     const ordered = [...players].sort((one, two) => two.seatNo - one.seatNo);
     const at = ordered.indexOf(from);
@@ -997,7 +978,6 @@ const addMessage = (state, message) => {
     state.messages = [...state.messages, { date: new Date().toISOString(), message }];
 };
 
-// Takes cards off the top of our deck, face up
 const takeFromDeck = (me, count, from = 0) => {
     const taken = me.cardPiles.drawDeck.slice(0, count);
     me.cardPiles.drawDeck = me.cardPiles.drawDeck.slice(count);
@@ -1018,7 +998,6 @@ const replacePlot = (player, index = 0) => {
     );
 };
 
-// Every player reveals a new plot, with the initiative result. tie: what decides tied initiative ('power' or 'coin')
 const revealPlots = (state, tie) => {
     const players = playing(state);
     players.forEach((each, index) => {
@@ -1033,7 +1012,6 @@ const revealPlots = (state, tie) => {
     const top = Math.max(...values.map((value) => value.initiative));
     const leaders = values.filter((value) => value.initiative === top);
     if (!tie) {
-        // Five or six players share the four values above
         leaders.splice(1).forEach((value) => value.initiative--);
     }
     const lowest = Math.min(...leaders.map((value) => value.power));
@@ -1061,7 +1039,6 @@ const stoppedTimer = (minutes, delaySeconds = 0) => ({
     delayLeft: delaySeconds * 1000
 });
 
-// limitUsed, clockUsed: the minutes used of the time limit and of each chess clock
 const setTimers = (state, limitUsed, clockUsed) => {
     if (state.useGameTimeLimit) {
         state.timeLimit = stoppedTimer(timeLimitMinutes - limitUsed);
@@ -1090,7 +1067,6 @@ const timersOf = (state) =>
         Boolean
     );
 
-// Starts and stops the timers as the server does
 export const runTimers = (state) => {
     const players = Object.values(state.players);
     const running = !state.gameOver && players.every((each) => each.phase !== 'setup');
@@ -1118,7 +1094,6 @@ export const addTimers = (state, { limit, clocks }) => {
     runTimers(state);
 };
 
-// Back to setup, with nothing in play. An opponent has two agendas, as with The Free Folk.
 const startGame = (state) => {
     for (const each of Object.values(state.players)) {
         Object.assign(each, promptState({ selectCard: false }), {
@@ -1149,7 +1124,6 @@ const startGame = (state) => {
     });
 };
 
-// With a winner (on power), a melee's last seat is eliminated and everyone else ties for second
 const endGame = (state, winner) => {
     const players = Object.values(state.players);
     if (winner && players.length > 2 && playing(state).length === players.length) {
@@ -1189,7 +1163,6 @@ const endGame = (state, winner) => {
     });
 };
 
-// Ends any choice of cards, turning those shown for it face down again
 const hideChoices = (player) => {
     for (const [pile, cards] of Object.entries(player.cardPiles)) {
         const hidden = pile === 'drawDeck' || (pile === 'hand' && player.name !== fixtureUsername);
@@ -1212,8 +1185,6 @@ const phases = [
     'taxation'
 ];
 
-// Things that happen in a game, by kind. Each keeps the cards' uuids, so the board moves them. reopen: opens the
-// board afresh, for an overlay that shows once a game.
 export const fixtureActions = {
     Game: {
         start: { label: 'Start', reopen: true, apply: startGame },
@@ -1330,7 +1301,6 @@ export const fixtureActions = {
         plots: { label: 'No tie', apply: (state) => revealPlots(state) },
         plotsPower: { label: 'Power decides', apply: (state) => revealPlots(state, 'power') },
         plotsCoin: { label: 'Coin decides', apply: (state) => revealPlots(state, 'coin') },
-        // A plot revealed alone (a scheme) shows no overlay
         scheme: {
             label: 'Only yours',
             apply: (state) => replacePlot(state.players[fixtureUsername])
@@ -1371,7 +1341,6 @@ export const fixtureActions = {
                 const target = cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
                 const card = cardPiles.hand.find((entry) => entry.type === 'character');
                 if (card && target) {
-                    // Made a copy of the target, as a real duplicate is
                     cardPiles.hand = cardPiles.hand.filter((entry) => entry !== card);
                     target.dupes = [
                         ...target.dupes,
@@ -1440,7 +1409,6 @@ export const fixtureActions = {
 
 export const spectatorName = 'Watcher';
 
-// The longest names allowed (15 characters) for everyone but us, and a prompt of several lines on a phone
 const longNames = [
     'WWWhiteWalkerWW',
     'Kingslayer_1999',

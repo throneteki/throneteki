@@ -55,15 +55,12 @@ const MenuText = ({ label, description, labelTone }) => (
         {description && <Description>{description}</Description>}
     </span>
 );
-// Room kept for the menu button: a square as tall as the desktop's bar
 const menuButtonWidth = 40;
-// The line between two groups of buttons in the bar, with its margins
 const groupGapWidth = 9;
 const GroupGap = () => (
     <span aria-hidden className='mx-1 my-2 w-px shrink-0 self-stretch bg-edge' />
 );
 
-// Which items keep their place in the bar first when not all of them fit
 const priority = [
     'settings',
     'result',
@@ -76,10 +73,6 @@ const priority = [
     'shortcuts'
 ];
 
-// The game's menu, standing in for the navbar on phones. room (px): space in the desktop bar for items as buttons;
-// as many as fit are shown there, the rest in the menu, a wrench badge on its button showing manual mode is on.
-// view: a melee table's view mode ({ paused, resume, stop }) as a menu item. pinned: keys always shown as buttons.
-// before: just before the menu's button.
 const GameMenu = ({
     isPlaying,
     onSettingsClick,
@@ -95,11 +88,9 @@ const GameMenu = ({
     const [confirmingLeave, setConfirmingLeave] = useState(false);
     const [reporting, setReporting] = useState(false);
     const [watching, setWatching] = useState(false);
-    // On a phone the navbar shows above the board with the menu: the menu keeps below it, so the navbar can be used
     const belowNavbar = hidesNavbar(useAdaptiveLayoutMode());
     const [navbarBounds, setNavbarBounds] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
-    // Once the game is over, its end overlay can be seen again (where overlays are shown at all)
     const overlaysShown = overlaySettingsOf(useHud()).enabled;
     const canReplay = !!currentGame?.gameOver && overlaysShown;
     const navMenu = navbarMenuOpen(useBoardNavbar());
@@ -107,7 +98,6 @@ const GameMenu = ({
         boardNavbarStore.set('gameMenu', menuOpen);
     }, [menuOpen]);
     useEffect(() => () => boardNavbarStore.set('gameMenu', false), []);
-    // The navbar's own menus cover the board, so the game menu gives way to them
     useEffect(() => {
         if (navMenu) {
             setMenuOpen(false);
@@ -119,7 +109,6 @@ const GameMenu = ({
     const spectators = currentGame?.spectators ?? [];
     const [spectatorsSeen, setSpectatorsSeen] = useState(spectators.length);
     const newSpectators = isPlaying && spectators.length !== spectatorsSeen;
-    // A screen with only touch has no keyboard to use shortcuts with; a mouse or trackpad suggests one
     const [hasKeyboard] = useState(
         () => window.matchMedia?.('(any-pointer: fine)').matches ?? true
     );
@@ -134,9 +123,7 @@ const GameMenu = ({
 
     const spectatorNames = spectatorPreview(spectators);
 
-    // In the bar's order. Only the ways out are named in the bar; spectators is a bar button, in the menu a status row.
     const items = [
-        // First, named and gold, so it is found once the game is over
         canReplay && {
             key: 'result',
             group: 'result',
@@ -168,7 +155,6 @@ const GameMenu = ({
         view && {
             key: 'view',
             group: 'tools',
-            // As the desktop's button: Auto or Free, gold while free
             label: view.paused ? 'Free' : 'Auto',
             glyph: faVideo,
             tone: view.paused ? 'bg-gold/25 text-gold' : undefined,
@@ -227,7 +213,6 @@ const GameMenu = ({
         }
     ].filter(Boolean);
 
-    // The game server's connection, as its ping, and who is watching
     const status = [
         {
             key: 'server',
@@ -245,7 +230,6 @@ const GameMenu = ({
         }
     ];
 
-    // The buttons are drawn once out of sight to find how wide each is, so as many as fit can be shown
     const measureRef = useRef(null);
     const [widths, setWidths] = useState({});
     const itemsKey = items.map((item) => item.key + item.label).join('|');
@@ -292,7 +276,6 @@ const GameMenu = ({
     const showMenu = !measuring || inMenu.length > 0;
     const run = (key) => items.find((item) => item.key === key)?.run?.();
 
-    // A button in the bar, as tall as the bar: the ways out are named, the rest are icons (spectators with their count)
     const barButton = (item, measure = false) => {
         const button = (
             <Button
@@ -332,7 +315,6 @@ const GameMenu = ({
         if (measure || item.key !== 'spectators') {
             return button;
         }
-        // Spectators opens a list of who is watching
         return (
             <Popover key={item.key} onOpenChange={(open) => open && item.run()}>
                 {button}
@@ -349,7 +331,6 @@ const GameMenu = ({
             </Popover>
         );
     };
-    // The bar's buttons in their groups, a thin line between each group
     const barGroups = (list) =>
         list.reduce((groups, item) => {
             const last = groups[groups.length - 1];

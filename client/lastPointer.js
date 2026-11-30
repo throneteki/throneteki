@@ -1,4 +1,3 @@
-// What the player last pressed with, so a tap can behave differently from a click
 let lastPointerType = 'mouse';
 
 if (typeof window !== 'undefined') {
