@@ -25,17 +25,22 @@ export const adaptiveScales = (
         safeArea,
         widestRow: content?.widestRow ?? 0,
         stripExtra: content?.stripExtra ?? 0,
+        rowsExtra: content?.rowsExtra,
+        spectating: !!content?.spectating,
         cardsSize: resolveHudSize('cards', hud.cards),
         auto: hud.auto !== false
     };
     const normalInterface = interfaceAt('normal');
     const fitted = computeAdaptiveScales({ ...options, interfaceScale: normalInterface });
-    const fits = fitted.card <= cardRoom({ ...options, interfaceScale });
-    const cardsTooLarge = fitted.card > cardRoom({ ...options, interfaceScale: normalInterface });
+    const { tight } = fitted;
+    const fits = fitted.card <= cardRoom({ ...options, interfaceScale, tight });
+    const cardsTooLarge =
+        fitted.card > cardRoom({ ...options, interfaceScale: normalInterface, tight });
     return {
         cards: fitted.card,
         pile: fitted.pile,
         hand: fitted.hand,
+        tight,
         interface: interfaceScale,
         fits,
         overflow: fits ? null : cardsTooLarge ? 'cards' : 'interface'

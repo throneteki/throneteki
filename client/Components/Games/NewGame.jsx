@@ -130,8 +130,9 @@ const NewGame = forwardRef(function NewGame(
         >
             <Formik
                 validationSchema={schema}
-                onSubmit={(values) => {
+                onSubmit={(values, { setSubmitting }) => {
                     dispatch(sendNewGameMessage(values));
+                    setSubmitting(false);
                 }}
                 initialValues={initialValues}
             >

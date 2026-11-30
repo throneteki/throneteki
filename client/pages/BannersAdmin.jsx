@@ -7,6 +7,7 @@ import { toast } from 'react-toastify';
 import BannerEditor from '../Components/Banners/BannerEditor';
 import { bannerStatus } from '../Components/Banners/bannerDates';
 import ConfirmDialog from '../Components/Site/ConfirmDialog';
+import PendingButton from '../Components/Site/PendingButton';
 import Group from '../Components/Site/Group';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
@@ -62,7 +63,7 @@ const clickTarget = (banner, events) => {
     return 'Not clickable';
 };
 
-const BannerRow = ({ banner, events, isEditing, isLocked, onEdit, onDelete }) => {
+const BannerRow = ({ banner, events, isEditing, isLocked, isDeleting, onEdit, onDelete }) => {
     const status = bannerStatus(banner);
     const lastDay = new Date(banner.showUntil).getTime() - 1;
 
@@ -110,15 +111,16 @@ const BannerRow = ({ banner, events, isEditing, isLocked, onEdit, onDelete }) =>
                 <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
                     Edit
                 </Button>
-                <Button
+                <PendingButton
                     size='sm'
                     variant='ghost'
                     className='text-danger'
                     isDisabled={isLocked}
+                    isPending={isDeleting}
                     onPress={onDelete}
                 >
                     Delete
-                </Button>
+                </PendingButton>
             </div>
         </li>
     );
@@ -127,7 +129,8 @@ const BannerRow = ({ banner, events, isEditing, isLocked, onEdit, onDelete }) =>
 const BannersAdmin = () => {
     const { data: banners, isLoading, isError } = useGetAllBannersQuery();
     const { data: events } = useGetEventsQuery();
-    const [deleteBanner] = useDeleteBannerMutation();
+    const [deleteBanner, { isLoading: isDeleting, originalArgs: deletingId }] =
+        useDeleteBannerMutation();
     const [editing, setEditing] = useState();
     const [deleting, setDeleting] = useState();
     const [showFinished, setShowFinished] = useState(false);
@@ -201,6 +204,7 @@ const BannersAdmin = () => {
                                     events={events}
                                     isEditing={editing?._id === banner._id}
                                     isLocked={!!editing}
+                                    isDeleting={isDeleting && deletingId === banner._id}
                                     onEdit={() => startEditing(banner)}
                                     onDelete={() => setDeleting(banner)}
                                 />

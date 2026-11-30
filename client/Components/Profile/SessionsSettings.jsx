@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import moment from 'moment';
-import { Button, Table } from '@heroui/react';
+import { Table } from '@heroui/react';
 import { toast } from 'react-toastify';
 import { useGetUserSessionsQuery, useRemoveSessionMutation } from '../../redux/middleware/api';
 import ConfirmDialog from '../Site/ConfirmDialog';
+import PendingButton from '../Site/PendingButton';
 import LoadingSpinner from '../Site/LoadingSpinner';
 import Notice from '../Site/Notice';
 
 const SessionsSettings = ({ user }) => {
     const { data: sessions, isLoading, error } = useGetUserSessionsQuery(user.username);
-    const [removeSession, { isLoading: isRemoving }] = useRemoveSessionMutation();
+    const [removeSession, { isLoading: isRemoving, originalArgs }] = useRemoveSessionMutation();
     const [removingSession, setRemovingSession] = useState(null);
+
+    const removingId = isRemoving ? originalArgs.sessionId : undefined;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -46,15 +49,16 @@ const SessionsSettings = ({ user }) => {
                                         {moment(session.lastUsed).format('YYYY-MM-DD HH:mm')}
                                     </Table.Cell>
                                     <Table.Cell>
-                                        <Button
+                                        <PendingButton
                                             size='sm'
-                                            isDisabled={isRemoving}
+                                            isPending={removingId === session.id}
+                                            isDisabled={isRemoving && removingId !== session.id}
                                             onPress={() => setRemovingSession(session)}
                                             variant='ghost'
                                             className='text-danger'
                                         >
                                             Remove
-                                        </Button>
+                                        </PendingButton>
                                     </Table.Cell>
                                 </Table.Row>
                             ))}

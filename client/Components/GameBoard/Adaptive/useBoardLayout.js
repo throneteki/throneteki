@@ -8,13 +8,13 @@ import {
     interfaceScaleProperties,
     removeScaleProperties
 } from '../useHudScale';
-import { classifyLayout, stripExtraUnits, widestRowUnits } from './adaptiveScale';
+import { classifyLayout, rowsExtraHeight, stripExtraUnits, widestRowUnits } from './adaptiveScale';
 
 const BoardLayoutContext = createContext('wide');
 export const BoardLayoutProvider = BoardLayoutContext.Provider;
 export const useLayoutMode = () => useContext(BoardLayoutContext);
 
-const scaleProperties = ['--card-scale', '--pile-scale', '--hand-scale'];
+const scaleProperties = ['--card-scale', '--pile-scale', '--hand-scale', '--board-pad'];
 const allProperties = [...scaleProperties, ...Object.keys(interfaceScaleProperties(1))];
 
 export const isTextEntry = (element) =>
@@ -22,13 +22,14 @@ export const isTextEntry = (element) =>
         'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable=""], [contenteditable="true"]'
     );
 
-export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
+export const useBoardLayout = ({ containerRef, hud, players, spectating, ready }) => {
     const [mode, setMode] = useState(null);
     const modeRef = useRef(null);
     const widestRow = widestRowUnits(players);
     const stripExtra = stripExtraUnits(players);
-    const contentRef = useRef({ widestRow, stripExtra });
-    contentRef.current = { widestRow, stripExtra };
+    const rowsExtra = rowsExtraHeight(players);
+    const contentRef = useRef(null);
+    contentRef.current = { widestRow, stripExtra, rowsExtra, spectating };
     const updateRef = useRef(null);
     // The HUD settings are read when measuring, not set up with: changing one re-measures the board rather than
     // taking it down and putting it back, which would drop the layout for a moment
@@ -95,6 +96,7 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
                 '--card-scale': settled.cards,
                 '--pile-scale': settled.pile,
                 '--hand-scale': settled.hand,
+                '--board-pad': fitted.tight ? '0.25rem' : '0.5rem',
                 ...interfaceScaleProperties(fitted.interface)
             });
             root.dataset.boardLayout = next;
@@ -145,7 +147,7 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
 
     useLayoutEffect(() => {
         updateRef.current?.();
-    }, [widestRow, stripExtra, cards, interfaceSize, auto]);
+    }, [widestRow, stripExtra, rowsExtra, spectating, cards, interfaceSize, auto]);
 
     return mode ?? 'wide';
 };

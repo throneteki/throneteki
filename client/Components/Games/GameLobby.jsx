@@ -43,6 +43,11 @@ const GameLobby = ({ gameId }) => {
     const games = mockGames ?? lobbyGames;
     const eventGameRequest = useSelector((state) => state.lobby.eventGameRequest);
     const passwordGame = useSelector((state) => state.lobby.passwordGame);
+    const passwordError = useSelector((state) => state.lobby.passwordError);
+    const gameError = useSelector((state) => state.lobby.gameError);
+    const connected = useSelector((state) => state.lobby.connected);
+    const pending = useSelector((state) => !!state.lobby.pendingAction);
+    const refusal = !currentGame && (gameError || (!passwordGame && passwordError));
 
     useEffect(() => {
         try {
@@ -130,7 +135,7 @@ const GameLobby = ({ gameId }) => {
                 actions={
                     <>
                         <Button
-                            isDisabled={!user || !!currentGame || newGame}
+                            isDisabled={!user || !!currentGame || newGame || !connected || pending}
                             onPress={() => {
                                 setNewGameEventId(undefined);
                                 setQuickJoin(true);
@@ -141,7 +146,7 @@ const GameLobby = ({ gameId }) => {
                             Quick join
                         </Button>
                         <Button
-                            isDisabled={!user || !!currentGame || newGame}
+                            isDisabled={!user || !!currentGame || newGame || !connected || pending}
                             onPress={() => {
                                 setNewGameEventId(undefined);
                                 setQuickJoin(false);
@@ -155,6 +160,7 @@ const GameLobby = ({ gameId }) => {
                 }
                 bodyClassName='gap-5'
             >
+                {refusal && <Notice kind='error'>{refusal}</Notice>}
                 {!user && <Notice kind='warning'>Log in to start or join a game.</Notice>}
                 <GameFilter
                     filter={currentFilter}

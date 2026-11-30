@@ -15,6 +15,7 @@ import { navigate } from '../../redux/reducers/navigation';
 
 import { Button } from '@heroui/react';
 import GameActionButton from '../Site/GameActionButton';
+import PendingButton from '../Site/PendingButton';
 import Dialog from '../Site/Dialog';
 import { GameTypeDescriptions } from './GameTypeInfo';
 import PendingGamePlayers from './PendingGamePlayers';
@@ -27,7 +28,6 @@ import { toast } from 'react-toastify';
 
 const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const dispatch = useDispatch();
-    const [waiting, setWaiting] = useState(false);
     const [showDecksModal, setShowDecksModal] = useState(false);
     const [confirmingDeck, setConfirmingDeck] = useState();
 
@@ -35,6 +35,8 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const lobby = useSelector((state) => state.lobby);
     const currentGame = mockGame ?? lobby.currentGame;
     const gameError = lobby.gameError;
+    const pendingKind = lobby.pendingAction?.kind;
+    const waiting = pendingKind === 'Start';
     const user = useSelector((state) => state.auth.user);
 
     const getGameStatus = useCallback(() => {
@@ -90,10 +92,6 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
             return false;
         }
 
-        if (waiting && !gameError) {
-            return false;
-        }
-
         return true;
     };
 
@@ -129,16 +127,21 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
             description={GameTypeDescriptions[currentGame.gameType]}
             actions={
                 <>
-                    <Button onPress={() => dispatch(sendLeaveGameMessage())} variant='tertiary'>
+                    <PendingButton
+                        isDisabled={!lobby.connected || (!!pendingKind && pendingKind !== 'Leave')}
+                        isPending={pendingKind === 'Leave'}
+                        onPress={() => dispatch(sendLeaveGameMessage())}
+                        variant='tertiary'
+                    >
                         Leave
-                    </Button>
+                    </PendingButton>
                     {isOwner && (
                         <GameActionButton
-                            isDisabled={!canStartGame()}
-                            onPress={() => {
-                                setWaiting(true);
-                                dispatch(sendStartGameMessage());
-                            }}
+                            isDisabled={
+                                !lobby.connected || !canStartGame() || (!!pendingKind && !waiting)
+                            }
+                            isPending={waiting}
+                            onPress={() => dispatch(sendStartGameMessage())}
                         >
                             Start game
                         </GameActionButton>
@@ -164,6 +167,8 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                         <PendingGamePlayers
                             currentGame={currentGame}
                             user={user}
+                            isChoosingDeck={pendingKind === 'Deck'}
+                            isDisabled={!lobby.connected}
                             onSelectDeck={() => setShowDecksModal(true)}
                         />
                         {currentGame.spectators.length > 0 && (

@@ -4,6 +4,7 @@ import {
     classifyLayout,
     computeAdaptiveScales,
     effectiveCardsSize,
+    rowsExtraHeight,
     stripExtraUnits,
     widestRowUnits
 } from '../../client/Components/GameBoard/Adaptive/adaptiveScale.js';
@@ -261,8 +262,8 @@ describe('room for the rows', function () {
     const cardHeight = 5.6 * rem;
     const rows = 4 * 1.1 * cardHeight;
     const drawn = {
-        narrow: ({ card, pile, hand }, ui) =>
-            174 * ui + 91 + rows * card + (2 * pile + hand) * cardHeight,
+        narrow: ({ card, pile, hand, tight }, ui) =>
+            174 * ui + (tight ? 55 : 91) + rows * card + (2 * pile + hand) * cardHeight,
         short: ({ card, pile }) => 51 + (rows / 2) * card + 2 * pile * cardHeight + 1.5 * rem * pile
     };
 
@@ -320,5 +321,80 @@ describe('adaptiveInterfaceScale', function () {
         const normal = computeAdaptiveScales(size).card;
         const larger = computeAdaptiveScales({ ...size, interfaceScale: 1.4 }).card;
         expect(larger).toBeLessThan(normal);
+    });
+});
+
+describe('rowsExtraHeight', function () {
+    const stacked = (attachments, dupes = 0, type = 'character') => ({
+        type,
+        attachments: Array(attachments).fill({}),
+        dupes: Array(dupes).fill({})
+    });
+
+    it('adds the tallest stack of each row, for the two fullest boards', function () {
+        const one = player(stacked(1), stacked(2), stacked(0, 1, 'location'));
+        const two = player(stacked(1));
+        expect(rowsExtraHeight([one, two, player(character())])).toBeCloseTo(0.4);
+    });
+
+    it('is zero without stacks', function () {
+        expect(rowsExtraHeight([player(character(), location()), {}])).toBe(0);
+        expect(rowsExtraHeight(undefined)).toBe(0);
+    });
+});
+
+describe('a low phone board in portrait', function () {
+    const low = { mode: 'narrow', width: 390, height: 664, interfaceScale: 0.85, rowsExtra: 0.2 };
+    const cardHeight = 5.6 * 16;
+    const used = ({ card, pile, hand }) =>
+        174 * 0.85 + 55 + 4.2 * cardHeight * card + (2 * pile + hand) * cardHeight;
+
+    it('fills the height without overflowing it', function () {
+        const scales = computeAdaptiveScales(low);
+        expect(used(scales)).toBeLessThanOrEqual(low.height);
+        expect(low.height - used(scales)).toBeLessThan(0.05 * 7.1 * cardHeight);
+    });
+
+    it('halves the spacing of the rows on a low board only', function () {
+        expect(computeAdaptiveScales(low).tight).toBe(true);
+        expect(computeAdaptiveScales({ ...low, width: 412, height: 732 }).tight).toBe(true);
+        expect(computeAdaptiveScales({ ...low, height: 844, interfaceScale: 1 }).tight).toBe(false);
+        expect(computeAdaptiveScales({ mode: 'short', width: 844, height: 390 }).tight).toBe(false);
+    });
+
+    it('does not change the spacing as cards come and go', function () {
+        for (let height = 560; height <= 900; height += 10) {
+            const tightWith = (rowsExtra) =>
+                computeAdaptiveScales({ ...low, height, rowsExtra }).tight;
+            expect(tightWith(1)).toBe(tightWith(0));
+        }
+    });
+
+    it('never shrinks the cards as the board grows taller', function () {
+        let last = 0;
+        for (let height = 560; height <= 900; height++) {
+            const { card } = computeAdaptiveScales({ ...low, height });
+            expect(card).toBeGreaterThanOrEqual(last);
+            last = card;
+        }
+    });
+
+    it('gives cards with tall stacks more room', function () {
+        expect(computeAdaptiveScales({ ...low, rowsExtra: 1 }).card).toBeLessThan(
+            computeAdaptiveScales(low).card
+        );
+    });
+
+    it('gives a spectator the room a hand tray would take', function () {
+        const player = computeAdaptiveScales(low);
+        const spectator = computeAdaptiveScales({ ...low, spectating: true });
+        expect(spectator.card).toBeGreaterThan(player.card);
+    });
+
+    it("keeps a spectator's strips, each with a hand, within the width", function () {
+        for (const height of [664, 844]) {
+            const { pile } = computeAdaptiveScales({ ...low, height, spectating: true });
+            expect(8.5 * 4 * 16 * pile + 8.5 * 6).toBeLessThanOrEqual(390 - 16);
+        }
     });
 });

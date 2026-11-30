@@ -61,6 +61,31 @@ export const stripExtraUnits = (players) =>
     );
 
 const card = { width: 4, height: 5.6 };
+const cardPeek = 0.1;
+const maxRowsExtra = 1;
+
+const stackedUnder = (card) =>
+    (card.attachments?.length || 0) + (card.childCards?.length > 0 && card.type !== 'agenda');
+
+// In card heights, what the rows of the two fullest boards take beyond a card each
+export const rowsExtraHeight = (players) => {
+    const extras = (players || []).map((player) => {
+        const rows = {};
+        for (const inPlay of player?.cardPiles?.cardsInPlay || []) {
+            const row = (rows[rowTypeOf(inPlay)] ??= { dupes: 0, under: 0 });
+            row.dupes = Math.max(row.dupes, inPlay.dupes?.length || 0);
+            row.under = Math.max(row.under, stackedUnder(inPlay));
+        }
+        return (
+            Object.values(rows).reduce((sum, row) => sum + row.dupes + row.under, 0) * cardPeek +
+            (rows.other ? 1 : 0)
+        );
+    });
+    return extras
+        .sort((a, b) => b - a)
+        .slice(0, 2)
+        .reduce((sum, extra) => sum + extra, 0);
+};
 const gapRem = 0.375;
 const attachmentAllowance = 0.1;
 
@@ -75,13 +100,20 @@ const layoutBudgets = {
         min: 0.85,
         max: 1.8,
         pileMin: 0.7,
-        pileCap: 0.8,
+        pileCap: 0.75,
+        // Piles give way to the cards in play on a low board
+        pileOfCard: 0.85,
         ourStripLess: 3,
+        contentRows: true,
+        // Both strips have a hand, drawn two cards wide at least, and there is no tray, nor buttons in the prompt
+        spectating: { pileMin: 0.5, ourStripLess: 1, hand: 0, chromeHeight: 8.875 },
         rows: { play: 4, pile: 2, hand: 1 },
         stripUnits: 9.5,
         // Two stats bars (2.3125 each) and the docked prompt (6.25)
         chrome: { width: 1, height: 10.875 },
-        fixedHeight: 5.75
+        fixedHeight: 5.75,
+        // With the rows' spacing halved (--board-pad), on a board too low for its cards to reach min without
+        tightFixedHeight: 3.5
     },
     short: {
         pileRatio: 1,
@@ -126,11 +158,15 @@ const fitScales = (
         cardsSize = 1,
         stripExtra = 0,
         interfaceScale = 1,
-        safeArea = 0
+        safeArea = 0,
+        rowsExtra,
+        spectating = false,
+        tight = false
     },
     pileCap
 ) => {
     const budget = layoutBudgets[mode] || layoutBudgets.wide;
+    const watching = spectating ? budget.spectating : undefined;
     const cardWidth = card.width * rem;
     const cardHeight = card.height * rem;
     const gap = gapRem * rem;
@@ -149,32 +185,43 @@ const fitScales = (
         const units = budget.stripUnits + stripExtra;
         const fitFor = (stripUnits) => (freeWidth - stripUnits * gap) / (stripUnits * cardWidth);
         ownPile = clamp(
-            fitFor(units - budget.ourStripLess),
-            budget.pileMin,
+            fitFor(units - (watching?.ourStripLess ?? budget.ourStripLess)),
+            watching?.pileMin ?? budget.pileMin,
             pileCap ?? budget.pileCap
         );
     }
-    const heightUnits =
-        budget.rows.play * (1 + attachmentAllowance) +
-        (ownPile === null
-            ? budget.rows.pile * budget.pileRatio * (1 + (budget.stripLift ?? 0) / card.height)
-            : 0) +
-        budget.rows.hand * budget.handRatio;
-    const pileHeight = ownPile === null ? 0 : pileLines * ownPile * cardHeight;
+    const stackUnits =
+        budget.contentRows && rowsExtra !== undefined
+            ? Math.min(rowsExtra, maxRowsExtra)
+            : budget.rows.play * attachmentAllowance;
+    const cardUnits =
+        budget.rows.play + stackUnits + (watching?.hand ?? budget.rows.hand) * budget.handRatio;
     const freeHeight =
         height -
-        budget.chrome.height * chromeRem -
-        budget.fixedHeight * rem -
-        safeArea * (budget.zoomsSafeArea === false ? 1 : interfaceScale) -
-        pileHeight;
-    const heightFit = freeHeight / (heightUnits * cardHeight);
+        (watching?.chromeHeight ?? budget.chrome.height) * chromeRem -
+        (tight ? budget.tightFixedHeight : budget.fixedHeight) * rem -
+        safeArea * (budget.zoomsSafeArea === false ? 1 : interfaceScale);
+    const fitWith = (pileUnits, pileHeight = 0) =>
+        (freeHeight - pileHeight) / ((cardUnits + pileUnits) * cardHeight);
+    let heightFit;
+    if (ownPile === null) {
+        heightFit = fitWith(
+            pileLines * budget.pileRatio * (1 + (budget.stripLift ?? 0) / card.height)
+        );
+    } else {
+        heightFit = fitWith(0, pileLines * ownPile * cardHeight);
+        if (heightFit * budget.pileOfCard < ownPile) {
+            heightFit = fitWith(pileLines * budget.pileOfCard);
+            ownPile = Math.min(ownPile, heightFit * budget.pileOfCard);
+        }
+    }
     const rowFit =
         widestRow > 0 ? (freeWidth - widestRow * gap) / (widestRow * cardWidth) : Infinity;
 
     const stripLimit = budget.pilesAtCardSize ? stripPileFit : Infinity;
     const fitted =
         Math.min(
-            budget.max,
+            tight ? budget.min : budget.max,
             heightFit * (budget.fill ?? 1),
             stripLimit,
             Math.max(rowFit, budget.min)
@@ -228,6 +275,16 @@ export const effectiveCardsSize = (cardsSize = 1, { width, height } = {}) => {
 
 export const cardRoom = (options) => fitScales({ ...options, cardsSize: 1 }).room;
 
+const fitWithPiles = (options) => {
+    const budget = layoutBudgets[options.mode] || layoutBudgets.wide;
+    const first = fitScales(options);
+    if (!budget.pileMin || first.pile < budget.pileCap) {
+        return first;
+    }
+    const grown = fitScales(options, Math.max(budget.pileCap, first.card * budget.pileRatio));
+    return grown.card >= first.card * 0.9 ? grown : first;
+};
+
 export const computeAdaptiveScales = (options) => {
     const budget = layoutBudgets[options.mode] || layoutBudgets.wide;
     if (options.auto === false) {
@@ -236,14 +293,16 @@ export const computeAdaptiveScales = (options) => {
         return {
             card: at(1),
             pile: at(budget.pilesAtCardSize ? 1 : budget.pileRatio),
-            hand: at(budget.handRatio)
+            hand: at(budget.handRatio),
+            tight: false
         };
     }
     options = { ...options, cardsSize: effectiveCardsSize(options.cardsSize, options) };
-    const first = fitScales(options);
-    if (!budget.pileMin || first.pile < budget.pileCap) {
-        return first;
-    }
-    const grown = fitScales(options, Math.max(budget.pileCap, first.card * budget.pileRatio));
-    return grown.card >= first.card * 0.9 ? grown : first;
+    const roomy = fitWithPiles(options);
+    // Without regard to the cards in play, so the spacing does not change as they come and go
+    const tight =
+        budget.tightFixedHeight !== undefined &&
+        cardRoom({ ...options, rowsExtra: undefined }) < budget.min;
+    const packed = tight ? fitWithPiles({ ...options, tight }) : roomy;
+    return { ...(packed.card > roomy.card ? packed : roomy), tight };
 };

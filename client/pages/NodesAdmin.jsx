@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import classNames from 'classnames';
-import { Button, Table } from '@heroui/react';
+import { Table } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotate } from '@fortawesome/free-solid-svg-icons';
 
@@ -12,6 +12,7 @@ import {
 } from '../redux/reducers/lobby';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
+import PendingButton from '../Components/Site/PendingButton';
 import ConfirmDialog from '../Components/Site/ConfirmDialog';
 import AdminPage from './AdminPage';
 import { createMockNodes, isMockMode } from '../dev/mockData';
@@ -43,6 +44,18 @@ const NodeAdmin = () => {
     const nodeStatus = mockNodes ?? liveNodeStatus;
     const isConnected = useSelector((state) => state.lobby.connected);
     const [restarting, setRestarting] = useState();
+    const [waitingFor, setWaitingFor] = useState();
+
+    useEffect(() => setWaitingFor(undefined), [liveNodeStatus, isConnected]);
+
+    const send = (message, key) => {
+        dispatch(message);
+        setWaitingFor(key);
+    };
+    const buttonState = (key) => ({
+        isPending: waitingFor === key,
+        isDisabled: !isConnected || (!!waitingFor && waitingFor !== key)
+    });
 
     useEffect(() => {
         if (isConnected) {
@@ -91,23 +104,28 @@ const NodeAdmin = () => {
                                     <Table.Cell className='text-ink-dim'>{node.version}</Table.Cell>
                                     <Table.Cell>
                                         <div className='flex justify-end gap-1'>
-                                            <Button
+                                            <PendingButton
                                                 size='sm'
                                                 variant='tertiary'
+                                                {...buttonState(`toggle ${node.name}`)}
                                                 onPress={() =>
-                                                    dispatch(sendToggleNodeMessage(node.name))
+                                                    send(
+                                                        sendToggleNodeMessage(node.name),
+                                                        `toggle ${node.name}`
+                                                    )
                                                 }
                                             >
                                                 {node.status === 'disabled' ? 'Enable' : 'Disable'}
-                                            </Button>
-                                            <Button
+                                            </PendingButton>
+                                            <PendingButton
                                                 size='sm'
                                                 variant='ghost'
                                                 className='text-danger'
+                                                {...buttonState(`restart ${node.name}`)}
                                                 onPress={() => setRestarting(node)}
                                             >
                                                 Restart
-                                            </Button>
+                                            </PendingButton>
                                         </div>
                                     </Table.Cell>
                                 </Table.Row>
@@ -129,14 +147,14 @@ const NodeAdmin = () => {
                     : 'The servers that run games.'
             }
             actions={
-                <Button
+                <PendingButton
                     variant='tertiary'
-                    isDisabled={!isConnected}
-                    onPress={() => dispatch(sendGetNodeStausMessage())}
+                    {...buttonState('refresh')}
+                    onPress={() => send(sendGetNodeStausMessage(), 'refresh')}
                 >
                     <FontAwesomeIcon icon={faRotate} />
                     Refresh
-                </Button>
+                </PendingButton>
             }
         >
             {content}
@@ -152,7 +170,7 @@ const NodeAdmin = () => {
                 onOpenChange={(open) => !open && setRestarting(undefined)}
                 onCancel={() => setRestarting(undefined)}
                 onOk={() => {
-                    dispatch(sendRestartNodeMessage(restarting.name));
+                    send(sendRestartNodeMessage(restarting.name), `restart ${restarting.name}`);
                     setRestarting(undefined);
                 }}
             />

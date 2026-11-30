@@ -1,6 +1,17 @@
 import { configureStore } from '@reduxjs/toolkit';
 import auth, { setAuthTokens } from '../../client/redux/reducers/auth.js';
-import lobby, { startConnecting } from '../../client/redux/reducers/lobby.js';
+import lobby, {
+    receiveClearGameState,
+    receiveGameState,
+    receivePasswordError,
+    receiveRemoveGame,
+    sendJoinGameMessage,
+    sendLeaveGameMessage,
+    sendRemoveGameMessage,
+    sendStartGameMessage,
+    sendWatchGameMessage,
+    startConnecting
+} from '../../client/redux/reducers/lobby.js';
 import game, {
     gameConnected,
     gameConnectionLost,
@@ -130,6 +141,75 @@ describe('the lobby connection', function () {
             this.store.dispatch(gameReconnecting());
             this.handOff();
             expect(this.actions).not.toContain(reconnectGameNow.type);
+        });
+    });
+
+    describe('waiting for an answer', function () {
+        beforeEach(function () {
+            network.handlers.connect();
+            this.pending = () => this.store.getState().lobby.pendingAction;
+            this.state = (started) =>
+                receiveGameState({ id: 'game1', started, players: {}, spectators: [] });
+        });
+
+        it('waits for the game after asking to watch it', function () {
+            this.store.dispatch(sendWatchGameMessage('game1'));
+            expect(this.pending()).toEqual({ kind: 'Watch', gameId: 'game1' });
+
+            this.store.dispatch(this.state(true));
+            expect(this.pending()).toBeUndefined();
+        });
+
+        it('stops waiting when refused', function () {
+            this.store.dispatch(sendJoinGameMessage('game1'));
+            this.store.dispatch(receivePasswordError('Game full'));
+
+            expect(this.pending()).toBeUndefined();
+            expect(this.store.getState().lobby.passwordError).toBe('Game full');
+        });
+
+        it('waits for the game to start, whatever else changes in it', function () {
+            this.store.dispatch(sendStartGameMessage());
+            this.store.dispatch(this.state(false));
+            expect(this.pending()).toMatchObject({ kind: 'Start' });
+
+            this.store.dispatch(this.state(true));
+            expect(this.pending()).toBeUndefined();
+        });
+
+        it('waits to have left the game', function () {
+            this.store.dispatch(sendLeaveGameMessage());
+            this.store.dispatch(this.state(false));
+            expect(this.pending()).toMatchObject({ kind: 'Leave' });
+
+            this.store.dispatch(receiveClearGameState());
+            expect(this.pending()).toBeUndefined();
+        });
+
+        it('stops waiting when the game is removed', function () {
+            this.store.dispatch(sendRemoveGameMessage('game1'));
+            this.store.dispatch(receiveRemoveGame([{ id: 'game2' }]));
+            expect(this.pending()).toMatchObject({ kind: 'Remove' });
+
+            this.store.dispatch(receiveRemoveGame([{ id: 'game1' }]));
+            expect(this.pending()).toBeUndefined();
+        });
+
+        it('gives up when nothing answers, and says so', function () {
+            this.store.dispatch(sendWatchGameMessage('game1'));
+            vi.advanceTimersByTime(20000);
+
+            expect(this.pending()).toBeUndefined();
+            expect(this.store.getState().lobby.gameError).toBeDefined();
+        });
+
+        it('stops waiting when the lobby disconnects, and does not start while it is', function () {
+            this.store.dispatch(sendWatchGameMessage('game1'));
+            network.handlers.disconnect();
+            expect(this.pending()).toBeUndefined();
+
+            this.store.dispatch(sendWatchGameMessage('game1'));
+            expect(this.pending()).toBeUndefined();
         });
     });
 });

@@ -8,6 +8,7 @@ import Group from '../Components/Site/Group';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
 import ConfirmDialog from '../Components/Site/ConfirmDialog';
+import PendingButton from '../Components/Site/PendingButton';
 import {
     useDeleteNewsMutation,
     useGetAllNewsQuery,
@@ -23,7 +24,8 @@ const NewsAdmin = () => {
     const { data: newsResponse, isLoading, isError } = useGetAllNewsQuery();
     const news = newsResponse?.data;
     const [addNews, { isLoading: isAdding }] = useAddNewsMutation();
-    const [deleteNews] = useDeleteNewsMutation();
+    const [deleteNews, { isLoading: isDeleting, originalArgs: deletingId }] =
+        useDeleteNewsMutation();
     const [saveNews, { isLoading: isSaving }] = useSaveNewsMutation();
     const [text, setText] = useState('');
     const [editing, setEditing] = useState(null);
@@ -107,14 +109,15 @@ const NewsAdmin = () => {
                             >
                                 Edit
                             </Button>
-                            <Button
+                            <PendingButton
                                 size='sm'
                                 variant='ghost'
                                 className='text-danger'
+                                isPending={isDeleting && deletingId === item._id}
                                 onPress={() => setDeleting(item)}
                             >
                                 Delete
-                            </Button>
+                            </PendingButton>
                         </div>
                     </li>
                 ))}

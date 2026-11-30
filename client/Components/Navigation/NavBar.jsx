@@ -13,7 +13,7 @@ import ProfileDropdown from './ProfileDropdown';
 import NavigationLink from '../Site/NavigationLink';
 import ConfirmDialog from '../Site/ConfirmDialog';
 import { sendLeaveGameMessage } from '../../redux/reducers/game';
-import FullScreenButton from './FullScreenButton';
+import FullscreenButton from '../Site/FullscreenButton';
 import NavItem from './NavItem';
 import NavDropdown from './NavDropdown';
 import { boardNavbarStore, useAdaptiveLayoutMode } from '../../boardLayoutStore';
@@ -136,7 +136,7 @@ const NavBar = ({ overBoard = false }) => {
                     </NavigationLink>
                     <div className='flex items-center gap-3'>
                         {renderMenuItems(RightMenu)}
-                        <FullScreenButton />
+                        <FullscreenButton className='text-gold' />
                         <ProfileDropdown menu={ProfileMenu} user={user} />
                     </div>
                 </div>
@@ -157,6 +157,7 @@ const NavBar = ({ overBoard = false }) => {
                         {!currentGame?.started && numGames}
                         {serverStatus}
                         {renderMenuItems(RightMenu)}
+                        <FullscreenButton className='text-gold' />
                         <ProfileDropdown menu={ProfileMenu} user={user} />
                     </div>
                 </div>

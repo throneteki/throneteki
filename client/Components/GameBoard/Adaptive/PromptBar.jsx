@@ -372,7 +372,8 @@ const PromptBar = ({
     onButtonClick,
     stackOptions = false,
     showLog = true,
-    shortcuts = false
+    shortcuts = false,
+    spectating = false
 }) => {
     const promptButtons = useMemo(() => allButtons || [], [allButtons]);
     const {
@@ -666,7 +667,7 @@ const PromptBar = ({
                             animate={{ opacity: drawnBack ? 0 : 1 }}
                             transition={spillMotion}
                         >
-                            {chips || <div aria-hidden className='h-8' />}
+                            {chips || (!spectating && <div aria-hidden className='h-8' />)}
                         </motion.div>
                         <motion.div
                             ref={hintRef}
