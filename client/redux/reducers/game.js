@@ -9,10 +9,12 @@ const gameSlice = createSlice({
     initialState,
     reducers: (create) => ({
         startGameConnecting: create.preparedReducer(
-            (url, name) => ({ payload: { url, name } }),
+            (url, name, gameId) => ({ payload: { url, name, gameId } }),
             (state, action) => {
                 state.connecting = true;
                 state.host = action.payload.url;
+                state.node = action.payload.name;
+                state.gameId = action.payload.gameId;
                 state.lost = undefined;
             }
         ),

@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import GameServer from '../../server/gamenode/gameserver.js';
-import auth, { setUser } from '../../client/redux/reducers/auth.js';
-import lobby from '../../client/redux/reducers/lobby.js';
+import auth, { setAuthTokens, setUser } from '../../client/redux/reducers/auth.js';
+import lobby, { receiveGames, receiveRemoveGame } from '../../client/redux/reducers/lobby.js';
 import game, {
     reconnectGameNow,
     sendCardClickedMessage,
@@ -23,8 +23,9 @@ const deliver = (callback) =>
     network.delay > 0 ? setTimeout(callback, network.delay) : callback();
 
 vi.mock('socket.io-client', () => ({
-    io: () =>
+    io: (url, options) =>
         (network.socket = {
+            auth: options.auth,
             on: (event, callback) => {
                 network.handlers[event] = callback;
             },
@@ -58,6 +59,7 @@ const joinAsPlayer1 = (context) => {
         user: { username: name },
         send: (message, payload) => deliver(() => network.handlers[message]?.(payload))
     };
+    context.server = server;
     context.player1Object.socket = socket;
     context.player2Object.socket = { user: { username: context.player2Object.name }, send() {} };
     context.sent = [];
@@ -361,6 +363,134 @@ describe('the client losing its connection to the game server', function () {
             reason: 'io server disconnect',
             attempts: 1,
             trying: true
+        });
+    });
+
+    describe('when its login token has expired', function () {
+        beforeEach(function () {
+            vi.stubGlobal('localStorage', { setItem() {} });
+            vi.stubGlobal('fetch', vi.fn());
+            this.refreshToken = { id: '1', username: this.player1Object.name, token: 'refresh' };
+            this.store.dispatch(setAuthTokens('handed-off', this.refreshToken));
+            this.answer = (data) => ({ ok: true, json: async () => data });
+        });
+
+        afterEach(function () {
+            vi.unstubAllGlobals();
+        });
+
+        it('connects with the token it was handed, and reconnects with a new one', async function () {
+            const send = vi.fn();
+            await network.socket.auth(send);
+            expect(send).toHaveBeenLastCalledWith({ token: 'handed-off' });
+            expect(fetch).not.toHaveBeenCalled();
+
+            fetch.mockResolvedValue(this.answer({ success: true, data: { token: 'renewed' } }));
+            await network.socket.auth(send);
+
+            expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ token: this.refreshToken });
+            expect(send).toHaveBeenLastCalledWith({ token: 'renewed' });
+            expect(this.store.getState().auth).toMatchObject({
+                token: 'renewed',
+                refreshToken: this.refreshToken
+            });
+        });
+
+        it('asks again when the lobby does not answer', async function () {
+            const send = vi.fn();
+            await network.socket.auth(send);
+            fetch
+                .mockRejectedValueOnce(new Error('Failed to fetch'))
+                .mockResolvedValueOnce({ ok: false, status: 502 })
+                .mockResolvedValue(this.answer({ success: true, data: { token: 'renewed' } }));
+
+            const sent = network.socket.auth(send);
+            await vi.advanceTimersByTimeAsync(10000);
+            await sent;
+
+            expect(send).toHaveBeenLastCalledWith({ token: 'renewed' });
+        });
+
+        it('only answers the latest handshake', async function () {
+            await network.socket.auth(vi.fn());
+            fetch.mockResolvedValue(this.answer({ success: true, data: { token: 'renewed' } }));
+            const dropped = vi.fn();
+            const latest = vi.fn();
+
+            await Promise.all([network.socket.auth(dropped), network.socket.auth(latest)]);
+
+            expect(dropped).not.toHaveBeenCalled();
+            expect(latest).toHaveBeenCalledWith({ token: 'renewed' });
+        });
+    });
+
+    describe('when the game has closed', function () {
+        beforeEach(function () {
+            this.currentGame = () => this.store.getState().lobby.currentGame;
+        });
+
+        it('leaves the board when the node closes the game', function () {
+            this.server.gameSocket = { send: vi.fn() };
+            for (const player of [this.player1Object, this.player2Object]) {
+                player.socket.disconnect = () => {};
+            }
+            this.player1Object.socket.disconnect = () =>
+                network.handlers.disconnect('io server disconnect');
+
+            this.server.closeGame(this.game);
+
+            expect(this.currentGame()).toBeUndefined();
+            expect(this.lost()).toBeUndefined();
+        });
+
+        it('leaves the board when it reconnects to a node without the game', function () {
+            network.handlers.disconnect('transport close');
+            this.server.games = {};
+
+            network.handlers.connect();
+            this.server.onConnection({
+                request: { user: { username: this.player1Object.name } },
+                on() {},
+                emit: (event) => network.handlers[event]?.(),
+                disconnect: () => network.handlers.disconnect('io server disconnect')
+            });
+
+            expect(this.currentGame()).toBeUndefined();
+            expect(this.lost()).toBeUndefined();
+        });
+
+        it('stops reconnecting when the lobby removes the game', function () {
+            network.handlers.disconnect('transport close');
+
+            this.store.dispatch(receiveRemoveGame([{ id: this.game.id }]));
+
+            expect(this.currentGame()).toBeUndefined();
+            expect(this.lost()).toBeUndefined();
+            expect(network.calls).toEqual(['disconnect']);
+        });
+
+        it('keeps the board when connected to a game the lobby does not list yet', function () {
+            this.store.dispatch(receiveGames([]));
+
+            expect(this.currentGame()).toBeDefined();
+        });
+
+        it('keeps trying when the lobby does not list the game yet', function () {
+            network.handlers.disconnect('transport close');
+
+            this.store.dispatch(receiveGames([]));
+
+            expect(network.calls).toEqual([]);
+        });
+
+        it('keeps trying when another game is removed', function () {
+            network.handlers.disconnect('transport close');
+
+            this.store.dispatch(receiveRemoveGame([{ id: 'another-game' }]));
+
+            expect(this.currentGame()).toBeDefined();
+            expect(this.lost()).toBeDefined();
+            expect(network.calls).toEqual([]);
         });
     });
 });

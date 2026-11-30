@@ -94,6 +94,11 @@ const lobbySlice = createSlice({
         receiveRemoveGame: (state, action) => {
             const gameIdsToRemove = new Set(action.payload.map((g) => g.id));
             state.games = state.games.filter((game) => !gameIdsToRemove.has(game.id));
+
+            if (state.currentGame && gameIdsToRemove.has(state.currentGame.id)) {
+                state.currentGame = undefined;
+                state.newGame = false;
+            }
         },
         receiveUpdateGame: (state, action) => {
             if (action.payload.length === 0) {

@@ -183,6 +183,7 @@ class GameServer {
         for (let player of Object.values(game.getPlayersAndSpectators())) {
             if (player.socket) {
                 player.socket.tIsClosing = true;
+                player.socket.send('cleargamestate');
                 player.socket.disconnect();
             }
         }
@@ -454,6 +455,7 @@ class GameServer {
         var game = this.findGameForUser(ioSocket.request.user.username);
         if (!game) {
             logger.info('No game for %s, disconnecting', ioSocket.request.user.username);
+            ioSocket.emit('cleargamestate');
             ioSocket.disconnect();
             return;
         }

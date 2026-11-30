@@ -30,7 +30,13 @@ import {
     sendToggleHideResponsesMessage,
     startGameConnecting
 } from '../reducers/game';
-import { receiveClearGameState, receiveGameState } from '../reducers/lobby';
+import {
+    receiveClearGameState,
+    receiveGames,
+    receiveGameState,
+    receiveRemoveGame
+} from '../reducers/lobby';
+import { createSocketAuth } from '../refreshAuthToken';
 import { patchGameState } from '../../../shared/gameStateDiff';
 import { addClockSample, dropClockSamples, resetClockSync } from '../../clockSync';
 import { serverWait } from '../../Components/GameBoard/serverWait';
@@ -198,9 +204,7 @@ const gameMiddleware = (store) => {
             socket = io(`${action.payload.url}`, {
                 path: `/${action.payload.name}/socket.io`,
                 reconnectionDelayMax: 10000,
-                auth: {
-                    token: store.getState().auth.token
-                },
+                auth: createSocketAuth(store),
                 query: {
                     version: import.meta.env.VITE_VERSION || 'Local build'
                 }
@@ -296,6 +300,28 @@ const gameMiddleware = (store) => {
                 socket.disconnect();
                 dispatch(gameReconnecting());
                 socket.connect();
+            }
+            return;
+        }
+
+        // A lobby that has just restarted does not list the nodes' games yet, so the node is the one to believe
+        if (receiveGames.match(action)) {
+            const hadGame = !!store.getState().lobby.currentGame;
+            next(action);
+            const { game, lobby } = store.getState();
+            if (hadGame && !lobby.currentGame && game.connected && gameState) {
+                publish();
+            }
+            return;
+        }
+
+        if (receiveRemoveGame.match(action) || receiveClearGameState.match(action)) {
+            const hadGame = !!store.getState().lobby.currentGame;
+            next(action);
+            const { game, lobby } = store.getState();
+            if (hadGame && !lobby.currentGame && game.lost) {
+                socket?.disconnect();
+                dispatch(gameDisconnected());
             }
             return;
         }
