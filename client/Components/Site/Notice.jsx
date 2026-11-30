@@ -36,7 +36,7 @@ const Notice = ({ kind = 'info', title, isBoxed, className, children }) => {
             >
                 <FontAwesomeIcon icon={icon} />
             </span>
-            <div className='min-w-0'>
+            <div className='min-w-0 wrap-anywhere'>
                 {title && <p className='font-medium text-ink'>{title}</p>}
                 {children}
             </div>

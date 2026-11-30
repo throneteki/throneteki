@@ -48,7 +48,13 @@ export function getMessageWithLinks(message) {
 
         retMessage.push(message.substring(lastIndex, index));
         retMessage.push(
-            <Link key={linkCount++} href={link} target='_blank' rel='noopener noreferrer'>
+            <Link
+                key={linkCount++}
+                href={link}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline wrap-anywhere'
+            >
                 {linkLabel(link)}
             </Link>
         );
