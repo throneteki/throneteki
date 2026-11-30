@@ -118,7 +118,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                 </div>
                 {createPortal(
                     <div
-                        className='fixed z-[450] pointer-events-none'
+                        className='fixed z-450 pointer-events-none'
                         style={{ left: place.left, top: place.top, width: place.width }}
                     >
                         <div className={imageClassName} style={{ '--card-scale': place.scale }}>
@@ -171,7 +171,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
             </div>
             {code &&
                 createPortal(
-                    <div ref={wrapperRef} className='fixed z-[450] pointer-events-none'>
+                    <div ref={wrapperRef} className='fixed z-450 pointer-events-none'>
                         <div ref={imageCallback} className={imageClassName}>
                             {!isLoading && notes?.length > 0 && (
                                 <div className='mb-1.5 w-0 min-w-full overflow-hidden rounded-sm border border-gold-line bg-overlay/95 shadow-lg shadow-black/60'>

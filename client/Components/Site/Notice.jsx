@@ -30,7 +30,7 @@ const Notice = ({ kind = 'info', title, isBoxed, className, children }) => {
             <span
                 aria-hidden
                 className={classNames(
-                    'grid h-[34px] w-[34px] flex-none place-items-center rounded-full border border-gold-line text-[0.95rem] shadow-[inset_0_0_0_3px_var(--color-panel),inset_0_0_0_4px_var(--color-gold-hair)]',
+                    'grid h-8.5 w-8.5 flex-none place-items-center rounded-full border border-gold-line text-[0.95rem] shadow-[inset_0_0_0_3px_var(--color-panel),inset_0_0_0_4px_var(--color-gold-hair)]',
                     iconClassName
                 )}
             >

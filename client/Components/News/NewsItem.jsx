@@ -16,7 +16,7 @@ const NewsItem = ({ newsItem, isLatest, className }) => (
         </span>
         <p
             className={classNames(
-                'text-sm leading-relaxed [overflow-wrap:anywhere]',
+                'text-sm leading-relaxed wrap-anywhere',
                 isLatest ? 'text-ink' : 'text-ink-dim'
             )}
         >

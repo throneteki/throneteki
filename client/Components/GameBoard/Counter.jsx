@@ -108,7 +108,7 @@ const Counter = ({ id, name, cancel, fade, icon, shortName, value, className, co
     const { ref, shown } = useCounterMotion(id, icon ? cancel : value, countsUp);
     const getClassName = useCallback(() => {
         return classNames(
-            'relative p-0 card-text w-[var(--counter-size)] h-[var(--counter-size)] flex justify-center items-center rounded-md',
+            'relative p-0 card-text w-(--counter-size) h-(--counter-size) flex justify-center items-center rounded-md',
             `${name}-token`,
             counterColours(name),
             {

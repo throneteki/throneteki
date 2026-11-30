@@ -31,7 +31,7 @@ const Table = ({ columns, rows }) => (
                 {columns.map((column, index) => (
                     <th
                         key={column}
-                        className={`pb-1 font-normal ${index > 0 ? 'w-[4.5rem] text-right sm:w-20' : ''}`}
+                        className={`pb-1 font-normal ${index > 0 ? 'w-18 text-right sm:w-20' : ''}`}
                     >
                         {column}
                     </th>

@@ -192,7 +192,7 @@ const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => 
             </div>
             {out &&
                 createPortal(
-                    <div className='pointer-events-none fixed inset-0 z-[290]'>
+                    <div className='pointer-events-none fixed inset-0 z-290'>
                         <motion.div
                             className={classNames(
                                 'absolute bg-panel/90',

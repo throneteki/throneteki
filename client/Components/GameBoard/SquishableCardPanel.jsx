@@ -318,7 +318,7 @@ const FloatingCard = ({ card, raised, onClick }) => {
         <div
             ref={ref}
             data-raised-card={card.uuid}
-            className='fixed z-[350]'
+            className='fixed z-350'
             style={{ left: rect.left, top: rect.top }}
         >
             <Card

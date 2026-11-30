@@ -74,9 +74,7 @@ const GameConfigurationModal = ({
             onOpenChange={(open) => !open && onClose()}
             title='Game settings'
             size={fullScreen ? 'full' : 'lg'}
-            className={
-                fullScreen ? 'pt-[var(--safe-top)] pb-[var(--safe-bottom)]' : 'max-w-[56rem]'
-            }
+            className={fullScreen ? 'pt-(--safe-top) pb-(--safe-bottom)' : 'max-w-4xl'}
             closeClassName={touchCloseButton}
             footer={
                 <div className='flex flex-wrap items-center justify-end gap-x-3 gap-y-2'>

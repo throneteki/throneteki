@@ -133,12 +133,12 @@ const LobbyChat = ({ isLoggedIn, username, messages, isModerator, lobbyError }) 
                     {!isFirst && (
                         <time
                             dateTime={moment(message.time).toISOString()}
-                            className='absolute -left-11 top-px w-8 text-right text-[11px] leading-relaxed tabular-nums text-ink-faint opacity-0 group-hover/line:opacity-100'
+                            className='absolute -left-11 top-px w-8 text-right text-[0.6875rem] leading-relaxed tabular-nums text-ink-faint opacity-0 group-hover/line:opacity-100'
                         >
                             {moment(message.time).format('H:mm')}
                         </time>
                     )}
-                    <span className='min-w-0 [overflow-wrap:anywhere]'>{messageText}</span>
+                    <span className='min-w-0 wrap-anywhere'>{messageText}</span>
                     {isModerator && !message.deleted && (
                         <Button
                             isIconOnly

@@ -1,7 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
 
-export const zoom = '[zoom:var(--ui-scale,1)]';
+export const zoom = 'zoom-(--ui-scale,1)';
 
 export const Heading = ({ children, className, style, id }) => (
     <div

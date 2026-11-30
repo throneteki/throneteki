@@ -8,7 +8,7 @@ const HandTray = ({ player, onCardClick, droppable, offerEmpty = false }) => {
     const shadows = withoutPendingAttachment(player.cardPiles.shadows);
     return (
         <div data-hand-tray='' className='flex w-full items-end justify-start gap-2'>
-            <div className='min-w-0 max-w-[var(--scroll-view-width,100%)] flex-1'>
+            <div className='min-w-0 max-w-(--scroll-view-width,100%) flex-1'>
                 {droppable(
                     'hand',
                     <SquishableCardPanel

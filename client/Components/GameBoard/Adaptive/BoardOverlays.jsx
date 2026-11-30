@@ -428,7 +428,7 @@ const Seat = ({
                     className={classNames({ 'overlay-dimmed': fade !== undefined })}
                     style={fade !== undefined ? after(fade) : undefined}
                 >
-                    <div className='[filter:drop-shadow(0_8px_14px_rgba(0,0,0,0.7))]'>
+                    <div className='filter-[drop-shadow(0_8px_14px_rgba(0,0,0,0.7))]'>
                         <div className={classNames({ 'overlay-ring': fans })}>
                             <PlayerCards
                                 player={player}
@@ -466,7 +466,7 @@ const Seat = ({
             title={fanned ? 'Stack the cards' : 'Show all the cards'}
             className={classNames(
                 seatClass,
-                'group pointer-events-auto cursor-pointer rounded-xl outline-none [-webkit-tap-highlight-color:transparent]'
+                'group pointer-events-auto cursor-pointer rounded-xl outline-none no-highlight'
             )}
         >
             {content}
@@ -509,7 +509,7 @@ const ContinueButton = ({ seconds, delay = 0, onContinue }) => {
         <button
             type='button'
             onClick={onContinue}
-            className='hud-zoom pointer-events-auto relative min-w-[9rem] overflow-hidden rounded-md border border-gold bg-panel/90 px-6 py-1.5 text-sm font-semibold text-ink hover:bg-panel/90'
+            className='hud-zoom pointer-events-auto relative min-w-36 overflow-hidden rounded-md border border-gold bg-panel/90 px-6 py-1.5 text-sm font-semibold text-ink hover:bg-panel/90'
         >
             <span
                 aria-hidden
@@ -1094,7 +1094,7 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
             <div className='flex max-w-full flex-col items-center gap-2'>
                 <div
                     className={classNames(
-                        'overlay-stamp max-w-full break-words font-display font-semibold [text-shadow:0_0_24px_rgba(201,164,92,0.45),0_4px_0_#000]',
+                        'overlay-stamp max-w-full wrap-break-word font-display font-semibold [text-shadow:0_0_24px_rgba(201,164,92,0.45),0_4px_0_#000]',
                         zoom,
                         melee ? 'text-4xl' : 'text-5xl',
                         me && !iWon && winning.length > 0 ? 'text-danger' : 'text-gold'
@@ -1104,7 +1104,7 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
                     {title}
                 </div>
                 <div
-                    className='overlay-after hud-zoom max-w-full break-words font-display text-xl font-semibold text-ink [text-shadow:0_2px_8px_#000]'
+                    className='overlay-after hud-zoom max-w-full wrap-break-word font-display text-xl font-semibold text-ink [text-shadow:0_2px_8px_#000]'
                     style={after(allLanded + 250)}
                 >
                     {headline}
@@ -1463,7 +1463,7 @@ const InitiativeStat = ({ stat, value, delay, markAt, winAt, win }) => (
 
 const coinTime = 800;
 const coinFace =
-    'absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-[3px] border-gold bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d97706_60%,#92400e)] font-display font-semibold text-gold shadow-[0_6px_16px_rgba(0,0,0,0.6)] [backface-visibility:hidden]';
+    'absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-[3px] border-gold bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d97706_60%,#92400e)] font-display font-semibold text-gold shadow-[0_6px_16px_rgba(0,0,0,0.6)] backface-hidden';
 const Coin = ({ winner, delay }) => (
     <div
         className='relative'
@@ -1479,11 +1479,11 @@ const Coin = ({ winner, delay }) => (
             className='overlay-coin-slam pointer-events-none absolute left-1/2 top-1/2 aspect-square w-full -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold'
         />
         <div className='overlay-coin-toss h-full w-full'>
-            <div className='overlay-coin relative h-full w-full [transform-style:preserve-3d]'>
+            <div className='overlay-coin relative h-full w-full transform-3d'>
                 <div className={coinFace}>
                     <span style={{ fontSize: ui(1.5) }}>?</span>
                 </div>
-                <div className={classNames(coinFace, '[transform:rotateX(180deg)]')}>
+                <div className={classNames(coinFace, 'transform-[rotateX(180deg)]')}>
                     <span style={{ fontSize: ui(1.5) }}>?</span>
                     <PlayerAvatar
                         name={winner}
@@ -1728,7 +1728,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                                 rotate: `${tiltOf(`${nameOf(out)}:seal`, -14, 4)}deg`
                             }}
                         >
-                            <div className='rounded-md border-[3px] border-danger bg-danger/15 p-[3px] shadow-[0_0_0_2px_rgba(0,0,0,0.45),0_12px_30px_rgba(0,0,0,0.85)]'>
+                            <div className='rounded-md border-[3px] border-danger bg-danger/15 p-0.75 shadow-[0_0_0_2px_rgba(0,0,0,0.45),0_12px_30px_rgba(0,0,0,0.85)]'>
                                 <div
                                     className='rounded-sm border border-danger/80 px-3 py-0.5 font-display font-semibold text-danger [text-shadow:0_1px_0_rgba(0,0,0,0.6)]'
                                     style={{ fontSize: 'calc(var(--card-scale, 1) * 1rem)' }}
@@ -1879,7 +1879,7 @@ const BoardOverlays = ({ thisPlayer, otherPlayers, isPlaying, buttons, onButtonC
             <>
                 <HideCards uuids={waiting} />
                 {createPortal(
-                    <div className='pointer-events-none fixed inset-0 z-[440]'>
+                    <div className='pointer-events-none fixed inset-0 z-440'>
                         <OverlayView
                             key={current.key}
                             overlay={current}

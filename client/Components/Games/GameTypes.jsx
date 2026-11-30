@@ -26,7 +26,7 @@ const GameTypes = ({ isDisabled = false }) => {
                     className={classNames(
                         'border px-3.5 py-3 transition-colors duration-150',
                         values.gameType === type.name
-                            ? 'border-gold-line bg-accent/[0.08]'
+                            ? 'border-gold-line bg-accent/8'
                             : 'border-gold-hair hover:border-gold-line'
                     )}
                     contentClassName='items-start gap-3 cursor-pointer'

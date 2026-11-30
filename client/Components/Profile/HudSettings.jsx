@@ -40,7 +40,7 @@ const PreviewBox = ({ kind, style, children }) => (
         aria-hidden
         style={style}
         className={classNames(
-            'pointer-events-none flex max-h-72 min-h-36 items-center overflow-hidden rounded bg-well p-3 [justify-content:safe_center]',
+            'pointer-events-none flex max-h-72 min-h-36 items-center overflow-hidden rounded bg-well p-3 justify-center-safe',
             kind === 'cards' ? 'preview-cards' : 'preview-interface'
         )}
     >
@@ -80,7 +80,7 @@ const InterfacePreview = () => {
 
     return (
         <div className='flex w-max flex-col gap-2'>
-            <PlayerStatsBar player={player} className='!z-0' />
+            <PlayerStatsBar player={player} className='z-0!' />
             <PromptPreview />
         </div>
     );

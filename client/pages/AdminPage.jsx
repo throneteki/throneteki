@@ -22,7 +22,7 @@ const AdminPage = ({
     }));
 
     return (
-        <Page size='wide' className='max-w-[1240px]'>
+        <Page size='wide' className='max-w-310'>
             <div>
                 {items.length > 1 && (
                     <BannerNav label='Admin sections' items={items} current={section} />

@@ -126,6 +126,8 @@ use `tabular-nums` where numbers line up in a column.
 
 ### Shape and space
 
+Sizes here are given in px at the 16px root. Write them in rem.
+
 - **Radius:** `rounded` (4px) for buttons, fields and quiet surfaces. Frames and banners are square.
   Switches, avatars and seals are round. Don't use other radii.
 - **Frame padding:** 32px across and 26px down (22px across at phone width).

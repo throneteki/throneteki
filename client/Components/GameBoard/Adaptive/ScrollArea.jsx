@@ -7,12 +7,12 @@ const edge = 2;
 
 const hints = {
     start: {
-        y: ['inset-x-0 top-0 h-3 bg-gradient-to-b', 'inset-x-0 top-0 h-px'],
-        x: ['inset-y-0 left-0 w-3 bg-gradient-to-r', 'inset-y-0 left-0 w-px']
+        y: ['inset-x-0 top-0 h-3 bg-linear-to-b', 'inset-x-0 top-0 h-px'],
+        x: ['inset-y-0 left-0 w-3 bg-linear-to-r', 'inset-y-0 left-0 w-px']
     },
     end: {
-        y: ['inset-x-0 bottom-0 h-3 bg-gradient-to-t', 'inset-x-0 bottom-0 h-px'],
-        x: ['inset-y-0 right-0 w-3 bg-gradient-to-l', 'inset-y-0 right-0 w-px']
+        y: ['inset-x-0 bottom-0 h-3 bg-linear-to-t', 'inset-x-0 bottom-0 h-px'],
+        x: ['inset-y-0 right-0 w-3 bg-linear-to-l', 'inset-y-0 right-0 w-px']
     }
 };
 
@@ -42,7 +42,7 @@ const MoreHint = ({ show, choose, end, axis }) => {
                     transition={{ duration: motionOff() ? 0 : 0.25, ease: 'easeOut' }}
                     style={insetAt[axis][end]}
                     className={classNames(
-                        'pointer-events-none absolute z-[240] to-transparent',
+                        'pointer-events-none absolute z-240 to-transparent',
                         kind === 'choose' ? 'from-select/20' : 'from-black/50',
                         place
                     )}

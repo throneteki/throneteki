@@ -39,7 +39,7 @@ const KeyboardShortcutsModal = ({ isOpen, onClose, fullScreen = false }) => (
         onOpenChange={(open) => !open && onClose()}
         title='Keyboard shortcuts'
         size={fullScreen ? 'full' : 'md'}
-        className={fullScreen ? 'pt-[var(--safe-top)] pb-[var(--safe-bottom)]' : undefined}
+        className={fullScreen ? 'pt-(--safe-top) pb-(--safe-bottom)' : undefined}
         closeClassName={touchCloseButton}
         bodyClassName='pb-6'
     >

@@ -155,7 +155,7 @@ const ChatArea = forwardRef(function ChatArea(
                         typeof classNamesProp?.input === 'string' ? classNamesProp.input : undefined
                     }
                     inputClassName={classNames(
-                        'max-h-40 resize-none [field-sizing:content]',
+                        'max-h-40 resize-none field-sizing-content',
                         classNamesProp?.textarea ?? 'min-h-10'
                     )}
                     aria-label={placeholder || 'Message'}

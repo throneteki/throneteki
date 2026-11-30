@@ -14,7 +14,7 @@ const BarChart = ({ title, bars, describe, summary }) => {
                 </span>
             </figcaption>
             <div
-                className='flex h-28 items-end gap-[2px] border-b border-gold-line'
+                className='flex h-28 items-end gap-0.5 border-b border-gold-line'
                 onMouseLeave={() => setActive(null)}
             >
                 {bars.map((bar) => (
@@ -39,7 +39,7 @@ const BarChart = ({ title, bars, describe, summary }) => {
                     </button>
                 ))}
             </div>
-            <div className='flex gap-[2px] text-xs leading-3 text-ink-dim'>
+            <div className='flex gap-0.5 text-xs leading-3 text-ink-dim'>
                 {bars.map((bar) => (
                     <span
                         key={bar.key}

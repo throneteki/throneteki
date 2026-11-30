@@ -142,7 +142,7 @@ const Lobby = () => {
     ].filter(Boolean);
 
     return (
-        <Page size='wide' className='h-full max-w-[1040px] max-sm:gap-3'>
+        <Page size='wide' className='h-full max-w-260 max-sm:gap-3'>
             {notices.length > 0 && <div className='flex flex-col gap-3'>{notices}</div>}
             <EventBanners />
             {newsInfo}
@@ -151,7 +151,7 @@ const Lobby = () => {
                 description={
                     users.length === 1 ? '1 person online' : `${users.length} people online`
                 }
-                className='min-h-[16rem] flex-1 sm:min-h-[22rem] lg:min-h-[24rem]'
+                className='min-h-64 flex-1 sm:min-h-88 lg:min-h-96'
                 bodyClassName='min-h-0'
             >
                 <LobbyChat

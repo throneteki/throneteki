@@ -115,8 +115,8 @@ const CardSkeleton = ({ kind, orientation }) => {
                         orientation === 'horizontal' ? 'flex-row' : 'flex-col'
                     )}
                 >
-                    <div className='flex-[3] rounded-sm bg-zinc-800' />
-                    <div className='flex flex-[2] flex-col justify-center gap-[12%]'>
+                    <div className='flex-3 rounded-sm bg-zinc-800' />
+                    <div className='flex flex-2 flex-col justify-center gap-[12%]'>
                         <div className='h-[14%] w-4/5 rounded-full bg-zinc-800' />
                         <div className='h-[14%] w-full rounded-full bg-zinc-800' />
                         <div className='h-[14%] w-3/5 rounded-full bg-zinc-800' />

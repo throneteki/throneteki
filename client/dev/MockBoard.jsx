@@ -245,7 +245,7 @@ const ControlsPanel = ({ children }) => {
 
 const Section = ({ title, children }) => (
     <div className='flex flex-col gap-1'>
-        <div className='text-[10px] font-semibold uppercase tracking-wider text-ink-faint'>
+        <div className='text-[0.625rem] font-semibold uppercase tracking-wider text-ink-faint'>
             {title}
         </div>
         {children}

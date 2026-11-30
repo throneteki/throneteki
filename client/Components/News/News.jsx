@@ -17,7 +17,7 @@ const News = ({ news }) => {
             <div className='flex min-w-0 flex-1 items-baseline gap-3 max-sm:flex-col max-sm:gap-0.5'>
                 <h2 className='shrink-0 font-display text-sm font-semibold text-gold'>News</h2>
                 {latest ? (
-                    <p className='line-clamp-2 min-w-0 text-sm text-ink-dim [overflow-wrap:anywhere]'>
+                    <p className='line-clamp-2 min-w-0 text-sm text-ink-dim wrap-anywhere'>
                         <span className='me-2 text-xs text-ink-faint'>
                             {moment(latest.datePublished).format('D MMM')}
                         </span>

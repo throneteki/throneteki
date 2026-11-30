@@ -25,13 +25,13 @@ const Dialog = ({
                         <>
                             <Modal.CloseTrigger className={closeClassName} />
                             {title && (
-                                <Modal.Header className='pl-[22px] pr-12 pt-4 sm:px-7 sm:pt-6'>
+                                <Modal.Header className='pl-5.5 pr-12 pt-4 sm:px-7 sm:pt-6'>
                                     <Modal.Heading className='font-display text-xl font-semibold text-ink'>
                                         {title}
                                     </Modal.Heading>
                                 </Modal.Header>
                             )}
-                            <Modal.Body className={classNames('px-[22px] sm:px-7', bodyClassName)}>
+                            <Modal.Body className={classNames('px-5.5 sm:px-7', bodyClassName)}>
                                 {typeof children === 'function' ? children(renderProps) : children}
                             </Modal.Body>
                             {footer && (

@@ -50,7 +50,7 @@ const Section = ({ title, aside, tone, children }) => (
     <section
         className={classNames(
             'border px-4 py-3',
-            tone === 'warning' ? 'border-warning/40 bg-warning/[0.06]' : 'border-gold-hair bg-well'
+            tone === 'warning' ? 'border-warning/40 bg-warning/6' : 'border-gold-hair bg-well'
         )}
     >
         {title && (
@@ -98,7 +98,7 @@ const PromptCallout = ({ prompt, cardFor }) => {
         <div
             className={classNames(
                 'flex flex-col gap-2 border px-3 py-2',
-                isWaiting ? 'border-gold-hair' : 'border-gold-line bg-gold/[0.06]'
+                isWaiting ? 'border-gold-hair' : 'border-gold-line bg-gold/6'
             )}
         >
             <span className={classNames('text-sm', isWaiting ? 'text-ink-faint' : 'text-ink')}>
@@ -322,7 +322,7 @@ const ProblemReportDetails = ({ report, onDownload, onDelete }) => {
             <header className='flex shrink-0 flex-col gap-3'>
                 <p
                     className={classNames(
-                        'text-lg leading-snug [overflow-wrap:anywhere]',
+                        'text-lg leading-snug wrap-anywhere',
                         report.description ? 'text-ink' : 'text-ink-faint'
                     )}
                 >

@@ -519,7 +519,7 @@ const GameBoard = () => {
             {dragGhost &&
                 createPortal(
                     <div
-                        className='fixed z-[400] pointer-events-none'
+                        className='fixed z-400 pointer-events-none'
                         style={{
                             left: dragGhost.rect.left,
                             top: dragGhost.rect.top,

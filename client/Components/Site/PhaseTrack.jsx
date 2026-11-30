@@ -23,14 +23,14 @@ const PhaseTrack = ({ idPrefix = 'window', value, onChange, isDisabled }) => (
                     key={phase.label}
                     className='grid grid-cols-[6.5rem_minmax(0,1fr)] content-start items-start gap-x-3 gap-y-2 border-t border-gold-hair py-2.5 last:border-b min-[821px]:grid-cols-1 min-[821px]:justify-items-center min-[821px]:gap-2.5 min-[821px]:border-0 min-[821px]:py-0 min-[821px]:text-center min-[821px]:last:border-b-0'
                 >
-                    <h4 className='font-display text-sm font-semibold text-ink-dim min-[821px]:h-[22px]'>
+                    <h4 className='font-display text-sm font-semibold text-ink-dim min-[821px]:h-5.5'>
                         {phase.label}
                     </h4>
                     <div className='grid gap-2.5 min-[821px]:justify-items-center min-[821px]:gap-3'>
                         {phase.windows.map((name) => (
                             <label
                                 key={name}
-                                className='flex cursor-pointer items-center gap-3 text-sm text-ink-faint has-[:checked]:text-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-60 min-[821px]:max-w-[7.5rem] min-[821px]:flex-col min-[821px]:gap-1.5 min-[821px]:text-xs'
+                                className='flex cursor-pointer items-center gap-3 text-sm text-ink-faint has-checked:text-ink has-disabled:cursor-default has-disabled:opacity-60 min-[821px]:max-w-30 min-[821px]:flex-col min-[821px]:gap-1.5 min-[821px]:text-xs'
                             >
                                 <input
                                     id={`${idPrefix}-${name}`}

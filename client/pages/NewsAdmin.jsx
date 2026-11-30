@@ -78,7 +78,7 @@ const NewsAdmin = () => {
                         key={item._id}
                         className={
                             editing?._id === item._id
-                                ? '-mx-3 flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-gold-hair bg-gold/[0.06] px-3 py-3'
+                                ? '-mx-3 flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-gold-hair bg-gold/6 px-3 py-3'
                                 : 'flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-gold-hair py-3'
                         }
                     >
@@ -87,7 +87,7 @@ const NewsAdmin = () => {
                                 {moment(item.datePublished).format('D MMM YYYY, H:mm')},{' '}
                                 {item.poster}
                             </span>
-                            <p className='mt-0.5 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]'>
+                            <p className='mt-0.5 text-sm leading-relaxed text-ink wrap-anywhere'>
                                 {getMessageWithLinks(item.text)}
                             </p>
                         </div>
@@ -154,7 +154,7 @@ const NewsAdmin = () => {
                             placeholder='What is happening?'
                         />
                         {text && (
-                            <p className='text-sm leading-relaxed text-ink-dim [overflow-wrap:anywhere]'>
+                            <p className='text-sm leading-relaxed text-ink-dim wrap-anywhere'>
                                 <span className='me-2 text-xs text-ink-faint'>Preview</span>
                                 {getMessageWithLinks(text)}
                             </p>

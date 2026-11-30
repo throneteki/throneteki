@@ -16,7 +16,7 @@ const SelectDeckModal = ({ isOpen, onClose, onDeckSelected, game }) => {
             title='Select deck'
             size='lg'
             bodyClassName='flex min-h-0 flex-1 flex-col overflow-hidden'
-            className='w-full max-w-[calc(100vw-1rem)] sm:max-w-[38rem] md:max-w-[46rem] lg:max-w-[62rem] xl:max-w-[78rem] 2xl:max-w-[94rem]'
+            className='w-full max-w-[calc(100vw-1rem)] sm:max-w-152 md:max-w-184 lg:max-w-248 xl:max-w-312 2xl:max-w-376'
         >
             <Tabs className='flex min-h-0 flex-1 flex-col'>
                 <Tabs.ListContainer>

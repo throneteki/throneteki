@@ -183,8 +183,8 @@ const GameChat = ({
                             ref={messagePanel}
                             classNames={{
                                 wrapper: 'flex-1 min-h-0',
-                                input: 'box-content min-h-[2.125rem] justify-center border-t border-gold-hair p-[3px]',
-                                textarea: 'min-h-[2.125rem] py-[calc((2.125rem-1lh)/2-1.5px)]',
+                                input: 'box-content min-h-8.5 justify-center border-t border-gold-hair p-0.75',
+                                textarea: 'min-h-8.5 py-[calc((2.125rem-1lh)/2-1.5px)]',
                                 messages:
                                     'flex flex-col gap-1.5 overflow-x-hidden px-3 py-2 text-sm'
                             }}

@@ -263,7 +263,7 @@ const BannerEditor = ({ banner, onDone }) => {
                             type='button'
                             disabled={isBusy}
                             onClick={() => fileInput.current?.click()}
-                            className='mx-auto flex aspect-[6/1] w-full max-w-[calc(18vh*6)] min-h-24 flex-col items-center justify-center gap-1 border border-dashed border-gold-line text-ink-dim transition-colors hover:border-gold hover:text-ink'
+                            className='mx-auto flex aspect-6/1 w-full max-w-[108vh] min-h-24 flex-col items-center justify-center gap-1 border border-dashed border-gold-line text-ink-dim transition-colors hover:border-gold hover:text-ink'
                         >
                             {isPreparing ? (
                                 <Spinner color='current' size='sm' />

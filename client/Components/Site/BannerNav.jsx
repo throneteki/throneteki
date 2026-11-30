@@ -44,7 +44,7 @@ const BannerNav = ({ label, items, current }) => {
                         {item.mark && (
                             <span
                                 title={item.mark}
-                                className='ml-2 mt-[7px] h-1.5 w-1.5 flex-none rotate-45 bg-gold'
+                                className='ml-2 mt-1.75 h-1.5 w-1.5 flex-none rotate-45 bg-gold'
                             />
                         )}
                     </a>

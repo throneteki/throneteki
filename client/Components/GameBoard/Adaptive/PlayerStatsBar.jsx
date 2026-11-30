@@ -107,7 +107,7 @@ const PlayerStatsBar = ({
             <span
                 title={`Seat ${player.seatNo}`}
                 className={classNames(
-                    'absolute z-10 rounded-full border border-edge bg-banner-idle px-1 text-[10px] font-bold leading-tight text-ink',
+                    'absolute z-10 rounded-full border border-edge bg-banner-idle px-1 text-[0.625rem] font-bold leading-tight text-ink',
                     place
                 )}
             >
@@ -118,7 +118,7 @@ const PlayerStatsBar = ({
         player.firstPlayer && (
             <span
                 className={classNames(
-                    'absolute z-10 rounded-full bg-first-player px-1 pt-0.5 text-[10px] font-bold leading-tight text-first-player-fg',
+                    'absolute z-10 rounded-full bg-first-player px-1 pt-0.5 text-[0.625rem] font-bold leading-tight text-first-player-fg',
                     place
                 )}
             >

@@ -172,7 +172,7 @@
         --field-border-width: 1px;
         --field-border-hover: rgba(255, 255, 255, 0.2);
         --field-border-focus: rgba(201, 164, 92, 0.38);
-        --field-radius: 4px;
+        --field-radius: 0.25rem;
 
         --border: rgba(255, 255, 255, 0.1);
         --separator: rgba(201, 164, 92, 0.16);
@@ -259,7 +259,7 @@
         --field-border-width: 1px;
         --field-border-hover: rgba(60, 44, 20, 0.35);
         --field-border-focus: rgba(133, 96, 28, 0.6);
-        --field-radius: 4px;
+        --field-radius: 0.25rem;
 
         --border: rgba(60, 44, 20, 0.15);
         --separator: rgba(133, 96, 28, 0.2);
@@ -400,8 +400,8 @@
     .counter-cancel::before {
         content: '';
         position: absolute;
-        top: 3px;
-        left: 3px;
+        top: 0.1875rem;
+        left: 0.1875rem;
         width: 100%;
         height: 2px;
         background-color: red;
@@ -436,7 +436,7 @@
     }
 
     .button {
-        border-radius: 4px;
+        border-radius: 0.25rem;
     }
 
     .table-root {
@@ -477,7 +477,7 @@
     .frame::before {
         content: '';
         position: absolute;
-        inset: 6px;
+        inset: 0.375rem;
         border: 1px solid var(--color-gold-line);
         pointer-events: none;
     }
@@ -486,20 +486,20 @@
         --corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 0 8 4 4 8 0 4z'/%3E%3C/svg%3E");
         content: '';
         position: absolute;
-        inset: 2px;
+        inset: 0.125rem;
         pointer-events: none;
         background: var(--color-gold);
         mask:
-            var(--corner) top left / 9px no-repeat,
-            var(--corner) top right / 9px no-repeat,
-            var(--corner) bottom left / 9px no-repeat,
-            var(--corner) bottom right / 9px no-repeat;
+            var(--corner) top left / 0.5625rem no-repeat,
+            var(--corner) top right / 0.5625rem no-repeat,
+            var(--corner) bottom left / 0.5625rem no-repeat,
+            var(--corner) bottom right / 0.5625rem no-repeat;
     }
 
     .banner-rod {
-        height: 4px;
-        margin: 0 14px;
-        border-radius: 2px;
+        height: 0.25rem;
+        margin: 0 0.875rem;
+        border-radius: 0.125rem;
         background: linear-gradient(180deg, #8a7040, #4a3b1f);
         position: relative;
         z-index: 2;
@@ -507,10 +507,10 @@
 
     .banner-nav {
         display: flex;
-        gap: 6px;
-        padding: 0 26px;
-        margin-top: -4px;
-        margin-bottom: -18px;
+        gap: 0.375rem;
+        padding: 0 1.625rem;
+        margin-top: -0.25rem;
+        margin-bottom: -1.125rem;
         position: relative;
         z-index: 1;
         overflow-x: auto;
@@ -528,8 +528,8 @@
         justify-content: center;
         position: relative;
         min-width: 7.2rem;
-        height: 50px;
-        padding: 9px 14px 0;
+        height: 3.125rem;
+        padding: 0.5625rem 0.875rem 0;
         background: var(--color-banner-idle);
         color: var(--color-ink-dim);
         font-family: var(--font-display);
@@ -551,7 +551,7 @@
     }
 
     .banner-nav a:hover {
-        height: 56px;
+        height: 3.5rem;
         color: var(--color-ink);
     }
 
@@ -562,7 +562,7 @@
     }
 
     .banner-nav a[aria-current='page'] {
-        height: 66px;
+        height: 4.125rem;
         color: var(--color-ink);
         background: linear-gradient(180deg, var(--banner-current), var(--color-banner-deep));
     }
@@ -572,14 +572,14 @@
     }
 
     .banner-nav + .frame > header {
-        padding-top: 34px;
+        padding-top: 2.125rem;
     }
 
     .phase-track {
         display: grid;
         grid-template-columns: repeat(7, minmax(0, 1fr));
         position: relative;
-        padding-top: 6px;
+        padding-top: 0.375rem;
     }
 
     .phase-track::before {
@@ -587,7 +587,7 @@
         position: absolute;
         left: 4%;
         right: 4%;
-        top: 46px;
+        top: 2.875rem;
         height: 1px;
         background: var(--color-gold-line);
     }
@@ -595,8 +595,8 @@
     .phase-track .phase-node {
         appearance: none;
         margin: 0;
-        width: 16px;
-        height: 16px;
+        width: 1rem;
+        height: 1rem;
         flex: none;
         transform: rotate(45deg);
         border: 1px solid var(--color-gold);

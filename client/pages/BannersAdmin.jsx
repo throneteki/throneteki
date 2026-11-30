@@ -70,7 +70,7 @@ const BannerRow = ({ banner, events, isEditing, isLocked, onEdit, onDelete }) =>
         <li
             className={classNames(
                 'flex flex-col gap-3 border-b border-gold-hair py-3 sm:flex-row sm:items-center sm:gap-5',
-                isEditing && '-mx-3 bg-gold/[0.06] px-3'
+                isEditing && '-mx-3 bg-gold/6 px-3'
             )}
         >
             {banner.image ? (
@@ -78,12 +78,12 @@ const BannerRow = ({ banner, events, isEditing, isLocked, onEdit, onDelete }) =>
                     src={bannerImageUrl(banner.image)}
                     alt=''
                     className={classNames(
-                        'aspect-[6/1] w-full shrink-0 border border-gold-hair object-cover sm:w-60',
+                        'aspect-6/1 w-full shrink-0 border border-gold-hair object-cover sm:w-60',
                         status === 'Expired' && 'opacity-50 grayscale'
                     )}
                 />
             ) : (
-                <div className='flex aspect-[6/1] w-full shrink-0 items-center justify-center border border-dashed border-gold-line text-xs text-ink-faint sm:w-60'>
+                <div className='flex aspect-6/1 w-full shrink-0 items-center justify-center border border-dashed border-gold-line text-xs text-ink-faint sm:w-60'>
                     No image
                 </div>
             )}

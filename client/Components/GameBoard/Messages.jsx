@@ -74,7 +74,7 @@ const processKeywords = (message, compact) => {
                     {` ${token} `}
                     <img
                         className={classNames(tokenEntry.className, {
-                            '!mt-0 align-middle': compact
+                            'mt-0! align-middle': compact
                         })}
                         src={tokenEntry.imageSrc}
                     />
@@ -224,7 +224,7 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
 
     if (compact) {
         return (
-            <div className={classNames('break-words', { 'chat-arrive': arriving })}>
+            <div className={classNames('wrap-break-word', { 'chat-arrive': arriving })}>
                 {formatMessageText(message.message, compact)}
             </div>
         );
@@ -242,7 +242,7 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
                 })}
             >
                 <UserAvatar username={sender.name} size='sm' className='mt-0.5 shrink-0' />
-                <div className='min-w-0 flex-1 break-words'>
+                <div className='min-w-0 flex-1 wrap-break-word'>
                     <span
                         className={classNames(
                             'block text-sm font-semibold',
@@ -259,7 +259,7 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
 
     return (
         <div
-            className={classNames('break-words leading-[1.2rem] text-ink-dim', {
+            className={classNames('wrap-break-word leading-[1.2rem] text-ink-dim', {
                 'opacity-60': message.pending,
                 'chat-arrive': arriving
             })}

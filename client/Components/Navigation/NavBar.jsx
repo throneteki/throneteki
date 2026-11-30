@@ -166,8 +166,7 @@ const NavBar = ({ overBoard = false }) => {
                         aria-label='Main'
                         className={classNames(
                             'absolute inset-x-0 top-12 flex flex-col gap-4 border-b border-gold-line bg-panel px-6 py-5 text-lg lg:hidden',
-                            overBoard &&
-                                'max-h-[calc(100dvh_-_3rem_-_var(--safe-top))] overflow-y-auto'
+                            overBoard && 'max-h-[calc(100dvh-3rem-var(--safe-top))] overflow-y-auto'
                         )}
                     >
                         {renderMenuItems(LeftMenu)}

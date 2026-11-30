@@ -32,7 +32,7 @@ export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
     const shown = findSpectators(spectators, search);
     return (
         <div
-            className={classNames('flex min-w-[10rem] flex-col gap-1.5 text-sm', {
+            className={classNames('flex min-w-40 flex-col gap-1.5 text-sm', {
                 'min-h-0 flex-1': fill
             })}
         >

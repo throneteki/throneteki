@@ -40,7 +40,7 @@ const Droppable = ({
 
     const innerClass = classNames(
         'pointer-events-none absolute top-0 left-0 h-full w-full rounded-md opacity-50',
-        underCards ? 'z-[199]' : 'z-[240]',
+        underCards ? 'z-199' : 'z-240',
         {
             'bg-success': isOver && canDrop,
             'bg-danger':

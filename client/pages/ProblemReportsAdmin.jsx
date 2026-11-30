@@ -56,7 +56,7 @@ const ReportListItem = ({ report, isSelected, isChecked, onSelect, onCheck }) =>
         <li
             className={classNames(
                 'flex gap-3 border-b border-gold-hair px-2 py-2.5 transition-colors',
-                isSelected ? 'bg-gold/[0.08]' : 'hover:bg-quiet'
+                isSelected ? 'bg-gold/8' : 'hover:bg-quiet'
             )}
         >
             <Checkbox
@@ -247,7 +247,7 @@ const ProblemReportsAdmin = () => {
                 </Button>
             }
         >
-            <div className='grid grid-cols-1 gap-6 lg:h-[calc(100dvh-12rem)] lg:min-h-[36rem] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]'>
+            <div className='grid grid-cols-1 gap-6 lg:h-[calc(100dvh-12rem)] lg:min-h-144 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]'>
                 <section
                     aria-label='Reports'
                     className={classNames(

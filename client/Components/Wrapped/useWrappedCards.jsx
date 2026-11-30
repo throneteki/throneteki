@@ -117,7 +117,7 @@ export const Fact = ({ label, value, marker }) => (
             {label}
         </span>
         <span
-            className="break-words font-['EB_Garamond'] text-[7.5cqw] font-semibold leading-tight"
+            className="wrap-break-word font-['EB_Garamond'] text-[7.5cqw] font-semibold leading-tight"
             style={{ color: Ink }}
         >
             {value}

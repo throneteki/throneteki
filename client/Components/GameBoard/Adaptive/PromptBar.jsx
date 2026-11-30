@@ -95,7 +95,7 @@ const LogText = ({ entry, hurry, onHold }) => {
     );
 };
 
-const skipClass = 'flex h-full items-center px-1.5 text-[11px] leading-none';
+const skipClass = 'flex h-full items-center px-1.5 text-[0.6875rem] leading-none';
 
 const PhaseOrLog = ({ phase, feed, className }) => (
     <div className={classNames('relative', className)}>
@@ -142,7 +142,7 @@ const PhaseOrLog = ({ phase, feed, className }) => (
                             {feed.queued > 0 && (
                                 <span
                                     data-log-queued=''
-                                    className='absolute -right-2 -top-2 flex h-3 min-w-3 items-center justify-center rounded-full bg-quiet-hover px-0.5 text-[8px] font-bold leading-none text-foreground'
+                                    className='absolute -right-2 -top-2 flex h-3 min-w-3 items-center justify-center rounded-full bg-quiet-hover px-0.5 text-[0.5rem] font-bold leading-none text-foreground'
                                 >
                                     {feed.queued > 99 ? '99+' : feed.queued}
                                 </span>
@@ -222,7 +222,7 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                 />
             )}
             {shortcut && (
-                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[10px] font-normal opacity-60'>
+                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[0.625rem] font-normal opacity-60'>
                     {shortcut}
                 </kbd>
             )}
@@ -510,7 +510,7 @@ const PromptBar = ({
             aria-hidden
             data-prompt-spill={retracted ? 'back' : 'out'}
             className={classNames(
-                'shrink-0 text-[11px] text-ink-faint transition-transform duration-300 ease-in-out',
+                'shrink-0 text-[0.6875rem] text-ink-faint transition-transform duration-300 ease-in-out',
                 { 'rotate-180': !retracted }
             )}
         />

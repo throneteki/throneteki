@@ -45,7 +45,7 @@ export const InspectLabel = ({ label, count, name, opens = false }) => (
             <span className='text-warning'>{count}</span>
         </div>
         {opens && (
-            <span data-inspect-hint='' className='text-[10px] leading-tight text-ink-dim'>
+            <span data-inspect-hint='' className='text-[0.625rem] leading-tight text-ink-dim'>
                 Tap again to open
             </span>
         )}

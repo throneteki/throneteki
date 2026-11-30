@@ -75,7 +75,7 @@ const WrappedStory = ({ wrapped, username }) => {
         <div className='flex w-full flex-col items-center gap-3 py-2'>
             <div
                 ref={frameRef}
-                className='relative aspect-[9/16] select-none overflow-hidden rounded-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
+                className='relative aspect-9/16 select-none overflow-hidden rounded-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)]'
                 style={{
                     width: 'min(100%, calc((100dvh - 10rem) * 9 / 16))',
                     containerType: 'inline-size',

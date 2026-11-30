@@ -18,7 +18,7 @@ const look = {
     container: 'gap-px px-0.5',
     style: { '--counter-size': 'max(0.85rem, calc(var(--card-scale, 1) * 1rem))' },
     counter:
-        '!w-auto min-w-[var(--counter-size)] px-[0.25em] !text-[calc(var(--counter-size)*0.6)] font-bold leading-none border border-black/50 shadow-[0_1px_2px_rgba(0,0,0,0.7)]'
+        'w-auto! min-w-(--counter-size) px-[0.25em] text-[calc(var(--counter-size)*0.6)]! font-bold leading-none border border-black/50 shadow-[0_1px_2px_rgba(0,0,0,0.7)]'
 };
 
 const CardCounters = ({ cardUuid, counters }) => {
@@ -31,7 +31,7 @@ const CardCounters = ({ cardUuid, counters }) => {
         <div
             data-card-overlay=''
             className={classNames(
-                'pointer-events-none absolute inset-0 z-[230] flex flex-wrap content-center items-center justify-center text-ink',
+                'pointer-events-none absolute inset-0 z-230 flex flex-wrap content-center items-center justify-center text-ink',
                 look.container
             )}
             style={look.style}
