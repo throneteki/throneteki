@@ -111,5 +111,9 @@ specs.
 - Write Tailwind classes in their canonical form: `z-450` not `z-[450]`, `z-0!` not `!z-0`,
   `pt-(--safe-top)` not `pt-[var(--safe-top)]`, `has-checked:` not `has-[:checked]:`. The Tailwind
   CSS IntelliSense extension flags the others as `suggestCanonicalClasses`; leave none behind.
+- Style with Tailwind classes wherever they can do the job. Add a CSS class in `client/styles/` only
+  for what utilities can't express well (keyframes, masks, multi-part effects, selectors across
+  components) or for a long bundle used in many places, never for a few positioning or sizing rules.
+  Those files are `@import`ed in order by `client/index.css`; don't import CSS from components.
 - The server and tests use ES modules (`import` / `export`).
 - Game messages use `{0}`-style placeholders, never string concatenation or template literals.

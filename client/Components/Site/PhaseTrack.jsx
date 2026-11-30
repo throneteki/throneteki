@@ -14,7 +14,7 @@ for (const window of ActionWindows) {
 const windowLabels = Object.fromEntries(ActionWindows.map((w) => [w.name, w.label]));
 
 const PhaseTrack = ({ idPrefix = 'window', value, onChange, isDisabled }) => (
-    <div className='phase-track'>
+    <div className='relative grid grid-cols-[1fr] min-[821px]:grid-cols-7 min-[821px]:pt-1.5 min-[821px]:before:absolute min-[821px]:before:inset-x-[4%] min-[821px]:before:top-11.5 min-[821px]:before:h-px min-[821px]:before:bg-gold-line'>
         {phases.map((phase) => {
             const single = phase.windows.length === 1;
 
@@ -35,7 +35,7 @@ const PhaseTrack = ({ idPrefix = 'window', value, onChange, isDisabled }) => (
                                 <input
                                     id={`${idPrefix}-${name}`}
                                     type='checkbox'
-                                    className='phase-node'
+                                    className='relative z-1 m-0 h-4 w-4 flex-none rotate-45 cursor-pointer appearance-none border border-gold bg-panel transition-[background] duration-150 ease-smooth checked:bg-accent checked:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_30%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-gold motion-reduce:transition-none'
                                     aria-label={single ? windowLabels[name] : undefined}
                                     checked={!!value[name]}
                                     disabled={isDisabled}

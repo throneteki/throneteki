@@ -77,7 +77,3 @@
 @utility container {
     margin-inline: auto;
 }
-
-@utility cursor-select {
-    cursor: url('../assets/img/crosshairs.cur'), default;
-}

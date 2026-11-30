@@ -128,17 +128,23 @@ const GameChat = ({
         <>
             <div
                 aria-hidden
-                className={classNames('chat-dim', { 'chat-open': isOpen })}
+                className={classNames(
+                    'absolute inset-0 z-299 hidden bg-(--chat-scrim) transition-opacity duration-500 ease-smooth max-md:block phone-board:hidden',
+                    isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+                )}
                 onClick={isOpen ? onToggle : undefined}
             />
             <div className={classNames(className, 'chat-drawer', { 'chat-open': isOpen })}>
-                <div aria-hidden className='chat-edge bg-gold-hair' />
-                <div className='chat-frame h-full w-full overflow-hidden'>
+                <div
+                    aria-hidden
+                    className='pointer-events-none absolute inset-y-0 left-0 z-1 w-px bg-gold-hair phone-chat:top-auto phone-chat:right-0 phone-chat:h-px phone-chat:w-auto'
+                />
+                <div className='h-full w-full overflow-hidden phone-board:bg-panel/95 phone-board:p-[max(0px,calc(var(--safe-top)-var(--board-chat-top,0px)))_env(safe-area-inset-right,0px)_var(--safe-bottom)_env(safe-area-inset-left,0px)]'>
                     <div
-                        className='chat-body flex flex-col hud-zoom bg-panel/90 w-full h-full'
+                        className='flex h-full w-full min-w-96 flex-col hud-zoom bg-panel/90 phone-chat:min-w-0'
                         {...swipe}
                     >
-                        <div className='chat-head box-content flex h-10 shrink-0 items-center gap-2 border-b border-gold-hair px-3'>
+                        <div className='box-content flex h-10 shrink-0 items-center gap-2 border-b border-gold-hair px-3 short-board:pr-[calc(var(--board-top-tools-width,0px)/var(--ui-scale,1)+0.5rem)]'>
                             <Button
                                 aria-label='Copy the game log'
                                 title='Copy the game log'

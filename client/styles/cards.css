@@ -123,10 +123,3 @@
 [data-layout] [data-card-surface].ring-selected {
     scale: 1;
 }
-
-.order-fade {
-    transition: opacity 180ms ease-out;
-}
-[data-motion='off'] .order-fade {
-    transition: none;
-}

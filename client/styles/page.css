@@ -1,38 +1,9 @@
-.wrapper {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 48px;
-    bottom: 0;
-
-    overflow-y: auto;
-}
-
 :root {
     /* The top and bottom safe areas; useAdaptivePage zeroes them where a browser reports ones the page never
        reaches */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --chat-scrim: rgb(0 0 0 / 0.6);
-    --throneteki-card-width: 65px;
-    --throneteki-card-height: 91px;
-
-    --throneteki-card-lg-width: calc(var(--throneteki-card-width) * 1.4);
-    --throneteki-card-lg-height: calc(1.4 * var(--throneteki-card-height));
-
-    --throneteki-card-xl-width: calc(var(--throneteki-card-width) * 2);
-    --throneteki-card-xl-height: calc(var(--throneteki-card-height) * 2);
-
-    --throneteki-card-sm-width: calc(var(--throneteki-card-width) * 0.6);
-    --throneteki-card-sm-height: calc(var(--throneteki-card-height) * 0.6);
-
-    --scrollbar-width: 20px;
-
-    --attachment-offset: 10px;
-    --attachment-offset-lg: calc(var(--attachment-offset) * 1.4);
-    --attachment-offset-xl: calc(var(--attachment-offset) * 2);
-
-    --layer-cards: 10;
 }
 
 @media (orientation: landscape) {
@@ -112,33 +83,6 @@ html.card-dragging * {
 .chat-drawer.chat-open {
     width: calc(var(--ui-scale, 1) * 24rem);
 }
-.chat-body {
-    min-width: 24rem;
-}
-.chat-dim {
-    display: none;
-    position: absolute;
-    inset: 0;
-    z-index: 299;
-    background: var(--chat-scrim);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 500ms;
-}
-.chat-dim.chat-open {
-    opacity: 1;
-    pointer-events: auto;
-}
-.chat-edge {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    z-index: 1;
-    pointer-events: none;
-}
-
 @media (max-width: 767px) {
     .chat-drawer {
         position: absolute;
@@ -153,19 +97,6 @@ html.card-dragging * {
         width: auto;
         height: 100%;
     }
-    .chat-dim {
-        display: block;
-    }
-    .chat-body {
-        min-width: 0;
-    }
-    .chat-edge {
-        top: auto;
-        right: 0;
-        bottom: 0;
-        width: auto;
-        height: 1px;
-    }
 }
 
 html[data-board-layout='narrow'],
@@ -174,25 +105,6 @@ html[data-board-layout='short'] {
         position: absolute;
         z-index: 360;
         width: auto;
-    }
-    .chat-body {
-        min-width: 0;
-    }
-    .chat-edge {
-        top: auto;
-        right: 0;
-        bottom: 0;
-        width: auto;
-        height: 1px;
-    }
-
-    .chat-dim {
-        display: none;
-    }
-    .chat-frame {
-        padding: max(0px, calc(var(--safe-top) - var(--board-chat-top, 0px)))
-            env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
-        background: color-mix(in srgb, var(--panel) 95%, transparent);
     }
     .chat-drawer,
     .chat-drawer.chat-open {
@@ -213,13 +125,8 @@ html[data-board-layout='short'] {
     }
 }
 
-html[data-board-layout='short'] .chat-head {
-    padding-right: calc(var(--board-top-tools-width, 0px) / var(--ui-scale, 1) + 0.5rem);
-}
-
 html[data-motion='off'][data-board-layout] .chat-drawer,
-[data-motion='off'] .chat-drawer,
-[data-motion='off'] .chat-dim {
+[data-motion='off'] .chat-drawer {
     transition: none;
 }
 

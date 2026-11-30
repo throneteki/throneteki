@@ -12,10 +12,15 @@ const pop = (el) =>
         easing: 'ease-out'
     });
 
+const deltaClass =
+    'pointer-events-none absolute bottom-[60%] left-1/2 z-10 whitespace-nowrap rounded-full border border-current bg-black/80 px-[0.4em] py-[0.05em] text-[max(0.85rem,1.5em)] font-extrabold leading-[1.2] shadow-[0_2px_6px_rgba(0,0,0,0.8)] text-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
+const cancelClass =
+    'before:absolute before:left-0.75 before:top-0.75 before:h-0.5 before:w-full before:origin-top-left before:rotate-45 before:bg-[red]';
+
 const floatChange = (el, change) => {
     const delta = document.createElement('span');
     delta.textContent = change > 0 ? `+${change}` : `${change}`;
-    delta.className = `counter-delta ${change > 0 ? 'counter-delta-up' : 'counter-delta-down'}`;
+    delta.className = `${deltaClass} ${change > 0 ? 'text-[#86efac]' : 'text-[#fca5a5]'}`;
     el.append(delta);
     const float = delta.animate(
         [
@@ -112,7 +117,7 @@ const Counter = ({ id, name, cancel, fade, icon, shortName, value, className, co
             `${name}-token`,
             counterColours(name),
             {
-                'counter-cancel relative': cancel,
+                [cancelClass]: cancel,
                 'fade-out': fade
             },
             className

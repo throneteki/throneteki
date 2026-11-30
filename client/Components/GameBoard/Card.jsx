@@ -334,9 +334,13 @@ const CardView = ({
             >
                 <div
                     aria-hidden={!card.order}
-                    className={classNames(orderBadgeClass, 'order-fade', {
-                        'opacity-0': !card.order
-                    })}
+                    className={classNames(
+                        orderBadgeClass,
+                        'transition-opacity duration-180 ease-[ease-out]',
+                        {
+                            'opacity-0': !card.order
+                        }
+                    )}
                 >
                     {card.order || lastOrder}
                 </div>

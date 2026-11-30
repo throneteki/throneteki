@@ -425,7 +425,9 @@ const Seat = ({
                     </>
                 )}
                 <div
-                    className={classNames({ 'overlay-dimmed': fade !== undefined })}
+                    className={classNames({
+                        'overlay-dimmed brightness-55 grayscale-70': fade !== undefined
+                    })}
                     style={fade !== undefined ? after(fade) : undefined}
                 >
                     <div className='filter-[drop-shadow(0_8px_14px_rgba(0,0,0,0.7))]'>
@@ -780,7 +782,7 @@ const Embers = ({ ash = false }) => (
                 <span
                     key={index}
                     className={classNames(
-                        'overlay-ember absolute -bottom-2 rounded-full',
+                        'overlay-ember opacity-0 absolute -bottom-2 rounded-full',
                         ash ? 'bg-white/25' : 'bg-gold'
                     )}
                     style={{
@@ -815,7 +817,7 @@ const CrossedSwords = ({ size, delay }) => {
         <svg
             aria-hidden
             viewBox='0 0 100 100'
-            className='overlay-swords pointer-events-none overflow-visible'
+            className='overlay-swords pointer-events-none overflow-visible opacity-55 filter-[drop-shadow(0_0_6px_color-mix(in_srgb,var(--gold)_35%,transparent))]'
             style={{
                 width: ui(size),
                 height: ui(size),
@@ -1222,7 +1224,7 @@ const Standing = ({ player, me, portrait, index, leads = false }) => {
                         }}
                     >
                         <div
-                            className={classNames('overlay-grow h-full rounded-full', {
+                            className={classNames('overlay-grow origin-left h-full rounded-full', {
                                 'bg-gold': !leads,
                                 'bg-gold shadow-[0_0_8px_rgba(201,164,92,0.8)]': leads
                             })}
@@ -1365,13 +1367,18 @@ const Relations = ({ player, live, me, delay }) => {
 };
 const flipTime = 560;
 const FaceUp = ({ code, orientation, delay }) => (
-    <div className='overlay-flip relative' style={{ '--flip-delay': `${delay}ms` }}>
+    <div className='overlay-flip relative transform-3d' style={{ '--flip-delay': `${delay}ms` }}>
         <CardImage
             code={code}
             orientation={orientation}
-            className={classNames('overlay-flip-face', cardShadow)}
+            className={classNames('backface-hidden', cardShadow)}
         />
-        <div className={classNames('overlay-flip-back overflow-hidden', cardShadow)}>
+        <div
+            className={classNames(
+                'absolute inset-0 overflow-hidden backface-hidden transform-[rotateY(180deg)]',
+                cardShadow
+            )}
+        >
             {orientation === 'horizontal' ? (
                 <div className='absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90'>
                     <CardImage code='cardback' />
@@ -1476,10 +1483,10 @@ const Coin = ({ winner, delay }) => (
     >
         <div
             aria-hidden
-            className='overlay-coin-slam pointer-events-none absolute left-1/2 top-1/2 aspect-square w-full -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold'
+            className='overlay-coin-slam opacity-0 pointer-events-none absolute left-1/2 top-1/2 aspect-square w-full -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold'
         />
         <div className='overlay-coin-toss h-full w-full'>
-            <div className='overlay-coin relative h-full w-full transform-3d'>
+            <div className='overlay-coin relative h-full w-full transform-[rotateX(180deg)] transform-3d'>
                 <div className={coinFace}>
                     <span style={{ fontSize: ui(1.5) }}>?</span>
                 </div>
@@ -1620,7 +1627,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                 'relative isolate flex h-full w-full flex-col items-center justify-center gap-5 p-4',
                 {
                     'overlay-leaving': leaving,
-                    'overlay-landed': released
+                    '**:data-fly:invisible': released
                 }
             )}
             style={{ '--card-scale': scale }}
@@ -1629,7 +1636,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
             {out && (
                 <div
                     aria-hidden
-                    className='overlay-flash pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(229,122,114,0.4),transparent_60%)]'
+                    className='overlay-flash opacity-0 pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(229,122,114,0.4),transparent_60%)]'
                 />
             )}
             {overlay.minor !== 'out' && (
@@ -1717,7 +1724,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                 <div className='overlay-quake flex min-w-0 max-w-full flex-col items-center gap-6'>
                     <div className='relative'>
                         <div className='overlay-thud'>
-                            <div className='overlay-ashen'>
+                            <div className='overlay-ashen brightness-70 grayscale'>
                                 <PlayerCards player={out} scale={scale} toss={outToss} />
                             </div>
                         </div>

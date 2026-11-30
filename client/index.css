@@ -14,3 +14,13 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
+@custom-variant short-board (html[data-board-layout='short'] &);
+@custom-variant phone-board (html:is([data-board-layout='narrow'], [data-board-layout='short']) &);
+@custom-variant phone-chat {
+    @media (max-width: 767px) {
+        @slot;
+    }
+    html:is([data-board-layout='narrow'], [data-board-layout='short']) & {
+        @slot;
+    }
+}
