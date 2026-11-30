@@ -78,20 +78,23 @@ const InspectTip = ({ anchor, children }) => {
         setPlace({ left, top: below ? area.bottom + 6 : area.top - tip.height - 6 });
     }, [anchor]);
 
+    // Zoomed inside, as the tip is placed in screen pixels
     return createPortal(
         <div
             ref={tipRef}
             role='tooltip'
-            className='hud-zoom pointer-events-none fixed z-[400] whitespace-nowrap border border-gold-line bg-panel/95 px-2 py-1 text-ink'
+            className='pointer-events-none fixed z-400'
             style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, opacity: 0 }}
         >
-            {children}
+            <div className='hud-zoom whitespace-nowrap border border-gold-line bg-panel/95 px-2 py-1 text-ink'>
+                {children}
+            </div>
         </div>,
         document.body
     );
 };
 
-// An area's outline. It has the same corners as the cards in it, and its name lies faintly behind it, where a card put there would go.
+// An area's outline, with its cards' corners, and its name faintly behind where a card put there would go
 export const AreaBackground = ({ name, upright = false, className }) => {
     return (
         <div
@@ -183,7 +186,7 @@ const LabelledGameArea = forwardRef(function LabelledGameArea(
         }
         const pos = `${position.includes('bottom') ? 'bottom' : 'top'}-0 ${position.includes('right') ? 'right' : 'left'}-0`;
         const labelClassName = classNames(
-            'absolute text-xs z-[210] leading-tight px-1 py-0.5 bg-black/40 rounded-md shift-smooth',
+            'absolute text-xs z-210 leading-tight px-1 py-0.5 bg-black/40 rounded-md shift-smooth',
             labelClickable ? 'cursor-pointer hover:bg-panel/90' : 'pointer-events-none',
             pos
         );

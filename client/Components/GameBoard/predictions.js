@@ -246,7 +246,7 @@ const applyOne = (draft, prediction, username, base, settled) => {
     }
 };
 
-// settled: as the server would leave it, for the dev board's pretend server
+// settled: as the server would leave it, for the mock board's pretend server
 export const applyPredictions = (state, list, username, settled = false) => {
     if (!state || list.length === 0) {
         return state;

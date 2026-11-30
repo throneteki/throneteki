@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux';
 import classNames from 'classnames';
 import { Popover } from '@heroui/react';
 import PlayerAvatar from './PlayerAvatar';
+import ChessClock from '../ChessClock';
 import StatContainer from '../StatContainer';
 import StatDisplay from '../StatDisplay';
 import { sendChangeStatMessage } from '../../../redux/reducers/game';
@@ -26,9 +27,10 @@ const StatChanger = ({ placement, display }) => (
         <Popover.Content
             placement={placement}
             offset={6}
-            className='hud-zoom border border-gold-line bg-panel/95 p-1'
+            className='border border-gold-line bg-panel/95'
         >
-            <Popover.Dialog aria-label='Change stat'>
+            {/* Zoomed inside, as the popover is placed in screen pixels */}
+            <Popover.Dialog aria-label='Change stat' className='hud-zoom p-5'>
                 <div className='flex h-8 items-center'>{display(true, false)}</div>
             </Popover.Dialog>
         </Popover.Content>
@@ -71,7 +73,7 @@ const useRoomBeside = (barRef, statsRef, avatarRef, enabled) => {
     return room;
 };
 
-// A player's avatar and stats, as a bar or (vertical) a stack; our own get +/- in manual mode.
+// A player's avatar and stats, as a bar with their chess clock or (vertical) a stack. Ours get +/- in manual mode.
 // children: at the bar's far end; as a function, given the room the stats leave.
 // columns/mirrored: the stack's items per row, upside down for the player above the prompt.
 // showSeat: a seat-number badge (melee). backdrop: classes for a band behind a one-row stack, slimmer than its stats.
@@ -243,6 +245,7 @@ const PlayerStatsBar = ({
             </div>
             <div
                 ref={statsRef}
+                data-stats-strip=''
                 className={classNames(
                     grid
                         ? 'contents'
@@ -264,7 +267,10 @@ const PlayerStatsBar = ({
                         key={stat.code}
                         style={placeOf(index + 1)}
                         title={stat.name}
-                        className={statClass}
+                        className={classNames(statClass, {
+                            // Makes room for the chess clock on a phone
+                            '-mx-0.5': compact && !vertical && player.chessClock
+                        })}
                         height={statHeight}
                     >
                         {canChange && compact ? (
@@ -277,6 +283,7 @@ const PlayerStatsBar = ({
                         )}
                     </StatContainer>
                 ))}
+                {!vertical && <ChessClock player={player} compact={compact} className='ml-1' />}
             </div>
             {end && (
                 <div

@@ -43,7 +43,7 @@ import GameActions from './GameActions/index.js';
 import RecordSave from './GameActions/RecordSave.js';
 import EndRound from './GameActions/EndRound.js';
 import TakeControl from './GameActions/TakeControl.js';
-import TimeLimit from './timeLimit.js';
+import Clock from './Clock.js';
 import PrizedKeywordListener from './PrizedKeywordListener.js';
 import GameOverPrompt from './gamesteps/GameOverPrompt.js';
 import ReferenceCountedSetProperty from './PropertyTypes/ReferenceCountedSetProperty.js';
@@ -103,7 +103,11 @@ class Game extends EventEmitter {
         this.useGameTimeLimit = details.useGameTimeLimit;
         if (this.useGameTimeLimit) {
             this.gameTimeLimit = details.gameTimeLimit;
-            this.timeLimit = new TimeLimit(this, this.gameTimeLimit);
+            this.timeLimit = new Clock({
+                minutes: this.gameTimeLimit,
+                onExpired: () => this.resolveClockExpiry(() => this.timeLimitExpired())
+            });
+            this.timeLimit.setActive(true);
         }
         this.useChessClocks = details.useChessClocks;
         if (this.useChessClocks) {
@@ -111,6 +115,7 @@ class Game extends EventEmitter {
             this.chessClockDelay = details.chessClockDelay;
         }
         this.clockPaused = false;
+        this.on('onSetupFinished', () => this.startClocks());
         this.savedGameId = details.savedGameId;
         this.gamePrivate = details.gamePrivate;
         this.gameFormat = details.gameFormat ?? 'joust';
@@ -1715,15 +1720,44 @@ class Game extends EventEmitter {
 
     pauseClock() {
         this.clockPaused = !this.clockPaused;
-        if (this.useChessClocks) {
-            for (const player of this.getPlayers()) {
-                player.togglePauseChessClock();
+        for (const clock of this.getClocks()) {
+            clock.setPaused(this.clockPaused);
+        }
+    }
+
+    getClocks() {
+        return [this.timeLimit, ...this.getAllPlayers().map((player) => player.chessClock)].filter(
+            Boolean
+        );
+    }
+
+    startClocks() {
+        for (const clock of this.getClocks()) {
+            clock.enable();
+        }
+    }
+
+    stopClocks() {
+        for (const clock of this.getClocks()) {
+            clock.disable();
+        }
+    }
+
+    /**
+     * Nothing else catches errors, continues the game or sends the state when a timer fires.
+     */
+    resolveClockExpiry(expire) {
+        try {
+            expire();
+
+            if (!this.isEmpty(false)) {
+                this.continue();
             }
+        } catch (e) {
+            this.reportError(e);
         }
 
-        if (this.useGameTimeLimit) {
-            this.timeLimit.togglePause();
-        }
+        this.sendGameState();
     }
 
     getProblemReport(reporter, source = 'report', description = '') {
@@ -1809,6 +1843,8 @@ class Game extends EventEmitter {
                 showHand: this.showHand,
                 spectators: this.getSpectators().map((spectator) => spectator.getState()),
                 started: this.started,
+                startedAt: this.startedAt,
+                finishedAt: this.finishedAt,
                 gameOver: this.isGameOver,
                 // results.winner is one name, or a list of names when several won
                 winners: this.results ? [].concat(this.results.winner ?? []) : undefined,

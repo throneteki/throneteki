@@ -35,29 +35,9 @@ import Stats from './pages/Stats';
 import Unsubscribe from './pages/Unsubscribe';
 import Wrapped from './pages/Wrapped';
 import LoadingSpinner from './Components/Site/LoadingSpinner';
+import { isMockMode } from './dev/mockData';
 
-const DevBoard = import.meta.env.DEV ? React.lazy(() => import('./dev/DevBoard')) : null;
-const devRoutes = DevBoard
-    ? [
-          {
-              path: '/dev/board',
-              action: (context) => (
-                  <React.Suspense key='devboard' fallback={<LoadingSpinner />}>
-                      <DevBoard
-                          fixture={context.params.fixture}
-                          panel={context.params.panel}
-                          manual={context.params.manual}
-                          spectate={context.params.spectate}
-                          long={context.params.long}
-                          crowd={context.params.crowd}
-                          lag={context.params.lag}
-                          players={context.params.players}
-                      />
-                  </React.Suspense>
-              )
-          }
-      ]
-    : [];
+const MockBoard = import.meta.env.DEV ? React.lazy(() => import('./dev/MockBoard')) : null;
 
 const routes = [
     { path: '/', action: () => <Lobby key='lobby' /> },
@@ -84,6 +64,14 @@ const routes = [
     {
         path: '/play',
         action: (context) => {
+            if (import.meta.env.DEV && isMockMode('2')) {
+                return (
+                    <React.Suspense key='mockboard' fallback={<LoadingSpinner />}>
+                        <MockBoard />
+                    </React.Suspense>
+                );
+            }
+
             if (context.currentGame && context.currentGame.started) {
                 return <GameBoard key='gameboard' />;
             }
@@ -150,8 +138,7 @@ const routes = [
     {
         path: '/events/:id',
         action: (context) => <EventEditor eventId={context.params.id} key='eventsedit' />
-    },
-    ...devRoutes
+    }
 ];
 
 export default routes;

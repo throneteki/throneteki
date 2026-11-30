@@ -31,6 +31,15 @@ export const cardScaleOf = (el) => {
 
 export const remSize = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
+// The height of the screen's top and bottom safe areas, which the board pads itself clear of
+export const safeAreaHeight = () => {
+    const style = getComputedStyle(document.documentElement);
+    return ['--safe-top', '--safe-bottom'].reduce(
+        (sum, name) => sum + (parseFloat(style.getPropertyValue(name)) || 0),
+        0
+    );
+};
+
 export const cardWidth = 'calc(var(--card-scale, 1) * 4rem)';
 export const cardHeight = 'calc(var(--card-scale, 1) * 5.6rem)';
 

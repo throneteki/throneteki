@@ -18,7 +18,7 @@ import SacrificeCard from './GameActions/SacrificeCard.js';
 import MoveCardEventGenerator from './GameActions/MoveCardEventGenerator.js';
 import PutIntoPlay from './GameActions/PutIntoPlay.js';
 import RecyclePlots from './GameActions/RecyclePlots.js';
-import ChessClock from './ChessClock.js';
+import Clock from './Clock.js';
 import { DrawPhaseCards, Flags, SetupGold } from './Constants/index.js';
 
 // A card being played may still be facedown (under a Fool), where its title is hidden from other
@@ -88,7 +88,11 @@ class Player extends Spectator {
         this.role = user.role;
         this.flags = new ReferenceCountedSetProperty();
         if (game.useChessClocks) {
-            this.chessClock = new ChessClock(this, game.chessClockTimeLimit, game.chessClockDelay);
+            this.chessClock = new Clock({
+                minutes: game.chessClockTimeLimit,
+                delaySeconds: game.chessClockDelay,
+                onExpired: () => game.resolveClockExpiry(() => game.chessClockExpired(this))
+            });
         }
 
         this.mustShowPlotSelection = [];
@@ -1287,13 +1291,7 @@ class Player extends Spectator {
 
     setIsActivePrompt(isActivePrompt) {
         this.promptState.setIsActive(isActivePrompt);
-        if (this.chessClock) {
-            if (this.promptState.isActivePrompt) {
-                this.chessClock.start();
-            } else {
-                this.chessClock.stop();
-            }
-        }
+        this.chessClock?.setActive(isActivePrompt);
     }
 
     getGameElementType() {
@@ -1323,15 +1321,7 @@ class Player extends Spectator {
     }
 
     addSecondsToClock(seconds) {
-        if (this.chessClock && seconds) {
-            this.chessClock.modify(seconds);
-        }
-    }
-
-    togglePauseChessClock() {
-        if (this.chessClock) {
-            this.chessClock.togglePause();
-        }
+        this.chessClock?.addSeconds(seconds);
     }
 
     getState(activePlayer) {

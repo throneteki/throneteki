@@ -76,12 +76,18 @@ const handTrayBelow = (sheet, board) => {
 const scrolledToEdge = (body, fromTop) =>
     fromTop ? body.scrollTop + body.clientHeight >= body.scrollHeight - 1 : body.scrollTop <= 0;
 
-// The board's visible view, less the prompt beside it, so a sheet is never drawn over the prompt
+// The board's visible view, including what is behind the prompt
+const scrollRect = () =>
+    document.querySelector('[data-board-scroll]')?.getBoundingClientRect() ?? {
+        left: 0,
+        top: 0,
+        right: window.innerWidth,
+        bottom: window.innerHeight
+    };
+
+// The view less the prompt beside it, which sheets are sized to and placed in
 const viewRect = () => {
-    const scroll = document.querySelector('[data-board-scroll]');
-    const view = scroll
-        ? scroll.getBoundingClientRect()
-        : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const view = scrollRect();
     const box = { left: view.left, right: view.right, top: view.top, bottom: view.bottom };
     for (const region of ['prompt-column', 'prompt-float']) {
         const prompt = document.querySelector(`[data-region="${region}"]`)?.getBoundingClientRect();
@@ -109,6 +115,12 @@ const underStats = (fromTop, view, edge) => {
         return edge <= view.top + 2 && stats.bottom <= view.top + 2 ? edge - stats.top : 0;
     }
     return edge >= view.bottom - 2 && stats.top >= view.bottom - 2 ? stats.bottom - edge : 0;
+};
+
+// Phone melee: how far the player's stats bar reaches over a sheet from its edge
+const seatBarCover = (fromTop, boardElement, edge) => {
+    const bar = boardElement?.querySelector('[data-seat-bar]')?.getBoundingClientRect();
+    return bar ? Math.max(0, fromTop ? bar.bottom - edge : edge - bar.top) : 0;
 };
 
 // Desktop: pulling the handle detachAt px (giving tugGive of the pull) floats the sheet; let go with its edge
@@ -162,7 +174,7 @@ const DockHint = ({ spot, fromTop }) => (
         aria-hidden
         data-sheet-dock-hint=''
         className={classNames(
-            'pointer-events-none fixed z-[299] border-2 border-gold bg-gold/10',
+            'pointer-events-none fixed z-299 border-2 border-gold bg-gold/10',
             fromTop ? 'border-t-0' : 'border-b-0'
         )}
         style={{ left: spot.left, top: spot.top, width: spot.width, height: spot.height }}
@@ -173,9 +185,7 @@ const DockHint = ({ spot, fromTop }) => (
 const PlayerTag = ({ player }) => (
     <span className='flex min-w-0 shrink-0 items-center gap-1.5' title={player}>
         <PlayerAvatar name={player} className='h-5 w-5 lg:h-6 lg:w-6' />
-        <span className='hidden max-w-[10rem] truncate text-sm font-semibold lg:inline'>
-            {player}
-        </span>
+        <span className='hidden max-w-40 truncate text-sm font-semibold lg:inline'>{player}</span>
     </span>
 );
 
@@ -294,22 +304,27 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
             };
             const seenTop = Math.max(board.top, view.top);
             const seenBottom = Math.min(board.bottom, view.bottom);
-            const under = phone ? underStats(fromTop, view, fromTop ? seenTop : seenBottom) : 0;
+            const edge = fromTop ? seenTop : seenBottom;
+            const under = phone ? underStats(fromTop, view, edge) : 0;
+            // What a stats bar covers of the sheet, kept clear of its cards
+            const covered = under + (phone ? seatBarCover(fromTop, boardElement, edge) : 0);
             const top = fromTop ? seenTop - under : seenTop;
             const height = Math.max(0, seenBottom - seenTop) + under;
-            frame.style[fromTop ? 'paddingTop' : 'paddingBottom'] = under ? `${under}px` : '';
+            frame.style[fromTop ? 'paddingTop' : 'paddingBottom'] = covered ? `${covered}px` : '';
             const boardWidth = board.right - board.left;
             box.style.left = `${board.left}px`;
             box.style.width = `${boardWidth}px`;
             box.style.top = `${top}px`;
             box.style.height = `${height}px`;
-            box.style.clipPath = `inset(0 ${Math.max(0, board.right - view.right)}px 0 ${Math.max(0, view.left - board.left)}px)`;
+            // Cut off only at the view's edges, so it runs on behind the prompt
+            const seen = scrollRect();
+            box.style.clipPath = `inset(0 ${Math.max(0, board.right - seen.right)}px 0 ${Math.max(0, seen.left - board.left)}px)`;
             const room = {
                 width: Math.max(160, Math.min(boardWidth, view.right - view.left) - margin * 2),
-                height: Math.max(0, height - under - margin)
+                height: Math.max(0, height - covered - margin)
             };
             frame.style.maxWidth = `${room.width}px`;
-            frame.style.maxHeight = `${room.height + under}px`;
+            frame.style.maxHeight = `${room.height + covered}px`;
             if (resize || !sized.current) {
                 sized.current = true;
                 const next = sizeFor(room, row, rem);
@@ -323,12 +338,10 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                 );
             }
             const width = frame.offsetWidth;
-            const seenLeft = Math.max(board.left, view.left);
-            const seenRight = Math.min(board.right, view.right);
-            const middle =
-                seenRight > seenLeft
-                    ? seenLeft + (dockRef.current ?? 0.5) * (seenRight - seenLeft)
-                    : (board.left + board.right) / 2;
+            // Kept within the board, so a sheet stays at its nearest end as the board scrolls out of view
+            const seenLeft = clampTo(view.left, board.left, board.right);
+            const seenRight = clampTo(view.right, board.left, board.right);
+            const middle = seenLeft + (dockRef.current ?? 0.5) * (seenRight - seenLeft);
             const left =
                 boardWidth < width + margin * 2
                     ? (boardWidth - width) / 2
@@ -783,11 +796,11 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
         </div>
     );
     const still = motionOff() || !!pull || held;
-    // Drawn in the board's own layers, not over the page, so the players' stats bars lie over it
+    // In the board's own layers, so the prompt, stats and tools lie over it
     return (
         <>
             {dockSpot && <DockHint spot={dockSpot} fromTop={fromTop} />}
-            <div ref={boxRef} className='pointer-events-none fixed z-[300] overflow-hidden'>
+            <div ref={boxRef} className='pointer-events-none fixed z-300 overflow-hidden'>
                 <div
                     ref={frameRef}
                     data-popup=''
@@ -862,7 +875,7 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                             'min-h-0 shrink overflow-y-auto overflow-x-hidden overscroll-contain',
                             {
                                 hidden: strip,
-                                '[&_*]:!pointer-events-none': held
+                                '**:pointer-events-none!': held
                             }
                         )}
                         style={size ? { '--card-scale': String(size.scale) } : undefined}

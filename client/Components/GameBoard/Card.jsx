@@ -35,7 +35,7 @@ import { useRenderCount } from '../../perf';
 const noDrag = {};
 
 const orderBadgeClass =
-    'absolute top-0 left-0 flex items-center justify-center card-text [--badge-size:calc(var(--ui-scale,1)*1.5rem)] min-w-[calc(var(--badge-size)*0.8)] h-[var(--badge-size)] px-0.5 text-ink bg-panel/90 font-bold rounded-br-md rounded-tl-[inherit]';
+    'absolute top-0 left-0 flex items-center justify-center card-text [--badge-size:calc(var(--ui-scale,1)*1.5rem)] min-w-[calc(var(--badge-size)*0.8)] h-(--badge-size) px-0.5 text-ink bg-panel/90 font-bold rounded-br-md rounded-tl-[inherit]';
 
 const CardView = ({
     card,
@@ -240,8 +240,7 @@ const CardView = ({
 
         const maxCards = 1 + (underneathCards.length - 1) / 6;
         return (
-            // Using attachment class as to ensure underneath cards are visually shown underneath the stack
-            // Attachments & card zIndex's consider these underneath cards to ensure this is rendered at bottom of attachment stack
+            // Drawn as an attachment, at the bottom of the stack, which the other cards' zIndexes allow for
             <div className='relative card-attachment' style={{ zIndex: cardStackIndex-- }}>
                 <SquishableCardPanel
                     cards={underneathCards}
@@ -265,7 +264,7 @@ const CardView = ({
                 data-card-overlay=''
                 data-sheet-opener=''
                 title='Cards underneath'
-                className='pointer-events-auto tap-target absolute bottom-1 right-1 z-[230] card-text [--badge-size:calc(var(--ui-scale,1)*1.5rem)] min-w-[var(--badge-size)] h-[var(--badge-size)] px-1 text-ink bg-panel/90 font-bold text-center rounded-md border-1'
+                className='pointer-events-auto tap-target absolute bottom-1 right-1 z-230 card-text [--badge-size:calc(var(--ui-scale,1)*1.5rem)] min-w-(--badge-size) h-(--badge-size) px-1 text-ink bg-panel/90 font-bold text-center rounded-md border'
                 onClick={(event) => {
                     event.stopPropagation();
                     setShowUnderneath(!showUnderneath);
@@ -333,7 +332,7 @@ const CardView = ({
             <div
                 data-card-overlay=''
                 className={classNames(
-                    'pointer-events-none absolute left-0 top-0 z-[230] card-turn',
+                    'pointer-events-none absolute left-0 top-0 z-230 card-turn',
                     cardBoxClass(isRotated ? 'rotated' : orientation)
                 )}
                 style={{ rotate: resting }}
@@ -360,7 +359,7 @@ const CardView = ({
         });
         const content = <span className='select-none'>{card.alertStatus.message}</span>;
         return (
-            <div className='absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[200]'>
+            <div className='absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-200'>
                 <Tooltip delay={0}>
                     <Tooltip.Trigger>
                         <FontAwesomeIcon className={iconClass} icon={faExclamationCircle} />
@@ -519,7 +518,7 @@ const CardView = ({
                 {isUnderTarget && (
                     <div
                         data-card-overlay=''
-                        className='under-target pointer-events-none absolute inset-0 z-[235] flex items-end justify-center'
+                        className='under-target pointer-events-none absolute inset-0 z-235 flex items-end justify-center'
                     >
                         <div className='absolute inset-0 rounded-md bg-success opacity-50' />
                         <span className='relative mb-1 rounded-md bg-black/40 px-1 py-0.5 text-center text-xs leading-tight'>
@@ -533,7 +532,7 @@ const CardView = ({
         );
     };
 
-    const wrapperClass = classNames('inline-block select-none', {
+    const wrapperClass = classNames('inline-block select-none align-top', {
         absolute: !!style?.left,
         relative: !style?.left
     });

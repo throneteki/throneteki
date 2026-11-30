@@ -174,6 +174,11 @@ class GameServer {
         }
     }
 
+    removeGame(game) {
+        game.stopClocks();
+        delete this.games[game.id];
+    }
+
     closeGame(game) {
         for (let player of Object.values(game.getPlayersAndSpectators())) {
             if (player.socket) {
@@ -182,7 +187,7 @@ class GameServer {
             }
         }
 
-        delete this.games[game.id];
+        this.removeGame(game);
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -340,7 +345,7 @@ class GameServer {
             player.left = true; // So they don't get game state sent after the /rematch command is issued
         }
 
-        delete this.games[game.id];
+        this.removeGame(game);
     }
 
     onStartGame(pendingGame) {
@@ -401,7 +406,7 @@ class GameServer {
         game.failedConnect(username);
 
         if (game.isEmpty()) {
-            delete this.games[game.id];
+            this.removeGame(game);
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }
@@ -424,7 +429,7 @@ class GameServer {
             player.socket.leaveChannel(game.id);
         }
 
-        delete this.games[gameId];
+        this.removeGame(game);
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -443,7 +448,7 @@ class GameServer {
         }
 
         ioSocket.on('ping', (cb) => {
-            if (typeof cb === 'function') cb();
+            if (typeof cb === 'function') cb(Date.now());
         });
 
         var game = this.findGameForUser(ioSocket.request.user.username);
@@ -502,7 +507,7 @@ class GameServer {
 
         if (!socket.tIsClosing) {
             if (game.isEmpty()) {
-                delete this.games[game.id];
+                this.removeGame(game);
 
                 this.gameSocket.send('GAMECLOSED', { game: game.id });
             } else if (isSpectator) {
@@ -540,7 +545,7 @@ class GameServer {
         socket.leaveChannel(game.id);
 
         if (game.isEmpty()) {
-            delete this.games[game.id];
+            this.removeGame(game);
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }

@@ -339,9 +339,10 @@ const GameMenu = ({
                 <Popover.Content
                     placement='top'
                     offset={6}
-                    className='hud-zoom border border-gold-line bg-panel/95 p-2'
+                    className='border border-gold-line bg-panel/95'
                 >
-                    <Popover.Dialog aria-label='Spectators'>
+                    {/* Zoomed inside, as the popover is placed in screen pixels */}
+                    <Popover.Dialog aria-label='Spectators' className='hud-zoom p-6'>
                         <SpectatorList spectators={spectators} />
                     </Popover.Dialog>
                 </Popover.Content>

@@ -1,4 +1,4 @@
-import { remSize } from '../../cardScale';
+import { remSize, safeAreaHeight } from '../../cardScale';
 import { computeHudScales, resolveHudSize } from '../../hud';
 import { hidesNavbar } from '../../boardLayoutStore';
 import {
@@ -8,11 +8,13 @@ import {
     computeAdaptiveScales
 } from './Adaptive/adaptiveScale';
 
-// The scales the board draws at, from its settings and measure. The board and the settings' previews both size
-// through here, so a preview matches the board. Cards are fitted as though the interface were normal, so the two sizes are independent (a larger interface
-// scrolls). fits: whether the rows fit without scrolling. overflow: which size is to blame (the cards if they would
-// not fit beside a normal interface, else the interface).
-export const adaptiveScales = (hud, { container, viewport, rem = 16, mode, content }) => {
+// The scales the board and the settings' previews draw at. Cards are fitted as though the interface were normal, so
+// the two sizes are independent (a larger interface scrolls). fits: whether the rows fit without scrolling.
+// overflow: which size is to blame (the cards if they would not fit beside a normal interface, else the interface).
+export const adaptiveScales = (
+    hud,
+    { container, viewport, rem = 16, safeArea = 0, mode, content }
+) => {
     const layout = mode ?? classifyLayout(container);
     const screen = adaptiveInterfaceScale(layout, viewport);
     const interfaceAt = (size) =>
@@ -22,6 +24,7 @@ export const adaptiveScales = (hud, { container, viewport, rem = 16, mode, conte
         mode: layout,
         ...container,
         rem,
+        safeArea,
         widestRow: content?.widestRow ?? 0,
         stripExtra: content?.stripExtra ?? 0,
         cardsSize: resolveHudSize('cards', hud.cards),
@@ -70,5 +73,5 @@ export const estimateBoardMeasure = (viewport) => {
     const container = fullScreen
         ? viewport
         : { width: viewport.width, height: viewport.height - navbarHeight };
-    return { container, viewport, rem };
+    return { container, viewport, rem, safeArea: safeAreaHeight() };
 };

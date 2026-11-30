@@ -1,6 +1,6 @@
 // Sample data for working on the site's look in development: open /play?mock=1 (or ?mock=pending,
-// /nodes?mock=1). Only the local view changes. Callers check import.meta.env.DEV first so none of
-// this reaches a production build.
+// /nodes?mock=1). /play?mock=2 is the game board (MockBoard.jsx). Only the local view changes. Callers
+// check import.meta.env.DEV first so none of this reaches a production build.
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
 
 const player = (name, seatNo, extra = {}) => ({

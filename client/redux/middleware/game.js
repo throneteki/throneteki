@@ -32,6 +32,7 @@ import {
 } from '../reducers/game';
 import { receiveClearGameState, receiveGameState } from '../reducers/lobby';
 import { patchGameState } from '../../../shared/gameStateDiff';
+import { addClockSample, resetClockSync } from '../../clockSync';
 import { serverWait } from '../../Components/GameBoard/serverWait';
 import {
     applyPredictions,
@@ -156,6 +157,30 @@ const gameMiddleware = (store) => {
         publish();
     };
 
+    let pingTimer;
+    const ping = () => {
+        const pinged = socket;
+        if (!pinged?.connected) {
+            return;
+        }
+        const connection = pinged.id;
+        const sent = Date.now();
+
+        later(() =>
+            pinged.volatile.emit(
+                GameMessage.Ping,
+                delayed((serverTime) => {
+                    if (pinged !== socket || pinged.id !== connection) {
+                        return;
+                    }
+                    const received = Date.now();
+                    addClockSample({ sent, received, serverTime });
+                    store.dispatch(receiveResponseTime(received - sent));
+                })
+            )
+        );
+    };
+
     return (next) => (action) => {
         const isConnectionEstablished = socket && store.getState().game.connected;
         const dispatch = store.dispatch;
@@ -194,6 +219,9 @@ const gameMiddleware = (store) => {
             };
 
             socket.on(GameEvent.Connected, () => {
+                // This may be another game node, with a different clock, so a few quick pings find its time
+                resetClockSync();
+                [0, 250, 1000, 2000].forEach((wait) => setTimeout(ping, wait));
                 dispatch(gameConnected());
             });
 
@@ -258,19 +286,8 @@ const gameMiddleware = (store) => {
                 })
             );
 
-            setInterval(() => {
-                const start = Date.now();
-
-                later(() =>
-                    socket.volatile.emit(
-                        GameMessage.Ping,
-                        delayed(() => {
-                            const latency = Date.now() - start;
-                            dispatch(receiveResponseTime(latency));
-                        })
-                    )
-                );
-            }, 5000);
+            clearInterval(pingTimer);
+            pingTimer = setInterval(ping, 5000);
         }
 
         // Disconnecting first drops any retry the socket has waiting, so this one goes now and the backoff

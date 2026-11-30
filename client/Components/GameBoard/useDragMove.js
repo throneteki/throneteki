@@ -124,5 +124,8 @@ export const useDragMove = ({ storageKey, getDefaultPosition }) => {
         };
     }, [apply, storageKey]);
 
-    return { panelRef, handleRef };
+    // For a panel whose size changes: moves it back inside the window
+    const keepInView = useCallback(() => apply(position.current), [apply]);
+
+    return { panelRef, handleRef, keepInView };
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -87,7 +88,8 @@ const ConnectionLost = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [online]);
 
-    return (
+    // Outside the page, as the panels are, to be over them. Under the mock board's controls (z-500).
+    return createPortal(
         <AnimatePresence>
             {shown && (
                 <motion.div
@@ -97,7 +99,7 @@ const ConnectionLost = () => {
                     aria-labelledby='connection-lost-title'
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.25 }}
-                    className='overlay-root fixed inset-0 z-[500] overflow-hidden'
+                    className='overlay-root fixed inset-0 z-490 overflow-hidden'
                     data-board-surface=''
                 >
                     <OverlayBackdrop major />
@@ -147,7 +149,8 @@ const ConnectionLost = () => {
                     </div>
                 </motion.div>
             )}
-        </AnimatePresence>
+        </AnimatePresence>,
+        document.body
     );
 };
 

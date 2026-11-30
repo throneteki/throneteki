@@ -50,7 +50,8 @@ class GameFlowWrapper {
             gameFormat: options.gameFormat,
             noTitleSetAside: true,
             maxPlayers: options.maxPlayers || numOfPlayers,
-            players
+            players,
+            ...options.gameDetails
         };
         this.game = new Game(details, {
             router: gameRouter,

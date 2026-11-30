@@ -229,7 +229,7 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                     icon={button.icon}
                     withBackground
                     noSize={false}
-                    className='!flex !h-[1.4rem] !w-[1.4rem] shrink-0 items-center justify-center rounded-full text-[0.75rem] !leading-none'
+                    className='flex! h-[1.4rem]! w-[1.4rem]! shrink-0 items-center justify-center rounded-full text-[0.75rem] leading-none!'
                 />
             )}
             {/* At the left, apart from the label so it stays put however the label shortens */}
@@ -274,7 +274,7 @@ const ChipRows = ({ buttons, stacked = false, shortcuts = false, fill = true, on
 // (heading) is asked again at its top.
 const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
     <div
-        className='fixed inset-x-0 bottom-0 z-[320] flex flex-col border-t border-gold-line bg-panel/95 pb-[var(--safe-bottom)]'
+        className='fixed inset-x-0 bottom-0 z-320 flex flex-col border-t border-gold-line bg-panel/95 pb-(--safe-bottom)'
         style={{ maxHeight: 'calc(100% - var(--board-divider-bottom, 30%))' }}
     >
         <div className='grid grid-cols-[2rem_1fr_2rem] items-center gap-1 px-1 pt-1'>
@@ -396,7 +396,6 @@ const PromptBar = ({
     controls,
     selecting,
     onButtonClick,
-    timer,
     stackOptions = false,
     showLog = true,
     shortcuts = false
@@ -608,7 +607,6 @@ const PromptBar = ({
             </OneLine>
         </div>
     );
-    const corner = <div className='flex shrink-0 items-center gap-1'>{timer}</div>;
     const hasChips = buttons.length > 0 || panelControls.length > 0;
     // Beside the board (not docked) there is room for a lookup's input in the prompt itself
     const inlineControls = !dock && panelControls.length > 0;
@@ -671,11 +669,7 @@ const PromptBar = ({
             <Rule />
             <div className='flex flex-col px-2 pb-1 pt-1'>
                 {!dock && <WaitingRow waiting={waitingForServer} />}
-                <div className='grid min-w-0 grid-cols-[1fr_auto_1fr] items-center gap-2'>
-                    <span />
-                    {text}
-                    <div className='justify-self-end'>{corner}</div>
-                </div>
+                {text}
                 {dock ? (
                     // Drawn back, the options cross-fade with a hint to tap, as the height slides
                     <motion.div
@@ -734,7 +728,7 @@ const PromptBar = ({
             className={classNames(
                 'hud-zoom relative w-full border-y border-gold-line',
                 dock && spill.over ? 'cursor-pointer bg-panel/95' : 'bg-panel/90',
-                { 'pb-[var(--safe-bottom)]': dock },
+                { 'pb-(--safe-bottom)': dock },
                 className
             )}
             onClick={toggleSpill}
@@ -786,7 +780,7 @@ const PromptBar = ({
             className={classNames(
                 'relative shrink-0',
                 // Spilled out, its options rise over our tools (z-306), so none is hidden under them
-                moreOpen || (spill.over && !drawnBack) ? 'z-[320]' : 'z-[260]'
+                moreOpen || (spill.over && !drawnBack) ? 'z-320' : 'z-260'
             )}
             style={room === null ? undefined : { height: room }}
         >

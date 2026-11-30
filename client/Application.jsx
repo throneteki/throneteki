@@ -100,7 +100,7 @@ const Application = () => {
     }
 
     const gameBoardVisible = currentGame && currentGame.started && component.key === 'gameboard';
-    const boardBackground = gameBoardVisible || component.key === 'devboard';
+    const boardBackground = gameBoardVisible || component.key === 'mockboard';
     useEffect(() => {
         const element = bgRef.current;
         if (!element) {
@@ -124,7 +124,7 @@ const Application = () => {
     // On a phone the adaptive board takes the whole screen, and the navbar shows over it with the game menu
     const fullScreenBoard = hidesNavbar(adaptiveLayoutMode);
     const containerClass = classNames('container h-full relative z-0', {
-        'max-w-full': gameBoardVisible || fullScreenBoard || component.key === 'devboard'
+        'max-w-full': boardBackground || fullScreenBoard
     });
     return (
         <>
@@ -137,8 +137,8 @@ const Application = () => {
                     className={classNames(
                         'site-bg left-0 right-0 bg-center',
                         fullScreenBoard
-                            ? 'fixed inset-0 h-[var(--board-height,auto)] overflow-hidden'
-                            : 'absolute bottom-0 top-[3rem] overflow-y-auto'
+                            ? 'fixed inset-0 h-(--board-height,auto) overflow-hidden'
+                            : 'absolute bottom-0 top-12 overflow-y-auto'
                     )}
                     ref={bgRef}
                 >

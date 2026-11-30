@@ -68,11 +68,11 @@ const card = { width: 4, height: 5.6 };
 const gapRem = 0.375;
 // A row holding a card with attachments stands taller than one card, by about this many cards
 const attachmentAllowance = 0.1;
-// Each play area's margin, top and bottom, for both players
-const playMarginRem = 2;
 
-// Per mode: rows (card heights), strips (card widths at pile scale, before stripExtraUnits) and chrome (rem). Cards
-// grow to fill the room up to max, and shrink for a wide row only to min before the row overlaps instead.
+// Per mode: rows (card heights), strips (card widths at pile scale, before stripExtraUnits), chrome (rem, at the
+// interface's size) and fixedHeight (rem, at any scale: margins, gaps, padding and lines). Keep these in step with
+// AdaptiveGameBoardLayout's spacing, as too little room makes the board scroll. Cards grow to fill the room up to max,
+// and shrink for a wide row only to min before the row overlaps instead.
 const layoutBudgets = {
     narrow: {
         pileRatio: 0.7,
@@ -86,7 +86,9 @@ const layoutBudgets = {
         ourStripLess: 3,
         rows: { play: 4, pile: 2, hand: 1 },
         stripUnits: 9.5,
-        chrome: { width: 1, height: 9.75 }
+        // Two stats bars (2.3125 each) and the docked prompt (6.25)
+        chrome: { width: 1, height: 10.875 },
+        fixedHeight: 5.75
     },
     // Strips and play areas are one row each, scrolling sideways, so they cost height but never width. The prompt and
     // stats take a side column about a third of the width.
@@ -96,9 +98,13 @@ const layoutBudgets = {
         min: 0.7,
         max: 1.6,
         rows: { play: 2, pile: 2, hand: 0 },
-        rowGaps: false,
+        // Each strip's room for a raised hand card, at pile scale
+        stripLift: 0.75,
         stripUnits: 0,
-        chrome: { width: 15, height: 1.5 }
+        chrome: { width: 15, height: 0 },
+        fixedHeight: 3.25,
+        // The safe areas pad the board itself, not its zoomed bars
+        zoomsSafeArea: false
     },
     // On a desktop the cards fill most of the room rather than all of it, and stop growing at max
     wide: {
@@ -110,7 +116,8 @@ const layoutBudgets = {
         max: 1.5,
         rows: { play: 4, pile: 2, hand: 0 },
         stripUnits: 0,
-        chrome: { width: 2, height: 4 }
+        chrome: { width: 2, height: 4 },
+        fixedHeight: 4.25
     }
 };
 
@@ -130,7 +137,8 @@ const fitScales = (
         widestRow = 0,
         cardsSize = 1,
         stripExtra = 0,
-        interfaceScale = 1
+        interfaceScale = 1,
+        safeArea = 0
     },
     pileCap
 ) => {
@@ -163,16 +171,16 @@ const fitScales = (
     }
     const heightUnits =
         budget.rows.play * (1 + attachmentAllowance) +
-        (ownPile === null ? budget.rows.pile * budget.pileRatio : 0) +
+        (ownPile === null
+            ? budget.rows.pile * budget.pileRatio * (1 + (budget.stripLift ?? 0) / card.height)
+            : 0) +
         budget.rows.hand * budget.handRatio;
     const pileHeight = ownPile === null ? 0 : pileLines * ownPile * cardHeight;
-    const rowCount =
-        budget.rowGaps === false ? 0 : budget.rows.play + pileLines + Math.ceil(budget.rows.hand);
     const freeHeight =
         height -
         budget.chrome.height * chromeRem -
-        playMarginRem * rem -
-        rowCount * gap -
+        budget.fixedHeight * rem -
+        safeArea * (budget.zoomsSafeArea === false ? 1 : interfaceScale) -
         pileHeight;
     const heightFit = freeHeight / (heightUnits * cardHeight);
     const rowFit =

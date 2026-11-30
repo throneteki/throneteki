@@ -3,13 +3,14 @@
 //
 //   npm run board:shots
 //   npm run board:shots -- --fixture=crowded --size=phone-portrait
+//   npm run board:shots -- --players=2,6    2 (joust) and 4 (melee) unless given
 //   npm run board:shots -- --hold    also holds a finger on a card in play, and shoots the preview (touch sizes)
 //
-// Images go to testoutput/board-shots/<size>-<fixture>.png. Set BOARD_URL for another server.
+// Images go to testoutput/board-shots/<size>-<fixture>-<players>p.png. Set BOARD_URL for another server.
 import fs from 'fs';
 import path from 'path';
 import { chromium } from 'playwright';
-import { boardFixtures } from '../../client/dev/boardFixtures.js';
+import { boardFixtures, suits } from '../../client/dev/boardFixtures.js';
 
 const sizes = {
     'phone-portrait': { width: 390, height: 844, isMobile: true, hasTouch: true },
@@ -127,6 +128,14 @@ const holdOnCard = async (page, file) => {
 const run = async () => {
     const chosenSizes = pick(Object.keys(sizes), 'size');
     const chosenFixtures = pick(Object.keys(boardFixtures), 'fixture');
+    const chosenPlayers = option('players')
+        ? pick(['2', '3', '4', '5', '6'], 'players')
+        : ['2', '4'];
+    const shots = chosenPlayers.flatMap((players) =>
+        chosenFixtures
+            .filter((fixture) => suits(boardFixtures[fixture], players))
+            .map((fixture) => ({ fixture, players, name: `${fixture}-${players}p` }))
+    );
     fs.mkdirSync(outDir, { recursive: true });
 
     const browser = await chromium.launch();
@@ -148,22 +157,22 @@ const run = async () => {
                 }
             });
 
-            for (const fixture of chosenFixtures) {
+            for (const { fixture, players, name } of shots) {
                 errors.length = 0;
-                const url = `${base}/dev/board?fixture=${fixture}&panel=0`;
+                const url = `${base}/play?mock=2&fixture=${fixture}&players=${players}&panel=0`;
                 await load(page, url);
                 await page.waitForSelector('[data-card-surface]', { timeout: 15000 });
                 await page.waitForTimeout(settleMs);
 
-                const file = path.join(outDir, `${sizeName}-${fixture}.png`);
+                const file = path.join(outDir, `${sizeName}-${name}.png`);
                 await page.screenshot({ path: file });
                 const found = await page.evaluate(findOverflow);
                 if (holding && device.hasTouch) {
-                    await holdOnCard(page, path.join(outDir, `${sizeName}-${fixture}-hold.png`));
+                    await holdOnCard(page, path.join(outDir, `${sizeName}-${name}-hold.png`));
                 }
                 report.push({
                     size: sizeName,
-                    fixture,
+                    fixture: name,
                     layout: found.layout,
                     overflow: found.overflow,
                     clipped: found.clipped,

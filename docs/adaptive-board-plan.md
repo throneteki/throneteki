@@ -1392,6 +1392,63 @@ From the review on 2026-11-28:
       from your hand" dev step asks for the cards in order. Checked by probe: the badge's box matches the card's on a
       phone and a desktop, and shows over "Hand (9)".
 
+From the review on 2026-11-30:
+
+- [x] **R311 The time played shows on the board**: at the right of the top stats bar, left of a phone's full screen
+      and chat buttons (in phone landscape, with those buttons; in melee, in the view's top corner). It counts from
+      the server's `startedAt` and stops at `finishedAt`. Games with a time limit or chess clocks don't show it.
+- [x] **R312 The dev board is the mock board, with simpler controls**: at `/play?mock=2`, beside the lobby's
+      `?mock=1`. Scenarios, overlays and steps overlapped, so there are now only scenarios (what the board opens on)
+      and actions (what happens on it, overlays included), and an action never changes the scenario. The number of
+      players picks joust (2) or melee (3 to 6), and most scenarios work for both. Scenarios an action gives are gone
+      (waiting, an opponent acting, the game's start and end), and the long prompt joins long names as "Long text".
+      "Answer the prompt" is now part of "Pass the turn". "Time limit" and "Chess clocks" (`&limit=1`, `&clocks=1`)
+      add those timers, run as the server runs them. The controls are a panel moved by its title bar, and "Lose
+      connection" is a checkbox, unchecked to regain it.
+- [x] **R313 The clocks leave the prompt**: each player's chess clock follows their reserve, opponents'
+      included. In phone landscape it is on the prompt's side of their stats. The game's clock is in the top
+      right corner. In portrait it hangs under the buttons where the top bar has no room for it (measured,
+      `useGameClockBelow`). `GameClock` replaces `ElapsedTime`, `TimeLimitClock` and `GameTimer`.
+- [ ] **R314 Clearer clocks (built, waiting for review)**: a chess clock is a box, so it is not taken for the game's
+      clock. It is filled gold on its player's turn, a faint outline otherwise, and dashed while paused (gold if it is
+      their turn). Beside the time is play, pause, stop (not their turn) or a cross (out of time). During the delay
+      `+3` takes the icon's place, so it fits every phone, and a line under the time drains with it. Under a minute
+      it is red. The game's clock is larger text with no box: an hourglass for the time limit, or a clock for the time
+      played, in the same size and place but fainter. Each digit has its own cell (`ClockDigits`, as the site's font
+      has no tabular figures), so nothing moves as a clock counts. Checked by probe: neither clock moved in 12
+      seconds, and nothing is cut off from 360px up, with clocks over an hour and a 30 second delay. "Clocks" in the
+      mock board's actions pauses them and runs them down. In phone landscape the clock's left edge is in line
+      with the avatar's. The icon or delay ends at the same place in every state, so the time and icon stay centred in
+      the box (checked by measuring what is drawn).
+- [x] **R315 Clocks in sync**: one `Clock` on the server for both timers, the same sum for what is left on the server
+      and the client, and the client corrects for its device's clock from its pings. See "Clocks" in
+      [engine.md](engine.md).
+- [x] **R316 Fitted cards overflowed the board's height on phones**: both phone layouts kept too little room for
+      what is drawn around the cards (portrait: the stats bars, prompt, strips and hand; landscape: each strip's room
+      for a raised card, which grows with the cards), and neither kept any for the safe areas. Card sizes still step
+      down in twentieths: the overflow grew until each step, so it looked like the rounding. The room is now what
+      each layout draws (`fixedHeight`, `stripLift` and `safeArea` in `adaptiveScale.js`), worked out rather than
+      measured, so the cards cannot resize themselves. A card's wrapper also left a text line's gap below it, which
+      scrolled the board by 1-2px. Desktop sizes are unchanged. Rows with more attachments or duplicates than the
+      allowance of a tenth of a card can still scroll.
+- [x] **R317 "Tap again to open" was away from its pile**: `InspectTip` was placed in screen pixels but zoomed by the
+      interface scale, which scaled its place too: right at a scale of 1, and further out the further the pile was
+      from the top left. Only what is inside it is zoomed now. Checked by probe at seven phone and tablet sizes.
+      The spectator list (desktop too) and a phone's stat +/- panel had the same fault and the same fix: their
+      dialogs are zoomed, not the popovers.
+- [x] **R318 Pile panels showed over "Connection lost"**: it was drawn inside the page, whose container is a layer of
+      its own (`z-0`), so the panels, drawn outside it, were above it whatever its `z-index`, and so was the navbar.
+      It is now drawn outside the page too, at `z-[490]`: above everything else of the board's, below the mock board's
+      controls.
+- [x] **R319 Phone sheets run on behind the prompt, stats and tools**: a sheet scrolled along with its board was cut
+      off at the edge of phone landscape's prompt column, even above and below the prompt. The column still counts
+      against a sheet's size and place (R213), but a sheet is now cut off only at the view's edges. Once its board is
+      all behind the prompt, the sheet stays at the board's nearest end and leaves the screen with it (it jumped to
+      the board's middle, so it vanished part way; checked by scrolling in 10px steps). Every player's
+      stats, with their chess clock, and melee's corner tools lie over the sheets on phones (some were under them).
+      In portrait melee a sheet keeps its cards clear of its player's stats bar, as in a joust (R212). Desktop layers
+      are unchanged. Checked by probe in portrait and phone landscape, joust and melee, at several scroll positions.
+
 - [x] `client/hud.js`: add `board: 'classic'` to `defaultHud`, and accept `'classic' | 'adaptive'` in
       `normalizeHud`.
 - [x] `server/hudSettings.js`: allow `board` through `sanitizeHud`, as one of those two values only.
@@ -1424,8 +1481,8 @@ Move into `Classic/` (only the classic layouts use these):
       (imported nowhere, but moved rather than deleted, as decided) and `SideBoardPanel.jsx`.
 - [x] `ReportProblemModal.jsx` stays shared, because the game menu needs it.
 
-These stay shared because the adaptive board needs them: `ActivePlayerPrompt`, `GameTimer`
-(`ChessClock`, `TimeLimitClock`), `DrawDeck`, `PlayerPlots`, `AnimatedSlot`, `SquishableCardPanel`,
+These stay shared because the adaptive board needs them: `ActivePlayerPrompt`, `ChessClock`,
+`GameClock` (R313), `DrawDeck`, `PlayerPlots`, `AnimatedSlot`, `SquishableCardPanel`,
 `PlayerBoard`, `CardPile`, `Card`, `MovablePanel` and `Droppable`.
 
 - [x] Do the move as its own commit with no other changes: `git mv` and import paths only. The
@@ -1448,7 +1505,7 @@ New code goes under `client/Components/GameBoard/Adaptive/`:
 | `HandTray.jsx`, `HandFan.jsx` | Our hand (portrait's row below our board), and a hand of backs fanned over a board           |
 | `ShadowsZone.jsx`             | Our shadows beside the hand                                                                  |
 | `Reveal.jsx`                  | Fades a part in and out                                                                      |
-| `PlayerStatsBar.jsx`          | A player's avatar and stats, as a bar or a stack                                             |
+| `PlayerStatsBar.jsx`          | A player's avatar and stats, as a bar (with their chess clock) or a stack                    |
 | `PromptBar.jsx`               | The prompt: phase track, text, option chips; modes `panel` and `dock` (R178)                 |
 | `PhaseRoll.jsx`, `useLogFeed` | The phase track and the latest game-log lines shown in it                                    |
 | `ScrollArea.jsx`              | The board's scroll view, with its edge hints (R157, R165)                                    |
@@ -1588,14 +1645,14 @@ Decided 2026-11-18 (R149, R155): melee keeps classic's table.
     - Scrolling by hand pauses it. It resumes by itself the next time the active prompt moves to a
       different player.
     - Never scroll during a drag. Wait until that ends.
-- **Dev board:** `/dev/board?fixture=melee&players=3..6`, with fixtures for a mid-game table with titles,
+- **Mock board:** `/play?mock=2&players=3..6` (R312), with fixtures for a mid-game table with titles,
   an opponent acting, our prompt choosing cards on two opponents' boards, and title selection.
 
 ### `wide` (desktop or tablet landscape)
 
 - The same arrangement as the classic board: a strip for each player, with the play areas between them
   and the prompt in a side panel. It is built in `Adaptive/` from shared parts (`PlayerPlots`,
-  `CardPile`, `DrawDeck`, `ActivePlayerPrompt` and `GameTimer`), never by importing classic
+  `CardPile`, `DrawDeck`, `ActivePlayerPrompt`, `ChessClock` and `GameClock`), never by importing classic
   `PlayerRow` or `SideBoardPanel`.
 - From this plan it gains the game menu. It keeps the classic full-size piles, and the navbar stays.
   Piles open in sheets, as on phones (R175).
@@ -1621,7 +1678,7 @@ Decided 2026-11-18 (R149, R155): melee keeps classic's table.
       `--hand-scale`, and `wide` keeps full-size piles. It has a basic stats line, the prompt, the
       timer, a settings button and the temporary Leave button. The grid areas are inline styles for
       now, so `adaptive.css` isn't needed yet.
-- [x] Dev-only fixture route at `/dev/board?fixture=<key>&board=<adaptive|classic>`
+- [x] Dev-only fixture route at `/dev/board?fixture=<key>&board=<adaptive|classic>` (now `/play?mock=2`, R312)
       (`client/dev/DevBoard.jsx` and `client/dev/boardFixtures.js`, lazy-loaded behind
       `import.meta.env.DEV` and confirmed absent from `vite build` output). It renders the real
       `GameBoard` against a store of its own with no socket. Fixtures: `empty`, `mid`, `crowded`,

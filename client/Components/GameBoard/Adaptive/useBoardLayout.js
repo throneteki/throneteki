@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { remSize, settleAutoCardScale } from '../../../cardScale';
+import { remSize, safeAreaHeight, settleAutoCardScale } from '../../../cardScale';
 import { boardLayoutStore } from '../../../boardLayoutStore';
 import { adaptiveScales } from '../boardScales';
 import {
@@ -57,6 +57,7 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
                 return;
             }
             const size = { width: container.clientWidth, height: container.clientHeight };
+            const safeArea = safeAreaHeight();
             const next = classifyLayout(size, modeRef.current);
             // Cards coming and going only grow the board's cards once they would grow by a clear step, so they do
             // not shrink and grow back as the rows change. A new size of board (the screen turned, the navbar
@@ -66,8 +67,9 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
                 !measured ||
                 Math.abs(measured.width - size.width) > 2 ||
                 Math.abs(measured.height - size.height) > 2 ||
+                measured.safeArea !== safeArea ||
                 settingKey !== measuredSetting;
-            measured = size;
+            measured = { ...size, safeArea };
             measuredSetting = settingKey;
             if (next !== modeRef.current || resized) {
                 modeRef.current = next;
@@ -79,6 +81,7 @@ export const useBoardLayout = ({ containerRef, hud, players, ready }) => {
                 container: size,
                 viewport: { width: window.innerWidth, height: window.innerHeight },
                 rem,
+                safeArea,
                 mode: next,
                 content: { ...contentRef.current }
             };

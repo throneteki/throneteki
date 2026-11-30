@@ -45,6 +45,22 @@ it touched, the ability being resolved and the last three abilities initiated
 corrections (`changeStat`, `/power`, `/token`) are plain corrections and raise no game events, so
 fixing a mistake doesn't trigger reactions.
 
+## Clocks
+
+The time limit and each player's chess clock are a [Clock](../server/game/Clock.js). A clock runs
+while it is enabled (from the end of setup until the game or its player is out), active (for a
+chess clock, while its player is being waited on) and not paused. A chess clock's delay starts
+again each time it becomes active, so each new prompt gives a new one.
+
+- A clock sends when it last started and what was left then, in milliseconds. The server and the
+  client work out what is left now with the same function ([clock.js](../shared/clock.js)).
+- The game node's answer to a ping is its time, which the client uses to correct for its device's
+  clock ([clockSync.js](../client/clockSync.js)). Only the server decides that time has run out.
+- A clock running out goes through `game.resolveClockExpiry`, which catches errors, carries on with
+  the game and sends the new state. Reading the state never changes a clock.
+- `game.stopClocks` stops every clock for good, even if setup finishes later. It runs when the game ends, won or not, and when the game
+  node removes the game.
+
 ## Events
 
 Every state change is a `GameAction` ([GameActions](../server/game/GameActions)) that raises an

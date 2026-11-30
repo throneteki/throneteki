@@ -14,6 +14,18 @@ describe('the game result in the game state', function () {
         expect(this.player1).isReadyToTakeAction();
     });
 
+    it('says when the game started, and when it finished once it is over', function () {
+        const state = this.stateFor(this.player1.player);
+        expect(state.startedAt).toBeInstanceOf(Date);
+        expect(state.finishedAt).toBeUndefined();
+
+        this.game.concede(this.player2.player.name);
+
+        const finished = this.stateFor(this.player1.player);
+        expect(finished.startedAt).toBe(state.startedAt);
+        expect(finished.finishedAt).toBeInstanceOf(Date);
+    });
+
     it('names the winner, why they won, and where everyone placed once a player concedes', function () {
         this.game.concede(this.player2.player.name);
 

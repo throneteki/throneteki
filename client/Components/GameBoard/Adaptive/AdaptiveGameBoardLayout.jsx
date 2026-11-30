@@ -6,7 +6,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faComment, faCommentSlash, faVideo } from '@fortawesome/free-solid-svg-icons';
 
 import Droppable from '../Droppable';
-import GameTimer from '../GameTimer';
+import ChessClock from '../ChessClock';
+import GameClock from '../GameClock';
 import PlayerBoard from '../PlayerBoard';
 import SquishableCardPanel from '../SquishableCardPanel';
 import { AreaLabelContext } from '../LabelledGameArea';
@@ -85,11 +86,62 @@ const useEqualPlayAreas = (boardRef, mode) => {
     };
 };
 
+// Whether the top bar has no room for the game's clock. The clock is as wide in either place, so moving it does not
+// change the answer.
+const useGameClockBelow = (boardRef, enabled) => {
+    const [below, setBelow] = useState(false);
+    const measure = () => {
+        const board = boardRef.current;
+        if (!enabled || !board) {
+            return;
+        }
+        const clock = board.querySelector('[data-game-clock]');
+        const anchor = clock?.closest('[data-chat-anchor]');
+        if (!anchor) {
+            setBelow(false);
+            return;
+        }
+        const widthOf = (element) => element?.getBoundingClientRect().width ?? 0;
+        // In joust the buttons are in the bar itself; in melee they lie over the seats' bars
+        const ownBars = anchor.querySelectorAll('[data-stats-bar]');
+        const bars = ownBars.length
+            ? ownBars
+            : board.querySelectorAll('[data-seat-bar="top"] [data-stats-bar]');
+        const stats = Math.max(
+            0,
+            ...Array.from(bars, (bar) => {
+                const last = bar.querySelector('[data-stats-strip]').lastElementChild;
+                return (
+                    last.getBoundingClientRect().right -
+                    bar.firstElementChild.getBoundingClientRect().left
+                );
+            })
+        );
+        const tools = widthOf(anchor.querySelector('[data-tool-group]'));
+        setBelow(stats + tools + widthOf(clock) + barPadding > board.clientWidth);
+    };
+    const measureRef = useRef(measure);
+    measureRef.current = measure;
+    useLayoutEffect(measure);
+    useLayoutEffect(() => {
+        const board = boardRef.current;
+        if (!enabled || !board) {
+            return;
+        }
+        const observer = new ResizeObserver(() => measureRef.current());
+        observer.observe(board);
+        return () => observer.disconnect();
+    }, [boardRef, enabled]);
+    return enabled && below;
+};
+
 // The desktop's prompt is a size up from the rest of the interface, being what is read most
 const promptBoost = 1.15;
 const floatingPromptWidth = `calc(var(--ui-scale, 1) * ${promptBoost} * clamp(12rem, 20vw, 16rem))`;
 // Pixels at the interface's size
 const chatButtonRoom = 50;
+// A stats bar's padding, and a gap before what is at its end
+const barPadding = 24;
 // A melee board's tint while its player is waited on. Its dark bands (the strip, our hand) lay it again over their
 // own darkness, so they stay as much darker than the play area.
 const waitedOn = 'bg-accent/6';
@@ -188,7 +240,8 @@ const FitRow = ({ className, start = false, children }) => {
     );
 };
 
-// A player's avatar and stats on a slim band, shrunk to fit (phone landscape and portrait).
+// A player's avatar and stats on a slim band, shrunk to fit, with their chess clock on the prompt's side (phone
+// landscape).
 // active: tinted while they are waited on, at a melee table. start: left-aligned rather than centred (portrait).
 const StatsCard = ({
     player,
@@ -196,23 +249,32 @@ const StatsCard = ({
     showSeat,
     active = false,
     start = false,
+    side,
     className,
     children,
     ...props
 }) => (
     <div {...props} className={classNames('pointer-events-auto', className)}>
         <FitRow className='px-1' start={start}>
-            <PlayerStatsBar
-                player={player}
-                vertical
-                columns={6}
-                compact
-                canChange={canChange}
-                showSeat={showSeat}
-                backdrop={active ? 'bg-banner-deep/80' : 'bg-panel/90'}
+            <div
+                className={classNames(
+                    'flex items-start',
+                    side === 'top' ? 'flex-col' : 'flex-col-reverse'
+                )}
             >
-                {children}
-            </PlayerStatsBar>
+                <PlayerStatsBar
+                    player={player}
+                    vertical
+                    columns={6}
+                    compact
+                    canChange={canChange}
+                    showSeat={showSeat}
+                    backdrop={active ? 'bg-banner-deep/80' : 'bg-panel/90'}
+                >
+                    {children}
+                </PlayerStatsBar>
+                <ChessClock player={player} compact className='hud-zoom my-0.5 ml-1.5' />
+            </div>
         </FitRow>
     </div>
 );
@@ -245,7 +307,7 @@ const EdgeStatsBar = ({ edge, active = false, stick = false, className, ...props
                 className={classNames(
                     'sticky left-0 w-fit bg-transparent!',
                     edge === 'top'
-                        ? 'max-w-[calc((var(--scroll-view-width,100vw)-var(--board-top-tools-width,0px))/var(--ui-scale,1)-1.5rem)]'
+                        ? 'max-w-[calc((var(--scroll-view-width,100vw)-var(--board-top-tools-width,0px))/var(--ui-scale,1)-1rem)]'
                         : 'max-w-[calc((var(--scroll-view-width,100vw)-var(--board-tools-width,0px))/var(--ui-scale,1)-1.5rem)]'
                 )}
             />
@@ -341,6 +403,7 @@ const AdaptiveGameBoardLayout = ({
     const offerEmpty = isDragging;
     const phoneLayout = mode !== 'wide';
     const portrait = mode === 'narrow';
+    const gameClockBelow = useGameClockBelow(boardRef, portrait);
     const pileScale = phoneLayout ? 'pile' : null;
     // In portrait our hand has a row of its own below our board, scrolling with it; elsewhere it sits in our strip
     const handTrayShown = portrait && isPlaying;
@@ -496,13 +559,14 @@ const AdaptiveGameBoardLayout = ({
         const rail = short && (
             <div
                 className={classNames(
-                    'pointer-events-none absolute inset-0 z-300 flex flex-col items-start',
+                    'pointer-events-none absolute inset-0 z-301 flex flex-col items-start',
                     side === 'top' ? 'justify-start' : 'justify-end'
                 )}
             >
                 <StatsCard
                     data-region='stats-rail'
                     data-rail-side={side}
+                    side={side}
                     player={player}
                     canChange={isMe && canChangeStats}
                     showSeat={melee}
@@ -521,7 +585,9 @@ const AdaptiveGameBoardLayout = ({
             <div
                 data-seat-bar={side}
                 className={classNames(
-                    'sticky z-245 shrink-0',
+                    'sticky shrink-0',
+                    // Over a phone's sheets (z-300)
+                    phoneLayout ? 'z-301' : 'z-245',
                     side === 'top' ? 'top-0' : 'bottom-0'
                 )}
             >
@@ -637,18 +703,22 @@ const AdaptiveGameBoardLayout = ({
     );
     // Melee: tools in a corner of the view, lined up with the seat bars (h-9 or h-10). Solid, as the stats of boards
     // further along the row run under them.
-    const cornerTools = (edge, props, children) => (
+    const cornerTools = (edge, props, children, before) => (
         <div
             {...props}
             className={classNames(
-                'pointer-events-none absolute right-0 z-246 box-content flex hud-zoom',
+                'pointer-events-none absolute right-0 box-content flex hud-zoom',
+                phoneLayout ? 'z-302' : 'z-246',
                 portrait ? 'h-9' : 'h-10',
                 edge === 'top' ? 'top-0 pt-(--safe-top)' : 'bottom-0 pb-(--safe-bottom)'
             )}
         >
-            <ToolGroup inBar solid>
-                {children}
-            </ToolGroup>
+            {before}
+            {children && (
+                <ToolGroup inBar solid>
+                    {children}
+                </ToolGroup>
+            )}
         </div>
     );
     // Portrait keeps only the menu at the bottom (full screen and the chat are at the top)
@@ -667,10 +737,26 @@ const AdaptiveGameBoardLayout = ({
                 </>
             )
         );
+    // Hangs below the top bar when there is no room in it
+    const gameClock = (className) => (
+        <GameClock
+            compact={phoneLayout}
+            className={
+                gameClockBelow
+                    ? 'absolute right-0 top-full h-7 rounded-bl bg-panel/90 shadow-[0_2px_8px_rgba(0,0,0,0.5)]'
+                    : className
+            }
+        />
+    );
     const topTools =
-        portrait &&
         melee &&
-        cornerTools('top', { 'data-region': 'top-tools', 'data-chat-anchor': '' }, screenTools);
+        !short &&
+        cornerTools(
+            'top',
+            { 'data-region': 'top-tools', 'data-chat-anchor': portrait ? '' : undefined },
+            portrait && screenTools,
+            gameClock('bg-panel')
+        );
     const promptBar = (barMode, className, stackOptions = false) => (
         <PromptBar
             className={className}
@@ -683,7 +769,6 @@ const AdaptiveGameBoardLayout = ({
             controls={userPlayer?.controls}
             selecting={!!userPlayer?.selectCard}
             onButtonClick={onButtonClick}
-            timer={<GameTimer player={thisPlayer} isMe={!!thisPlayer} side='bottom' />}
             showLog={!chat.open}
             shortcuts={floatingPrompt}
         />
@@ -784,6 +869,7 @@ const AdaptiveGameBoardLayout = ({
             columnRef.current,
             boardRef.current?.querySelector('[data-region="tools"]'),
             document.querySelector('[data-chat-anchor]'),
+            document.querySelector('[data-region="top-tools"]'),
             boardRef.current?.querySelector('[data-board-scroll]'),
             document.querySelector('[data-prompt-bar]'),
             boardRef.current?.querySelector('[data-side="top"]'),
@@ -947,6 +1033,7 @@ const AdaptiveGameBoardLayout = ({
                                     )}
                                 >
                                     <ToolGroup zoom className='h-8'>
+                                        <GameClock compact />
                                         {screenTools}
                                     </ToolGroup>
                                 </div>
@@ -972,10 +1059,15 @@ const AdaptiveGameBoardLayout = ({
                                             compact={phoneLayout}
                                             edge='top'
                                         >
-                                            {portrait && index === 0 && (
-                                                <ToolGroup inBar className='h-full'>
-                                                    {screenTools}
-                                                </ToolGroup>
+                                            {index === 0 && (
+                                                <>
+                                                    {gameClock()}
+                                                    {portrait && (
+                                                        <ToolGroup inBar className='h-full'>
+                                                            {screenTools}
+                                                        </ToolGroup>
+                                                    )}
+                                                </>
                                             )}
                                         </EdgeStatsBar>
                                     ))}

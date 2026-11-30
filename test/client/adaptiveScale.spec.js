@@ -1,5 +1,6 @@
 import {
     adaptiveInterfaceScale,
+    cardRoom,
     classifyLayout,
     computeAdaptiveScales,
     effectiveCardsSize,
@@ -252,6 +253,48 @@ describe('phone landscape card sizes', function () {
         const used = 4 * cardHeight + 1.5 * rem + 2 * rem;
         expect(used).toBeLessThanOrEqual(height);
         expect(height - used).toBeLessThan(cardHeight * 0.75);
+    });
+});
+
+describe('room for the rows', function () {
+    const rem = 16;
+    const cardHeight = 5.6 * rem;
+    const rows = 4 * 1.1 * cardHeight;
+    // What the layouts draw besides the rows in play, as measured on the board
+    const drawn = {
+        narrow: ({ card, pile, hand }, ui) =>
+            174 * ui + 91 + rows * card + (2 * pile + hand) * cardHeight,
+        short: ({ card, pile }) => 51 + (rows / 2) * card + 2 * pile * cardHeight + 1.5 * rem * pile
+    };
+
+    it('never draws more than the height, at any height between steps', function () {
+        for (const [mode, width, from, to] of [
+            ['narrow', 390, 640, 950],
+            ['narrow', 700, 800, 1300],
+            ['short', 844, 320, 520]
+        ]) {
+            for (let height = from; height <= to; height++) {
+                for (const interfaceScale of [0.85, 1, 1.4]) {
+                    const scales = computeAdaptiveScales({ mode, width, height, interfaceScale });
+                    if (scales.card > 0.3) {
+                        expect(drawn[mode](scales, interfaceScale)).toBeLessThanOrEqual(height);
+                    }
+                }
+            }
+        }
+    });
+
+    it('leaves out the safe areas, drawn at the size of the bars they pad in portrait', function () {
+        for (const mode of ['narrow', 'wide']) {
+            const size = { mode, width: 390, height: 844, interfaceScale: 1.5 };
+            expect(cardRoom({ ...size, safeArea: 40 })).toBeCloseTo(
+                cardRoom({ ...size, height: 844 - 60 })
+            );
+        }
+        const turned = { mode: 'short', width: 844, height: 390, interfaceScale: 1.5 };
+        expect(cardRoom({ ...turned, safeArea: 20 })).toBeCloseTo(
+            cardRoom({ ...turned, height: 370 })
+        );
     });
 });
 

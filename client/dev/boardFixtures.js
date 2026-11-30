@@ -1,3 +1,5 @@
+import { clockAt } from '../../shared/clock.js';
+
 // Canned game states for looking at the board without a game server. Development only.
 
 export const fixtureUsername = 'You';
@@ -199,6 +201,7 @@ const game = (players, extra = {}) => ({
     messages: [],
     spectators: [],
     started: true,
+    startedAt: new Date(Date.now() - 754000).toISOString(),
     gameFormat: 'joust',
     gameVariant: 'none',
     maxPlayers: 2,
@@ -434,6 +437,53 @@ const crowded = () => {
     ]);
 };
 
+// The middle of a game, for any number of players
+const midGameTable = (options) => (options.players > 2 ? meleeTable(options) : midGame());
+
+const opponentOf = (state) =>
+    Object.values(state.players).find((each) => each.name !== fixtureUsername).name;
+
+// What our face-down cards turn out to be when drawn, and an opponent's when shown
+const drawPool = ['01141', '01142', '01143', '01157', '01153', '01154'];
+
+const choosingFromHand = (options) => {
+    const state = midGameTable(options);
+    const me = state.players[fixtureUsername];
+    me.cardPiles.hand = me.cardPiles.hand.map((card) => ({ ...card, selectable: true }));
+    Object.assign(
+        me,
+        promptState({
+            isActivePrompt: true,
+            selectCard: true,
+            selectToggle: { limit: 2 },
+            selectOrder: true,
+            promptTitle: 'Intrigue claim',
+            menuTitle: 'Select 2 cards to discard',
+            buttons: [{ text: 'Done', arg: 'done', promptId: 'p1' }]
+        })
+    );
+    return state;
+};
+
+const choosingFromTheirHand = (options) => {
+    const state = midGameTable(options);
+    const them = state.players[opponentOf(state)];
+    them.cardPiles.hand = them.cardPiles.hand.map((card, index) => {
+        const code = drawPool[index % drawPool.length];
+        return { ...card, selectable: true, facedown: false, code, name: cardData[code].name };
+    });
+    Object.assign(
+        state.players[fixtureUsername],
+        promptState({
+            isActivePrompt: true,
+            selectCard: true,
+            menuTitle: 'Select a card to discard',
+            buttons: [{ text: 'Done', arg: 'done', promptId: 'p1' }]
+        })
+    );
+    return state;
+};
+
 const plotSelection = () => {
     const state = empty();
     const me = state.players[fixtureUsername];
@@ -463,8 +513,8 @@ const plotSelection = () => {
     return state;
 };
 
-const choosingFromDiscard = () => {
-    const state = midGame();
+const choosingFromDiscard = (options) => {
+    const state = midGameTable(options);
     const me = state.players[fixtureUsername];
     me.cardPiles.discardPile = me.cardPiles.discardPile.map((card) => ({
         ...card,
@@ -484,8 +534,8 @@ const choosingFromDiscard = () => {
 };
 
 // Cards to choose that are not on top of their pile: the draw deck, face down, searched for a character
-const searchingDeck = () => {
-    const state = midGame();
+const searchingDeck = (options) => {
+    const state = midGameTable(options);
     const me = state.players[fixtureUsername];
     const codes = ['01142', '01144', '01089', '01160'];
     me.cardPiles.drawDeck = me.cardPiles.drawDeck.map((card, index) =>
@@ -512,110 +562,10 @@ const searchingDeck = () => {
     return state;
 };
 
-// Setup beginning, for the game's opening overlay: the opponent has two agendas, as with The Free Folk
-const gameStarting = () => {
-    const state = empty();
-    for (const each of Object.values(state.players)) {
-        each.phase = 'setup';
-        each.activePlot = undefined;
+const choosingOnBoard = (options) => {
+    if (options.players > 2) {
+        return meleeChoosing(options);
     }
-    const rival = state.players[opponentName];
-    rival.agendas = [
-        ...rival.agendas,
-        { ...rival.agendas[0], uuid: 'second-agenda', code: '01027' }
-    ];
-    return state;
-};
-
-const gameOverButtons = [
-    { arg: 'continue', text: 'Continue Playing', promptId: 'over' },
-    { arg: 'rematch', text: 'Rematch', promptId: 'over' }
-];
-
-// We reached 15 power
-const gameWon = () => {
-    const state = midGame();
-    const me = state.players[fixtureUsername];
-    me.stats = { ...me.stats, totalPower: 15 };
-    me.standing = 1;
-    state.players[opponentName].standing = 2;
-    Object.assign(
-        me,
-        promptState({
-            isActivePrompt: true,
-            promptTitle: 'Game Won',
-            menuTitle: 'You has won the game!',
-            buttons: gameOverButtons
-        })
-    );
-    return { ...state, gameOver: true, winners: [fixtureUsername], winReason: 'power' };
-};
-
-// A melee table as setup begins, before any titles
-const meleeStarting = (options) => {
-    const state = meleeGame({ ...options, titles: false });
-    for (const each of Object.values(state.players)) {
-        each.phase = 'setup';
-        each.activePlot = undefined;
-    }
-    return state;
-};
-
-// Our opponent reached 15 power
-const gameLost = () => {
-    const state = gameWon();
-    state.players[fixtureUsername].stats.totalPower = 11;
-    state.players[fixtureUsername].standing = 2;
-    state.players[opponentName].stats = { ...state.players[opponentName].stats, totalPower: 15 };
-    state.players[opponentName].standing = 1;
-    state.players[fixtureUsername].menuTitle = `${opponentName} has won the game!`;
-    return { ...state, winners: [opponentName] };
-};
-
-// The game ended with nobody winning
-const gameDrawn = () => {
-    const state = gameWon();
-    for (const each of Object.values(state.players)) {
-        each.standing = undefined;
-    }
-    return { ...state, winners: [], winReason: 'draw' };
-};
-
-// A melee won on power: two tied for second, one put out by an empty deck
-const meleeWon = (options) => {
-    const state = meleeGame(options);
-    const winner = meleeName(state, 2);
-    const out = meleeName(state, 4);
-    for (const each of Object.values(state.players)) {
-        each.standing = each.name === winner ? 1 : each.name === out ? 4 : 2;
-        each.stats = { ...each.stats, totalPower: each.name === winner ? 15 : 11 };
-    }
-    Object.assign(state.players[out], { eliminated: true, eliminatedReason: 'decked' });
-    Object.assign(
-        state.players[fixtureUsername],
-        promptState({
-            isActivePrompt: true,
-            menuTitle: `${winner} has won the game!`,
-            buttons: gameOverButtons
-        })
-    );
-    return { ...state, gameOver: true, winners: [winner], winReason: 'power' };
-};
-
-const waiting = () => {
-    const state = midGame();
-    Object.assign(
-        state.players[fixtureUsername],
-        promptState({ menuTitle: 'Waiting for opponent to initiate a challenge' })
-    );
-    Object.assign(
-        state.players[opponentName],
-        promptState({ isActivePrompt: true, menuTitle: 'Initiate a challenge?' })
-    );
-    return state;
-};
-
-const choosingOnBoard = () => {
     const state = midGame();
     const me = state.players[fixtureUsername];
     const opponent = state.players[opponentName];
@@ -646,8 +596,8 @@ const choosingOnBoard = () => {
     return state;
 };
 
-const namingCard = () => {
-    const state = midGame();
+const namingCard = (options) => {
+    const state = midGameTable(options);
     Object.assign(
         state.players[fixtureUsername],
         promptState({
@@ -669,8 +619,8 @@ const namingCard = () => {
 };
 
 // Choosing X for an event, as Gifts for the Widow asks: a list of values and no buttons
-const choosingX = () => {
-    const state = midGame();
+const choosingX = (options) => {
+    const state = midGameTable(options);
     Object.assign(
         state.players[fixtureUsername],
         promptState({
@@ -736,8 +686,8 @@ const reactionWindow = () => {
 };
 
 // What every player who might be able to respond sees, whether or not they can, so nobody can tell who can
-const possibleResponder = () => {
-    const state = crowded();
+const possibleResponder = (options) => {
+    const state = midGameTable(options);
     Object.assign(
         state.players[fixtureUsername],
         promptState({
@@ -763,8 +713,8 @@ const possibleResponder = () => {
     return state;
 };
 
-const manyChoices = () => {
-    const state = midGame();
+const manyChoices = (options) => {
+    const state = midGameTable(options);
     const names = Object.entries(cardData)
         .filter(([, data]) => data.type === 'character')
         .slice(0, 12);
@@ -926,16 +876,6 @@ const meleeTable = (options) => {
     return state;
 };
 
-// An opponent across the table has the prompt, and we wait
-const meleeOpponentActing = (options) => {
-    const state = meleeGame(options);
-    const acting = meleeName(state, 3);
-    state.players[acting].isActivePrompt = true;
-    state.players[acting].menuTitle = 'Initiate a challenge?';
-    state.players[fixtureUsername].menuTitle = `Waiting for ${acting} to initiate a challenge`;
-    return state;
-};
-
 // Our prompt chooses characters on two opponents' boards
 const meleeChoosing = (options) => {
     const state = meleeGame(options);
@@ -986,7 +926,8 @@ const meleeTitleSelection = (options) => {
     return state;
 };
 
-const choosingFirstPlayer = (state) => {
+const choosingFirstPlayer = (options) => {
+    const state = midGameTable(options);
     for (const each of Object.values(state.players)) {
         each.phase = 'plot';
     }
@@ -1003,52 +944,31 @@ const choosingFirstPlayer = (state) => {
     );
     return state;
 };
-const firstPlayer = () => choosingFirstPlayer(midGame());
-const meleeFirstPlayer = (options) => choosingFirstPlayer(meleeGame(options));
 
-// A prompt whose text runs over several lines on a phone
-const longPrompt = (options) => {
-    const state = choosingFromDiscard(options);
-    state.players[fixtureUsername].menuTitle =
-        'Select a character from your discard pile to put into play, then choose a card in your hand to discard as its cost';
-    return state;
-};
-
-// Each scenario is for a joust (two players) or a melee (three to six), the dev board offering those of the kind chosen
-// Each scenario is for a joust (two players) or a melee (three to six), the dev board offering those of the kind chosen
+// What the board opens on. only: for a joust (two players) or a melee, rather than both.
 export const boardFixtures = {
-    empty: { mode: 'joust', label: 'Empty board', build: empty },
-    mid: { mode: 'joust', label: 'Mid-game', build: midGame },
-    crowded: { mode: 'joust', label: 'Crowded', build: crowded },
-    plots: { mode: 'joust', label: 'Plot selection', build: plotSelection },
-    rains: { mode: 'joust', label: 'Plot selection (Rains)', build: rainsPlotSelection },
-    discard: { mode: 'joust', label: 'Choose from discard', build: choosingFromDiscard },
-    search: { mode: 'joust', label: 'Search the deck', build: searchingDeck },
-    select: { mode: 'joust', label: 'Choose on the board', build: choosingOnBoard },
-    lookup: { mode: 'joust', label: 'Name a card', build: namingCard },
-    xValue: { mode: 'joust', label: 'Choose X', build: choosingX },
-    reaction: { mode: 'joust', label: 'Reaction window', build: reactionWindow },
-    responder: { mode: 'joust', label: 'Any reactions? (countdown)', build: possibleResponder },
-    choices: { mode: 'joust', label: 'Many choices', build: manyChoices },
-    longPrompt: { mode: 'joust', label: 'Long prompt text', build: longPrompt },
-    waiting: { mode: 'joust', label: 'Waiting on opponent', build: waiting },
-    firstPlayer: { mode: 'joust', label: 'Choose the first player', build: firstPlayer },
-    starting: { mode: 'joust', label: 'Game starting (setup)', build: gameStarting },
-    won: { mode: 'joust', label: 'Game won', build: gameWon },
-    lost: { mode: 'joust', label: 'Game lost', build: gameLost },
-    drawn: { mode: 'joust', label: 'Game ended, no winner', build: gameDrawn },
-    melee: { mode: 'melee', label: 'Mid-game', build: meleeTable },
-    meleeActing: { mode: 'melee', label: 'An opponent acting', build: meleeOpponentActing },
-    meleeChoose: { mode: 'melee', label: 'Choosing on two boards', build: meleeChoosing },
-    meleeTitles: { mode: 'melee', label: 'Title selection', build: meleeTitleSelection },
-    meleeFirstPlayer: { mode: 'melee', label: 'Choose the first player', build: meleeFirstPlayer },
-    meleeStarting: { mode: 'melee', label: 'Game starting (setup)', build: meleeStarting },
-    meleeWon: { mode: 'melee', label: 'Game won', build: meleeWon }
+    mid: { label: 'Mid-game', build: midGameTable },
+    empty: { label: 'Empty board', only: 'joust', build: empty },
+    crowded: { label: 'Crowded board', only: 'joust', build: crowded },
+    plots: { label: 'Choose a plot', only: 'joust', build: plotSelection },
+    rains: { label: 'Choose a plot (Rains)', only: 'joust', build: rainsPlotSelection },
+    titles: { label: 'Choose a title', only: 'melee', build: meleeTitleSelection },
+    firstPlayer: { label: 'Choose the first player', build: choosingFirstPlayer },
+    select: { label: 'Choose on the board', build: choosingOnBoard },
+    hand: { label: 'Choose from your hand', build: choosingFromHand },
+    theirHand: { label: 'Choose from their hand', build: choosingFromTheirHand },
+    discard: { label: 'Choose from your discard', build: choosingFromDiscard },
+    search: { label: 'Search your deck', build: searchingDeck },
+    choices: { label: 'Many buttons', build: manyChoices },
+    lookup: { label: 'Name a card', build: namingCard },
+    xValue: { label: 'Choose X', build: choosingX },
+    reaction: { label: 'Reactions', only: 'joust', build: reactionWindow },
+    responder: { label: 'Reactions (countdown)', build: possibleResponder }
 };
 
-// Changes to a fixture in the shape a server sends them, keeping each card's uuid, so the board animates the card
-// from where it was to where it went. Development only, for checking flights.
-const drawPool = ['01141', '01142', '01143', '01157', '01153', '01154'];
+// Whether a scenario or an action is for a game of this many players
+export const suits = ({ only }, players) =>
+    !only || only === (Number(players) > 2 ? 'melee' : 'joust');
 
 // The next player round the melee table from the one acting (seat numbers going down, as the table seats them)
 const nextAround = (players, from) => {
@@ -1071,34 +991,51 @@ const fixtureCard = (code, uuid) => ({
     dupes: [],
     kneeled: false
 });
-const opponentOf = (state) =>
-    Object.values(state.players).find((each) => each.name !== fixtureUsername)?.name;
 const playing = (state) => Object.values(state.players).filter((each) => !each.eliminated);
 
-// Every player reveals a new plot, with the initiative result the server would send: tie is 'clear', 'power' or 'coin'
+const addMessage = (state, message) => {
+    state.messages = [...state.messages, { date: new Date().toISOString(), message }];
+};
+
+// Takes cards off the top of our deck, face up
+const takeFromDeck = (me, count, from = 0) => {
+    const taken = me.cardPiles.drawDeck.slice(0, count);
+    me.cardPiles.drawDeck = me.cardPiles.drawDeck.slice(count);
+    me.numDrawCards = me.cardPiles.drawDeck.length;
+    return taken.map(({ uuid }, index) =>
+        fixtureCard(drawPool[(from + index) % drawPool.length], uuid)
+    );
+};
+
+const replacePlot = (player, index = 0) => {
+    if (player.activePlot) {
+        player.cardPiles.plotDiscard = [...player.cardPiles.plotDiscard, player.activePlot];
+    }
+    revealed++;
+    player.activePlot = fixtureCard(
+        plotCodes[(revealed + index) % plotCodes.length],
+        `revealed-${revealed}`
+    );
+};
+
+// Every player reveals a new plot, with the initiative result. tie: what decides tied initiative ('power' or 'coin')
 const revealPlots = (state, tie) => {
     const players = playing(state);
     players.forEach((each, index) => {
         each.phase = 'plot';
-        if (each.activePlot) {
-            each.cardPiles.plotDiscard = [...each.cardPiles.plotDiscard, each.activePlot];
-        }
-        revealed++;
-        each.activePlot = fixtureCard(
-            plotCodes[(revealed + index) % plotCodes.length],
-            `revealed-${revealed}`
-        );
+        replacePlot(each, index);
     });
     const values = players.map((each, index) => ({
         name: each.name,
-        initiative: tie === 'clear' ? 2 + ((revealed + index) % 4) : 4,
+        initiative: tie ? 4 : 2 + ((revealed + index) % 4),
         power: tie === 'power' ? 3 + index * 2 : 5
     }));
-    if (tie === 'clear' && values.length > 1 && values[0].initiative === values[1].initiative) {
-        values[1].initiative++;
-    }
     const top = Math.max(...values.map((value) => value.initiative));
     const leaders = values.filter((value) => value.initiative === top);
+    if (!tie) {
+        // Five or six players share the four values above
+        leaders.splice(1).forEach((value) => value.initiative--);
+    }
     const lowest = Math.min(...leaders.map((value) => value.power));
     const lowestLeaders = leaders.filter((value) => value.power === lowest);
     state.initiative = {
@@ -1111,418 +1048,399 @@ const revealPlots = (state, tie) => {
     players.forEach((each, index) => {
         each.stats = { ...each.stats, initiative: values[index].initiative };
     });
-    return state;
 };
 
-export const fixtureSteps = {
-    endRound: {
-        label: 'End the round',
-        apply: (state) => {
-            const round =
-                1 +
-                state.messages.filter((entry) => entry.message?.alert?.type === 'endofround')
-                    .length;
-            playing(state).forEach((each, index) => {
-                each.stats = {
-                    ...each.stats,
-                    totalPower: (each.stats?.totalPower ?? 0) + (index % 3)
-                };
-            });
-            state.messages = [
-                ...state.messages,
-                {
-                    date: new Date().toISOString(),
-                    message: { alert: { type: 'endofround', message: ['End of round ', round] } }
+const timeLimitMinutes = 55;
+const chessClockMinutes = 30;
+const chessClockDelay = 5;
+const stoppedTimer = (minutes, delaySeconds = 0) => ({
+    active: false,
+    paused: false,
+    startedAt: null,
+    timeLeft: minutes * 60 * 1000,
+    delayLeft: delaySeconds * 1000
+});
+
+// limitUsed, clockUsed: the minutes used of the time limit and of each chess clock
+const setTimers = (state, limitUsed, clockUsed) => {
+    if (state.useGameTimeLimit) {
+        state.timeLimit = stoppedTimer(timeLimitMinutes - limitUsed);
+    }
+    if (state.useChessClocks) {
+        for (const each of Object.values(state.players)) {
+            each.chessClock = stoppedTimer(chessClockMinutes - clockUsed, chessClockDelay);
+        }
+    }
+};
+
+const runTimer = (timer, active, paused, delaySeconds = 0) => {
+    if (!timer) {
+        return;
+    }
+    const now = Date.now();
+    Object.assign(timer, clockAt(timer, now));
+    if (active && !timer.active) {
+        timer.delayLeft = delaySeconds * 1000;
+    }
+    Object.assign(timer, { active, paused, startedAt: active && !paused ? now : null });
+};
+
+const timersOf = (state) =>
+    [state.timeLimit, ...Object.values(state.players).map((each) => each.chessClock)].filter(
+        Boolean
+    );
+
+// Starts and stops the timers as the server does
+export const runTimers = (state) => {
+    const players = Object.values(state.players);
+    const running = !state.gameOver && players.every((each) => each.phase !== 'setup');
+    const paused = !!state.clockPaused;
+    runTimer(state.timeLimit, running && state.timeLimit?.timeLeft > 0, paused);
+    for (const each of players) {
+        runTimer(
+            each.chessClock,
+            running && !each.eliminated && each.isActivePrompt,
+            paused,
+            chessClockDelay
+        );
+    }
+};
+
+export const addTimers = (state, { limit, clocks }) => {
+    Object.assign(state, {
+        useGameTimeLimit: limit,
+        gameTimeLimit: limit ? timeLimitMinutes : undefined,
+        useChessClocks: clocks,
+        chessClockTimeLimit: clocks ? chessClockMinutes : undefined,
+        chessClockDelay: clocks ? chessClockDelay : undefined
+    });
+    setTimers(state, 12, 5);
+    runTimers(state);
+};
+
+// Back to setup, with nothing in play. An opponent has two agendas, as with The Free Folk.
+const startGame = (state) => {
+    for (const each of Object.values(state.players)) {
+        Object.assign(each, promptState({ selectCard: false }), {
+            phase: 'setup',
+            activePlot: undefined,
+            title: undefined,
+            eliminated: false,
+            eliminatedReason: undefined,
+            standing: undefined
+        });
+        Object.assign(each.cardPiles, {
+            cardsInPlay: [],
+            deadPile: [],
+            discardPile: [],
+            plotDiscard: []
+        });
+        hideChoices(each);
+    }
+    setTimers(state, 0, 0);
+    const rival = state.players[opponentOf(state)];
+    rival.agendas = [rival.agendas[0], { ...rival.agendas[0], uuid: 'second-agenda' }];
+    Object.assign(state, {
+        startedAt: new Date().toISOString(),
+        finishedAt: undefined,
+        gameOver: false,
+        winners: undefined,
+        winReason: undefined
+    });
+};
+
+// With a winner (on power), a melee's last seat is eliminated and everyone else ties for second
+const endGame = (state, winner) => {
+    const players = Object.values(state.players);
+    if (winner && players.length > 2 && playing(state).length === players.length) {
+        const last = players
+            .filter((each) => ![winner, fixtureUsername].includes(each.name))
+            .at(-1);
+        Object.assign(last, { eliminated: true, eliminatedReason: 'decked' });
+    }
+    for (const each of players) {
+        // Still in setup, the board would show the game's start again before its end
+        if (each.phase === 'setup') {
+            each.phase = 'plot';
+        }
+        const won = each.name === winner;
+        each.standing = winner && (won ? 1 : each.eliminated ? players.length : 2);
+        each.stats = {
+            ...each.stats,
+            totalPower: won ? 15 : Math.min(each.stats.totalPower, 11)
+        };
+        hideChoices(each);
+        Object.assign(each, promptState({ selectCard: false }));
+    }
+    Object.assign(state.players[fixtureUsername], {
+        isActivePrompt: true,
+        promptTitle: 'Game Won',
+        menuTitle: winner ? `${winner} has won the game!` : 'Nobody wins the game',
+        buttons: [
+            { arg: 'continue', text: 'Continue Playing', promptId: 'over' },
+            { arg: 'rematch', text: 'Rematch', promptId: 'over' }
+        ]
+    });
+    Object.assign(state, {
+        finishedAt: new Date().toISOString(),
+        gameOver: true,
+        winners: winner ? [winner] : [],
+        winReason: winner ? 'power' : 'draw'
+    });
+};
+
+// Ends any choice of cards, turning those shown for it face down again
+const hideChoices = (player) => {
+    for (const [pile, cards] of Object.entries(player.cardPiles)) {
+        const hidden = pile === 'drawDeck' || (pile === 'hand' && player.name !== fixtureUsername);
+        player.cardPiles[pile] = cards.map((card) =>
+            hidden
+                ? { uuid: card.uuid, facedown: true, tokens: {} }
+                : { ...card, selectable: false, unselectable: false, selected: false }
+        );
+    }
+};
+
+const phases = [
+    'setup',
+    'plot',
+    'draw',
+    'marshal',
+    'challenge',
+    'dominance',
+    'standing',
+    'taxation'
+];
+
+// Things that happen in a game, by kind. Each keeps the cards' uuids, so the board moves them. reopen: opens the
+// board afresh, for an overlay that shows once a game.
+export const fixtureActions = {
+    Game: {
+        start: { label: 'Start', reopen: true, apply: startGame },
+        win: { label: 'Win', reopen: true, apply: (state) => endGame(state, fixtureUsername) },
+        lose: {
+            label: 'Lose',
+            reopen: true,
+            apply: (state) =>
+                endGame(state, playing(state).find((each) => each.name !== fixtureUsername).name)
+        },
+        noWinner: { label: 'No winner', reopen: true, apply: (state) => endGame(state) },
+        eliminate: {
+            label: 'Eliminate a player',
+            only: 'melee',
+            apply: (state) => {
+                const out = playing(state).find((each) => each.name !== fixtureUsername);
+                if (playing(state).length > 2) {
+                    Object.assign(out, { eliminated: true, eliminatedReason: 'decked' });
                 }
-            ];
-            return state;
-        }
-    },
-    plots: {
-        label: 'Reveal new plots',
-        apply: (state) => revealPlots(state, 'clear')
-    },
-    plotsTied: {
-        label: 'Reveal plots (initiative tied, power breaks it)',
-        apply: (state) => revealPlots(state, 'power')
-    },
-    plotsCoin: {
-        label: 'Reveal plots (initiative and power tied, a coin)',
-        apply: (state) => revealPlots(state, 'coin')
-    },
-    scheme: {
-        label: 'Reveal one plot (a scheme)',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            if (me.activePlot) {
-                me.cardPiles.plotDiscard = [...me.cardPiles.plotDiscard, me.activePlot];
             }
-            revealed++;
-            me.activePlot = fixtureCard(
-                plotCodes[revealed % plotCodes.length],
-                `scheme-${revealed}`
-            );
-            return state;
         }
     },
-    titles: {
-        label: 'Choose new titles',
-        modes: ['melee'],
-        apply: (state) => {
-            const players = playing(state);
-            const titles = players.map((each) => each.title).filter(Boolean);
-            revealed++;
-            players.forEach((each, index) => {
-                const title = titles[(index + 1) % titles.length];
-                each.title = title && { ...title, uuid: `${title.code}-${revealed}` };
-            });
-            return state;
-        }
-    },
-    eliminate: {
-        label: 'Eliminate a player',
-        modes: ['melee'],
-        apply: (state) => {
-            const out = playing(state).find((each) => each.name !== fixtureUsername);
-            if (out && playing(state).length > 2) {
-                Object.assign(out, { eliminated: true, eliminatedReason: 'decked' });
+    Clocks: {
+        pause: {
+            label: 'Pause or unpause',
+            apply: (state) => {
+                state.clockPaused = !state.clockPaused;
             }
-            return state;
-        }
-    },
-    answer: {
-        label: 'Answer the prompt',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            if (me) {
-                Object.assign(me, promptState({ menuTitle: 'Waiting for opponent' }));
-            }
-            return state;
-        }
-    },
-    pass: {
-        label: 'Pass the action on',
-        apply: (state) => {
-            const players = Object.values(state.players);
-            const acting =
-                players.find((each) => each.isActivePrompt) ?? state.players[fixtureUsername];
-            const next = nextAround(players, acting);
-            for (const each of players) {
-                Object.assign(
-                    each,
-                    each === next
-                        ? promptState({
-                              isActivePrompt: true,
-                              promptTitle: 'Challenges',
-                              menuTitle: 'Initiate a challenge?',
-                              buttons:
-                                  each.name === fixtureUsername
-                                      ? [{ text: 'Done', arg: 'done', promptId: 'p1' }]
-                                      : []
-                          })
-                        : promptState({ menuTitle: `Waiting for ${next.name}` })
-                );
-            }
-            return state;
-        }
-    },
-    draw: {
-        label: 'Draw a card',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const [top, ...rest] = me.cardPiles.drawDeck;
-            if (!top) {
-                return state;
-            }
-            const code = drawPool[me.cardPiles.hand.length % drawPool.length];
-            me.cardPiles.drawDeck = rest;
-            me.numDrawCards = rest.length;
-            me.cardPiles.hand = [
-                ...me.cardPiles.hand,
-                {
-                    ...top,
-                    facedown: false,
-                    code,
-                    name: cardData[code].name,
-                    type: cardData[code].type,
-                    attachments: [],
-                    dupes: [],
-                    childCards: []
+        },
+        low: {
+            label: 'Nearly out of time',
+            apply: (state) => {
+                for (const timer of timersOf(state)) {
+                    timer.timeLeft = timer === state.timeLimit ? 299 * 1000 : 59 * 1000;
+                    timer.startedAt = null;
                 }
-            ];
-            return state;
-        }
-    },
-    drawSeven: {
-        label: 'Draw 7 (a new hand)',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const drawn = me.cardPiles.drawDeck.slice(0, 7);
-            me.cardPiles.drawDeck = me.cardPiles.drawDeck.slice(7);
-            me.numDrawCards = me.cardPiles.drawDeck.length;
-            me.cardPiles.discardPile = [...me.cardPiles.hand, ...me.cardPiles.discardPile];
-            me.cardPiles.hand = drawn.map((top, index) => {
-                const code = drawPool[index % drawPool.length];
-                return {
-                    ...top,
-                    facedown: false,
-                    code,
-                    name: cardData[code].name,
-                    type: cardData[code].type,
-                    attachments: [],
-                    dupes: [],
-                    childCards: []
-                };
-            });
-            return state;
-        }
-    },
-    pillage: {
-        label: 'Pillage (discard the top of the deck)',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const [top, ...rest] = me.cardPiles.drawDeck;
-            if (!top) {
-                return state;
             }
-            const code = drawPool[me.cardPiles.discardPile.length % drawPool.length];
-            me.cardPiles.drawDeck = rest;
-            me.numDrawCards = rest.length;
-            me.cardPiles.discardPile = [
-                {
-                    ...top,
-                    facedown: false,
-                    code,
-                    name: cardData[code].name,
-                    type: cardData[code].type,
-                    attachments: [],
-                    dupes: [],
-                    childCards: []
-                },
-                ...me.cardPiles.discardPile
-            ];
-            return state;
-        }
-    },
-    play: {
-        label: 'Play a character from hand',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const card = me.cardPiles.hand.find((entry) => entry.type === 'character');
-            if (!card) {
-                return state;
-            }
-            me.cardPiles.hand = me.cardPiles.hand.filter((entry) => entry !== card);
-            me.cardPiles.cardsInPlay = [...me.cardPiles.cardsInPlay, card];
-            return state;
-        }
-    },
-    dupe: {
-        label: 'Marshal a duplicate',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const target = me.cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
-            const card = me.cardPiles.hand.find((entry) => entry.type === 'character');
-            if (!card || !target) {
-                return state;
-            }
-            // Made a copy of the target, as a real duplicate is
-            me.cardPiles.hand = me.cardPiles.hand.filter((entry) => entry !== card);
-            target.dupes = [
-                ...(target.dupes || []),
-                { ...card, code: target.code, name: target.name }
-            ];
-            return state;
-        }
-    },
-    kill: {
-        label: 'Kill a character',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const card = me.cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
-            if (!card) {
-                return state;
-            }
-            me.cardPiles.cardsInPlay = me.cardPiles.cardsInPlay.filter((entry) => entry !== card);
-            me.cardPiles.deadPile = [
-                { ...card, attachments: [], kneeled: false },
-                ...me.cardPiles.deadPile
-            ];
-            return state;
-        }
-    },
-    log: {
-        label: 'Log a line',
-        apply: (state) => {
-            const lines = [
-                [{ name: opponentOf(state), argType: 'nonAvatarPlayer' }, ' draws 2 cards'],
-                [
-                    { name: opponentOf(state), argType: 'nonAvatarPlayer' },
-                    ' uses ',
-                    { code: '01088', label: 'Tyrion Lannister', argType: 'card' },
-                    ' to gain 2 gold'
-                ],
-                { alert: { type: 'warning', message: ['Military challenge won by 3 STR'] } },
-                [
-                    { name: fixtureUsername, argType: 'nonAvatarPlayer' },
-                    ' kneels their faction card'
-                ],
-                [
-                    { name: opponentOf(state), argType: 'nonAvatarPlayer' },
-                    ' uses ',
-                    { code: '01088', label: 'Tyrion Lannister', argType: 'card' },
-                    ' to choose and discard 1 card at random from the hand of ',
-                    { name: fixtureUsername, argType: 'nonAvatarPlayer' },
-                    ', then gains 2 power for their faction'
-                ]
-            ];
-            const count = state.messages.length;
-            state.messages = [
-                ...state.messages,
-                { date: new Date().toISOString(), message: lines[count % lines.length] }
-            ];
-            return state;
-        }
-    },
-    chat: {
-        label: 'Opponent chats',
-        apply: (state) => {
-            state.messages = [
-                ...state.messages,
-                {
-                    date: new Date().toISOString(),
-                    message: [{ name: opponentOf(state), argType: 'player' }, ' good luck!']
+        },
+        out: {
+            label: 'Out of time',
+            apply: (state) => {
+                for (const timer of timersOf(state)) {
+                    Object.assign(timer, { timeLeft: 0, delayLeft: 0, startedAt: null });
                 }
-            ];
-            return state;
-        }
-    },
-    pick: {
-        label: 'Choose from their hand',
-        apply: (state) => {
-            const them = state.players[opponentOf(state)];
-            const choosing = !them.cardPiles.hand.some((card) => card.selectable);
-            them.cardPiles.hand = them.cardPiles.hand.map((card, index) => {
-                const code = drawPool[index % drawPool.length];
-                return choosing
-                    ? {
-                          ...card,
-                          selectable: true,
-                          facedown: false,
-                          code,
-                          name: cardData[code].name
-                      }
-                    : { uuid: card.uuid, facedown: true };
-            });
-            return state;
-        }
-    },
-    chooseOwnHand: {
-        label: 'Choose from your hand',
-        apply: (state) => {
-            const me = state.players[fixtureUsername];
-            const choosing = !me.cardPiles.hand.some((card) => card.selectable);
-            me.cardPiles.hand = me.cardPiles.hand.map((card) => ({
-                ...card,
-                selectable: choosing,
-                selected: false
-            }));
-            Object.assign(
-                me,
-                choosing
-                    ? promptState({
-                          isActivePrompt: true,
-                          selectCard: true,
-                          selectToggle: { limit: 2 },
-                          selectOrder: true,
-                          promptTitle: 'Intrigue claim',
-                          menuTitle: 'Select 2 cards to discard',
-                          buttons: [{ text: 'Done', arg: 'done', promptId: 'p1' }]
-                      })
-                    : promptState()
-            );
-            return state;
-        }
-    },
-    phase: {
-        label: 'Next phase',
-        apply: (state) => {
-            const order = [
-                'setup',
-                'plot',
-                'draw',
-                'marshal',
-                'challenge',
-                'dominance',
-                'standing',
-                'taxation'
-            ];
-            for (const player of Object.values(state.players)) {
-                const index = order.indexOf(player.phase);
-                player.phase = index === order.length - 1 ? 'plot' : order[index + 1];
             }
-            return state;
+        }
+    },
+    Round: {
+        pass: {
+            label: 'Pass the turn',
+            apply: (state) => {
+                const players = playing(state);
+                const acting =
+                    players.find((each) => each.isActivePrompt) ?? state.players[fixtureUsername];
+                const next = nextAround(players, acting);
+                for (const each of players) {
+                    hideChoices(each);
+                    Object.assign(
+                        each,
+                        promptState({ selectCard: false, menuTitle: `Waiting for ${next.name}` })
+                    );
+                }
+                Object.assign(next, {
+                    isActivePrompt: true,
+                    promptTitle: 'Challenges',
+                    menuTitle: 'Initiate a challenge?',
+                    buttons:
+                        next.name === fixtureUsername
+                            ? [{ text: 'Done', arg: 'done', promptId: 'p1' }]
+                            : []
+                });
+            }
+        },
+        phase: {
+            label: 'Next phase',
+            apply: (state) => {
+                for (const each of Object.values(state.players)) {
+                    each.phase = phases[phases.indexOf(each.phase) + 1] ?? 'plot';
+                }
+            }
+        },
+        endRound: {
+            label: 'End the round',
+            apply: (state) => {
+                const ended = state.messages.filter(
+                    (entry) => entry.message?.alert?.type === 'endofround'
+                ).length;
+                playing(state).forEach((each, index) => {
+                    each.stats = {
+                        ...each.stats,
+                        totalPower: each.stats.totalPower + (index % 3)
+                    };
+                });
+                addMessage(state, {
+                    alert: { type: 'endofround', message: ['End of round ', ended + 1] }
+                });
+            }
+        },
+        titles: {
+            label: 'New titles',
+            only: 'melee',
+            apply: (state) => {
+                const players = playing(state);
+                revealed++;
+                const titles = players.map((each) => each.title).filter(Boolean);
+                players.forEach((each, index) => {
+                    const title = titles[(index + 1) % titles.length];
+                    each.title = title && { ...title, uuid: `${title.code}-${revealed}` };
+                });
+            }
+        }
+    },
+    'Reveal plots': {
+        plots: { label: 'No tie', apply: (state) => revealPlots(state) },
+        plotsPower: { label: 'Power decides', apply: (state) => revealPlots(state, 'power') },
+        plotsCoin: { label: 'Coin decides', apply: (state) => revealPlots(state, 'coin') },
+        // A plot revealed alone (a scheme) shows no overlay
+        scheme: {
+            label: 'Only yours',
+            apply: (state) => replacePlot(state.players[fixtureUsername])
+        }
+    },
+    'Your cards': {
+        draw: {
+            label: 'Draw a card',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                const { hand } = me.cardPiles;
+                me.cardPiles.hand = [...hand, ...takeFromDeck(me, 1, hand.length)];
+            }
+        },
+        newHand: {
+            label: 'Draw a new hand',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                me.cardPiles.discardPile = [...me.cardPiles.hand, ...me.cardPiles.discardPile];
+                me.cardPiles.hand = takeFromDeck(me, 7);
+            }
+        },
+        play: {
+            label: 'Play a character',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const card = cardPiles.hand.find((entry) => entry.type === 'character');
+                if (card) {
+                    cardPiles.hand = cardPiles.hand.filter((entry) => entry !== card);
+                    cardPiles.cardsInPlay = [...cardPiles.cardsInPlay, card];
+                }
+            }
+        },
+        dupe: {
+            label: 'Play a duplicate',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const target = cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
+                const card = cardPiles.hand.find((entry) => entry.type === 'character');
+                if (card && target) {
+                    // Made a copy of the target, as a real duplicate is
+                    cardPiles.hand = cardPiles.hand.filter((entry) => entry !== card);
+                    target.dupes = [
+                        ...target.dupes,
+                        { ...card, code: target.code, name: target.name }
+                    ];
+                }
+            }
+        },
+        kill: {
+            label: 'Kill a character',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const card = cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
+                if (card) {
+                    cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter((entry) => entry !== card);
+                    cardPiles.deadPile = [
+                        { ...card, attachments: [], kneeled: false },
+                        ...cardPiles.deadPile
+                    ];
+                }
+            }
+        },
+        pillage: {
+            label: 'Get pillaged',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                const { discardPile } = me.cardPiles;
+                me.cardPiles.discardPile = [
+                    ...takeFromDeck(me, 1, discardPile.length),
+                    ...discardPile
+                ];
+            }
+        }
+    },
+    Chat: {
+        log: {
+            label: 'Log a line',
+            apply: (state) => {
+                const us = { name: fixtureUsername, argType: 'nonAvatarPlayer' };
+                const them = { name: opponentOf(state), argType: 'nonAvatarPlayer' };
+                const tyrion = { code: '01088', label: 'Tyrion Lannister', argType: 'card' };
+                const lines = [
+                    [them, ' draws 2 cards'],
+                    [them, ' uses ', tyrion, ' to gain 2 gold'],
+                    { alert: { type: 'warning', message: ['Military challenge won by 3 STR'] } },
+                    [us, ' kneels their faction card'],
+                    [
+                        them,
+                        ' uses ',
+                        tyrion,
+                        ' to choose and discard 1 card at random from the hand of ',
+                        us,
+                        ', then gains 2 power for their faction'
+                    ]
+                ];
+                addMessage(state, lines[state.messages.length % lines.length]);
+            }
+        },
+        chat: {
+            label: 'Opponent chats',
+            apply: (state) =>
+                addMessage(state, [{ name: opponentOf(state), argType: 'player' }, ' good luck!'])
         }
     }
 };
 
 export const spectatorName = 'Watcher';
 
-// The board's overlays, each from its scenario and either the steps that bring it about or, for one the scenario
-// itself shows (the start, the end, a choice), that scenario with the overlay held back until the board has loaded
-export const overlayExamples = {
-    start: { mode: 'joust', label: 'Game start', fixture: 'starting' },
-    plots: { mode: 'joust', label: 'Plots revealed', fixture: 'mid', steps: ['plots'] },
-    plotsTied: {
-        mode: 'joust',
-        label: 'Plots revealed: initiative tied',
-        fixture: 'mid',
-        steps: ['plotsTied']
-    },
-    plotsCoin: {
-        mode: 'joust',
-        label: 'Plots revealed: a coin decides',
-        fixture: 'mid',
-        steps: ['plotsCoin']
-    },
-    scheme: {
-        mode: 'joust',
-        label: 'One plot alone (no overlay)',
-        fixture: 'mid',
-        steps: ['scheme']
-    },
-    round: { mode: 'joust', label: 'End of round', fixture: 'mid', steps: ['endRound'] },
-    won: { mode: 'joust', label: 'Game over: won', fixture: 'won' },
-    lost: { mode: 'joust', label: 'Game over: lost', fixture: 'lost' },
-    drawn: { mode: 'joust', label: 'Game over: no winner', fixture: 'drawn' },
-    meleeStart: { mode: 'melee', label: 'Game start', fixture: 'meleeStarting' },
-    meleePlots: { mode: 'melee', label: 'Plots revealed', fixture: 'melee', steps: ['plots'] },
-    meleeCoin: {
-        mode: 'melee',
-        label: 'Plots revealed: a coin decides',
-        fixture: 'melee',
-        steps: ['plotsCoin']
-    },
-    titles: { mode: 'melee', label: 'Titles chosen', fixture: 'melee', steps: ['titles'] },
-    meleeRound: { mode: 'melee', label: 'End of round', fixture: 'melee', steps: ['endRound'] },
-    out: { mode: 'melee', label: 'Player eliminated', fixture: 'melee', steps: ['eliminate'] },
-    meleeWon: { mode: 'melee', label: 'Game over', fixture: 'meleeWon' }
-};
-
-// A scenario as the board first sees it when it is to show its own overlay afterwards: not yet starting, over or
-// asking anything
-export const withoutOverlay = (state) => {
-    const calm = structuredClone(state);
-    for (const each of Object.values(calm.players)) {
-        if (each.phase === 'setup') {
-            each.phase = 'marshal';
-        }
-        Object.assign(each, promptState({ menuTitle: 'Waiting…' }));
-    }
-    return { ...calm, gameOver: false, winners: [] };
-};
-
-// Everyone but us renamed to as long as a name can be (15 characters), in names and in everything that mentions them
+// The longest names allowed (15 characters) for everyone but us, and a prompt of several lines on a phone
 const longNames = [
     'WWWhiteWalkerWW',
     'Kingslayer_1999',
@@ -1531,7 +1449,7 @@ const longNames = [
     'Blackfyre_Mummy',
     'Ser_ArthurDayne'
 ];
-export const withLongNames = (state) => {
+export const withLongText = (state) => {
     const others = Object.values(state.players)
         .map((each) => each.name)
         .filter((name) => name !== fixtureUsername);
@@ -1539,5 +1457,8 @@ export const withLongNames = (state) => {
     others.forEach((name, index) => {
         text = text.replace(new RegExp(`\\b${name}\\b`, 'g'), longNames[index % longNames.length]);
     });
-    return JSON.parse(text);
+    const long = JSON.parse(text);
+    long.players[fixtureUsername].menuTitle =
+        'Select a character from your discard pile to put into play, then choose a card in your hand to discard as its cost';
+    return long;
 };
