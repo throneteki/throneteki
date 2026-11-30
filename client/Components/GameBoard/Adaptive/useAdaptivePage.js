@@ -30,12 +30,16 @@ export const useAdaptivePage = (active) => {
         if (android) {
             html.dataset.androidBoard = '';
         }
-        // How much of the screen the keyboard leaves, which the chat fills (--visual-height), so its input stays above
-        // the keyboard. Firefox for Android in full screen never reports the keyboard (Mozilla bug 1886881).
+        // What the keyboard leaves of the screen, which the chat fills so its input stays above the keyboard. The
+        // browser may pan to a field as the keyboard opens, leaving --visual-top of the page off screen. Firefox for Android in full screen never reports the keyboard (Mozilla bug 1886881).
         const visual = window.visualViewport;
-        const fit = () => html.style.setProperty('--visual-height', `${visual.height}px`);
+        const fit = () => {
+            html.style.setProperty('--visual-top', `${Math.max(0, visual.offsetTop)}px`);
+            html.style.setProperty('--visual-height', `${visual.height}px`);
+        };
         if (visual) {
             visual.addEventListener('resize', fit);
+            visual.addEventListener('scroll', fit);
             fit();
         }
         // The page itself never scrolls under the board: a touch-drag on the board would otherwise scroll it, leaving
@@ -90,6 +94,8 @@ export const useAdaptivePage = (active) => {
             document.removeEventListener('focusout', afterTyping);
             html.style.removeProperty('--board-height');
             visual?.removeEventListener('resize', fit);
+            visual?.removeEventListener('scroll', fit);
+            html.style.removeProperty('--visual-top');
             html.style.removeProperty('--visual-height');
             if (phantomBottom) {
                 html.style.removeProperty('--safe-bottom');

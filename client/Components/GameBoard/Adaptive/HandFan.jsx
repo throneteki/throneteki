@@ -99,7 +99,14 @@ const stripPlace = (strip, uuid, cardWidth, cardHeight) => {
     };
 };
 
-const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => {
+const HandFan = ({
+    cards,
+    side = 'top',
+    playerName,
+    onCardClick,
+    opensWhenShown = true,
+    children
+}) => {
     const below = side === 'bottom';
     const stripRef = useRef(null);
     const [state, setState] = useState('closed');
@@ -137,10 +144,10 @@ const HandFan = ({ cards, side = 'top', playerName, onCardClick, children }) => 
         }
     }, [selecting, open, close]);
     useEffect(() => {
-        if (shownToUs) {
+        if (shownToUs && opensWhenShown) {
             open();
         }
-    }, [shownToUs, open]);
+    }, [shownToUs, opensWhenShown, open]);
 
     useEffect(() => {
         if (state === 'closing' && cards.length === 0) {

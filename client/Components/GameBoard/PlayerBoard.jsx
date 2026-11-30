@@ -194,7 +194,7 @@ const PlayerBoard = ({
 
     const wrapperClassName = classNames(
         className,
-        'flex flex-1 flex-col m-2 gap-1.5 justify-between',
+        'flex flex-1 flex-col mx-2 my-(--board-pad,0.5rem) gap-1.5 justify-between',
         {
             'our-side': rowDirection === 'default',
             'min-w-0': overflow === 'wrap'

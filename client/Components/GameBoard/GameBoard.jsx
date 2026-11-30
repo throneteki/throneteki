@@ -396,6 +396,7 @@ const GameBoard = () => {
         containerRef: boardAreaRef,
         hud,
         players,
+        spectating: !!user && thisPlayer.name !== user.username,
         ready: boardStarted
     });
     useAdaptivePage(boardStarted);
@@ -449,6 +450,7 @@ const GameBoard = () => {
         return <LoadingSpinner label={'Waiting for game to have players or close...'} />;
     }
 
+    const isPlaying = thisPlayer.name === user.username;
     const boardClass = 'relative flex h-full overflow-x-hidden hud-text';
 
     const gameBoard = (
@@ -457,7 +459,7 @@ const GameBoard = () => {
                 thisPlayer={thisPlayer}
                 otherPlayers={otherPlayers}
                 userPlayer={userPlayer}
-                onCardClick={onCardClick}
+                onCardClick={isPlaying ? onCardClick : undefined}
                 onSettingsClick={onSettingsClick}
                 onShortcutsClick={() => setShowShortcuts(true)}
                 chat={{ open: showGameChat, unread: chatUnread, onToggle: onChatToggle }}
@@ -482,7 +484,9 @@ const GameBoard = () => {
                             onDragCancel={onDragCancel}
                         >
                             <DropZoneTracker />
-                            <ManualModeContext.Provider value={!!currentGame.manualMode}>
+                            <ManualModeContext.Provider
+                                value={!!currentGame.manualMode && isPlaying}
+                            >
                                 {gameBoard}
                             </ManualModeContext.Provider>
                             {draggingDetail && (
@@ -534,7 +538,7 @@ const GameBoard = () => {
                 )}
             <GameConfigurationModal
                 isOpen={showModal}
-                isSpectating={user.username !== thisPlayer.name}
+                isSpectating={!isPlaying}
                 onClose={onModalClose}
                 keywordSettings={userPlayer.keywordSettings}
                 onKeywordSettingToggle={(option, value) =>

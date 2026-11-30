@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Table, Spinner } from '@heroui/react';
+import { Table } from '@heroui/react';
 import { toast } from 'react-toastify';
 import {
     useAddBlockListEntryMutation,
@@ -8,13 +8,15 @@ import {
 } from '../../redux/middleware/api';
 import Field from '../Site/Field';
 import LoadingSpinner from '../Site/LoadingSpinner';
+import PendingButton from '../Site/PendingButton';
 import Notice from '../Site/Notice';
 
 const BlockListSettings = ({ user }) => {
     const [username, setUsername] = useState('');
     const { data: blockList, isLoading, error } = useGetBlockListQuery(user.username);
     const [addBlockListEntry, { isLoading: isAdding }] = useAddBlockListEntryMutation();
-    const [removeBlockListEntry, { isLoading: isRemoving }] = useRemoveBlockListEntryMutation();
+    const [removeBlockListEntry, { isLoading: isRemoving, originalArgs }] =
+        useRemoveBlockListEntryMutation();
 
     const onBlock = async (event) => {
         event.preventDefault();
@@ -49,6 +51,8 @@ const BlockListSettings = ({ user }) => {
         }
     };
 
+    const removing = isRemoving ? originalArgs.blockedUsername : undefined;
+
     if (isLoading) {
         return <LoadingSpinner />;
     }
@@ -71,9 +75,9 @@ const BlockListSettings = ({ user }) => {
                     value={username}
                     onValueChange={setUsername}
                 />
-                <Button type='submit' isPending={isAdding} variant='primary'>
-                    {isAdding && <Spinner color='current' size='sm' />}Block
-                </Button>
+                <PendingButton type='submit' isPending={isAdding} variant='primary'>
+                    Block
+                </PendingButton>
             </form>
             <Table variant='secondary'>
                 <Table.ScrollContainer>
@@ -89,15 +93,16 @@ const BlockListSettings = ({ user }) => {
                                 <Table.Row key={blocked} id={blocked}>
                                     <Table.Cell>{blocked}</Table.Cell>
                                     <Table.Cell>
-                                        <Button
+                                        <PendingButton
                                             size='sm'
-                                            isDisabled={isRemoving}
+                                            isPending={removing === blocked}
+                                            isDisabled={isRemoving && removing !== blocked}
                                             onPress={() => onUnblock(blocked)}
                                             variant='ghost'
                                             className='text-danger'
                                         >
                                             Unblock
-                                        </Button>
+                                        </PendingButton>
                                     </Table.Cell>
                                 </Table.Row>
                             ))}

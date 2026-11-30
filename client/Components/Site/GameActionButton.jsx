@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import classNames from 'classnames';
+import { Spinner } from '@heroui/react';
 import Button from './Button';
 
 export const gameActionClass = (quiet = false) =>
@@ -11,7 +12,7 @@ export const gameActionClass = (quiet = false) =>
     );
 
 const GameActionButton = forwardRef(function GameActionButton(
-    { quiet = false, className, ...props },
+    { quiet = false, className, isPending = false, children, ...props },
     ref
 ) {
     return (
@@ -19,8 +20,12 @@ const GameActionButton = forwardRef(function GameActionButton(
             ref={ref}
             variant='outline'
             {...props}
+            isPending={isPending}
             className={classNames(gameActionClass(quiet), className)}
-        />
+        >
+            {isPending && <Spinner color='current' size='sm' />}
+            {children}
+        </Button>
     );
 });
 

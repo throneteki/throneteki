@@ -66,10 +66,10 @@ describe('normalizeHud', function () {
         );
     });
 
-    it('migrates the legacy card size setting', function () {
-        expect(normalizeHud({ cardSize: 'auto' })).toEqual(defaultHud);
-        expect(normalizeHud({ cardSize: 'large' })).toMatchObject({ cards: 'large', auto: false });
-        expect(normalizeHud({ cardSize: 'x-large' })).toMatchObject({ cards: '2', auto: false });
+    it('ignores the card size saved for the old board', function () {
+        for (const cardSize of ['small', 'normal', 'large', 'x-large']) {
+            expect(normalizeHud({ cardSize })).toEqual(defaultHud);
+        }
     });
 });
 

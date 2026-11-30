@@ -2,8 +2,8 @@ import React, { useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import classNames from 'classnames';
 import moment from 'moment';
-import { Button } from '@heroui/react';
 import GameActionButton from '../Site/GameActionButton';
+import PendingButton from '../Site/PendingButton';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLock, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
@@ -84,7 +84,17 @@ const GameDetails = ({ game, isAdmin, showType = true, className }) => {
     );
 };
 
-const OpenGame = ({ game, canJoin, canWatch, isAdmin, onJoin, onWatch, onRemove }) => {
+const OpenGame = ({
+    game,
+    canJoin,
+    canWatch,
+    isAdmin,
+    pendingKind,
+    isBusy,
+    onJoin,
+    onWatch,
+    onRemove
+}) => {
     const players = playersBySeat(game);
     const openSeats = Math.max(0, game.maxPlayers - players.length);
     const isStarting = !canJoin && game.full;
@@ -100,24 +110,37 @@ const OpenGame = ({ game, canJoin, canWatch, isAdmin, onJoin, onWatch, onRemove 
                 <h3 className='min-w-0 wrap-break-word pt-1 font-medium text-ink'>{game.name}</h3>
                 <div className='flex shrink-0 items-center gap-1'>
                     {isAdmin && (
-                        <Button
+                        <PendingButton
                             size='sm'
                             variant='ghost'
                             className='text-danger'
+                            isPending={pendingKind === 'Remove'}
+                            isDisabled={isBusy && pendingKind !== 'Remove'}
                             onPress={onRemove}
                         >
                             Remove
-                        </Button>
+                        </PendingButton>
                     )}
                     {canJoin && (
-                        <GameActionButton size='sm' onPress={onJoin}>
+                        <GameActionButton
+                            size='sm'
+                            isPending={pendingKind === 'Join'}
+                            isDisabled={isBusy && pendingKind !== 'Join'}
+                            onPress={onJoin}
+                        >
                             {game.maxPlayers > 2
                                 ? `Join ${players.length}/${game.maxPlayers}`
                                 : 'Join'}
                         </GameActionButton>
                     )}
                     {isStarting && canWatch && (
-                        <GameActionButton size='sm' quiet onPress={onWatch}>
+                        <GameActionButton
+                            size='sm'
+                            quiet
+                            isPending={pendingKind === 'Watch'}
+                            isDisabled={isBusy && pendingKind !== 'Watch'}
+                            onPress={onWatch}
+                        >
                             Watch
                         </GameActionButton>
                     )}
@@ -200,7 +223,7 @@ const Seat = ({ player, mirrored = false }) => {
     );
 };
 
-const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
+const GameInProgress = ({ game, canWatch, isAdmin, pendingKind, isBusy, onWatch, onRemove }) => {
     const players = playersBySeat(game);
     const isJoust = players.length === 2;
 
@@ -244,20 +267,24 @@ const GameInProgress = ({ game, canWatch, isAdmin, onWatch, onRemove }) => {
             {(isAdmin || canWatch) && (
                 <div className='flex items-center justify-center gap-1 lg:justify-end'>
                     {isAdmin && (
-                        <Button
+                        <PendingButton
                             size='sm'
                             variant='ghost'
                             className='text-danger max-lg:h-7 max-lg:px-2.5 max-lg:text-sm'
+                            isPending={pendingKind === 'Remove'}
+                            isDisabled={isBusy && pendingKind !== 'Remove'}
                             onPress={onRemove}
                         >
                             Remove
-                        </Button>
+                        </PendingButton>
                     )}
                     {canWatch && (
                         <GameActionButton
                             size='sm'
                             quiet
                             className='max-lg:h-7 max-lg:px-2.5 max-lg:text-sm'
+                            isPending={pendingKind === 'Watch'}
+                            isDisabled={isBusy && pendingKind !== 'Watch'}
                             onPress={onWatch}
                         >
                             Watch
@@ -279,6 +306,8 @@ const SectionHeading = ({ children, count }) => (
 const GameList = ({ gameFilter, games, onJoinOrWatch = () => true }) => {
     const dispatch = useDispatch();
     const currentGame = useSelector((state) => state.lobby.currentGame);
+    const connected = useSelector((state) => state.lobby.connected);
+    const pendingAction = useSelector((state) => state.lobby.pendingAction);
     const user = useSelector((state) => state.auth.user);
     const isAdmin = !!user?.permissions?.canManageGames;
 
@@ -354,6 +383,8 @@ const GameList = ({ gameFilter, games, onJoinOrWatch = () => true }) => {
     const handlers = (game) => ({
         isAdmin,
         canWatch: canWatch(game),
+        pendingKind: pendingAction?.gameId === game.id ? pendingAction.kind : undefined,
+        isBusy: !connected || !!pendingAction,
         onWatch: () => watchGame(game),
         onRemove: () => dispatch(sendRemoveGameMessage(game.id))
     });

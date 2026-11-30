@@ -30,7 +30,7 @@ import PromptBar from './PromptBar';
 import SheetHost from './SheetHost';
 import BoardOverlays from './BoardOverlays';
 import ConnectionLost from './ConnectionLost';
-import FullscreenToggle from './FullscreenToggle';
+import FullscreenButton from '../../Site/FullscreenButton';
 import { toolButtonClass } from './toolButton';
 import { tableRows } from '../seatOrder';
 import { activePlayerOf, followTarget } from './followTarget';
@@ -412,12 +412,13 @@ const AdaptiveGameBoardLayout = ({
         const hand = withoutPendingAttachment(player.cardPiles.hand);
         const shadows = withoutPendingAttachment(player.cardPiles.shadows);
         const fanned = (panel) =>
-            player !== thisPlayer ? (
+            !isMe ? (
                 <HandFan
                     cards={hand}
                     side={side}
                     playerName={player.user?.username}
                     onCardClick={onCardClick}
+                    opensWhenShown={isPlaying}
                 >
                     {panel}
                 </HandFan>
@@ -432,7 +433,7 @@ const AdaptiveGameBoardLayout = ({
                     'flex shrink-0 flex-nowrap items-start bg-black/40 px-1',
                     { [waitedOnBand]: melee && player.isActivePrompt },
                     portrait
-                        ? 'gap-1 py-2'
+                        ? 'gap-1 py-(--board-pad,0.5rem)'
                         : short
                           ? classNames(
                                 'gap-2',
@@ -461,7 +462,7 @@ const AdaptiveGameBoardLayout = ({
                         scale={pileScale}
                         className={
                             squishHand
-                                ? 'min-w-[calc(var(--card-scale,1)*4.4rem)] shrink grow-0 basis-[calc(var(--card-scale,1)*12rem)]'
+                                ? 'min-w-[calc(var(--card-scale,1)*8rem)] shrink grow-0 basis-[calc(var(--card-scale,1)*12rem)]'
                                 : 'shrink-0'
                         }
                     >
@@ -661,7 +662,7 @@ const AdaptiveGameBoardLayout = ({
 
     const screenTools = (
         <>
-            <FullscreenToggle />
+            <FullscreenButton className={toolButtonClass} iconClassName='text-base' />
             {chatButton()}
         </>
     );
@@ -724,6 +725,7 @@ const AdaptiveGameBoardLayout = ({
             mode={barMode}
             phase={thisPlayer?.phase}
             promptTitle={userPlayer?.promptTitle}
+            spectating={!isPlaying}
             promptText={isPlaying ? userPlayer?.menuTitle : 'Spectating'}
             buttons={userPlayer?.buttons}
             controls={userPlayer?.controls}
@@ -854,7 +856,7 @@ const AdaptiveGameBoardLayout = ({
     const handTray = handTrayShown && (
         <div
             data-region='hand-tray'
-            className={classNames('shrink-0 bg-black/40 px-1 pb-1 pt-2', {
+            className={classNames('shrink-0 bg-black/40 px-1 pb-1 pt-(--board-pad,0.5rem)', {
                 [waitedOnBand]: melee && thisPlayer?.isActivePrompt
             })}
             style={{ '--card-scale': 'var(--hand-scale)' }}

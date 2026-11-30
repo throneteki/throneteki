@@ -21,16 +21,6 @@ export const defaultHud = {
     animations: true
 };
 
-const legacyCardSizes = {
-    small: 0.6,
-    normal: 1,
-    large: 1.4,
-    'x-large': 2,
-    '2x-large': 3,
-    '3x-large': 4,
-    '4x-large': 5
-};
-
 const screenReference = { width: 1600, height: 950 };
 const screenStep = 0.05;
 const screenRange = { min: 0.8, max: 1.15 };
@@ -62,11 +52,6 @@ export const resolveHudSize = (kind, setting) => {
     return Number.isFinite(custom) && custom > 0 ? clamp(custom, min, max) : 1;
 };
 
-const sizeSettingFromScale = (kind, scale) => {
-    const preset = hudSizeNames.find((name) => sizeKinds[kind].presets[name] === scale);
-    return preset || String(scale);
-};
-
 export const normalizeHud = (settings) => {
     const hud = settings?.hud;
     if (hud && typeof hud === 'object') {
@@ -86,14 +71,6 @@ export const normalizeHud = (settings) => {
             }
         }
         return result;
-    }
-
-    const legacy = settings?.cardSize;
-    if (legacy && legacy !== 'auto') {
-        const scale = legacyCardSizes[legacy] ?? Number(legacy);
-        if (Number.isFinite(scale) && scale > 0) {
-            return { ...defaultHud, cards: sizeSettingFromScale('cards', scale), auto: false };
-        }
     }
 
     return { ...defaultHud };

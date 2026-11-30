@@ -9,12 +9,22 @@ const initialState = {
     passwordGame: undefined,
     passwordJoinType: undefined,
     passwordError: undefined,
+    pendingAction: undefined,
     currentGame: undefined,
     newGame: false,
     eventGameRequest: undefined,
     lobbyError: false,
     notice: undefined,
     motd: undefined
+};
+
+const startPending = (kind, gameIdOf) => (state, action) => {
+    state.gameError = undefined;
+    state.passwordError = undefined;
+    // Nothing is sent without a connection, so nothing would answer
+    if (state.connected) {
+        state.pendingAction = { kind, gameId: gameIdOf?.(action.payload) };
+    }
 };
 
 const lobbySlice = createSlice({
@@ -62,6 +72,7 @@ const lobbySlice = createSlice({
             state.connecting = false;
         },
         lobbyDisconnected: (state) => {
+            state.pendingAction = undefined;
             state.connecting = false;
             state.connected = false;
         },
@@ -98,6 +109,11 @@ const lobbySlice = createSlice({
             if (state.currentGame && gameIdsToRemove.has(state.currentGame.id)) {
                 state.currentGame = undefined;
                 state.newGame = false;
+                state.pendingAction = undefined;
+            }
+
+            if (gameIdsToRemove.has(state.pendingAction?.gameId)) {
+                state.pendingAction = undefined;
             }
         },
         receiveUpdateGame: (state, action) => {
@@ -123,6 +139,7 @@ const lobbySlice = createSlice({
             state.users = state.users.filter((u) => u.username !== action.payload.username);
         },
         receivePasswordError: (state, action) => {
+            state.pendingAction = undefined;
             state.passwordError = action.payload;
         },
         receiveLobbyChat: (state, action) => {
@@ -153,10 +170,16 @@ const lobbySlice = createSlice({
             state.motd = action.payload;
         },
         receiveClearGameState: (state) => {
+            state.pendingAction = undefined;
             state.newGame = false;
             state.currentGame = undefined;
         },
+        pendingActionTimedOut: (state) => {
+            state.pendingAction = undefined;
+            state.gameError = 'The server did not answer in time. Please try again.';
+        },
         receiveGameError: (state, action) => {
+            state.pendingAction = undefined;
             state.gameError = action.payload;
         },
         receiveHandoff: (state, action) => {
@@ -168,6 +191,11 @@ const lobbySlice = createSlice({
             },
             (state, action) => {
                 state.currentGame = action.payload.game;
+                const kind = state.pendingAction?.kind;
+                // The lobby sends the state again as players chat or choose decks before the game starts or is left
+                if (kind !== 'Leave' && (kind !== 'Start' || state.currentGame?.started)) {
+                    state.pendingAction = undefined;
+                }
                 const username = action.payload.username;
 
                 if (!state.currentGame) {
@@ -209,10 +237,10 @@ const lobbySlice = createSlice({
         receiveResponseTime: (state, action) => {
             state.responseTime = action.payload;
         },
-        sendNewGameMessage: () => {},
-        sendSelectDeckMessage: () => {},
-        sendStartGameMessage: () => {},
-        sendLeaveGameMessage: () => {},
+        sendNewGameMessage: startPending('New'),
+        sendSelectDeckMessage: startPending('Deck'),
+        sendStartGameMessage: startPending('Start'),
+        sendLeaveGameMessage: startPending('Leave'),
         sendChatMessage: () => {},
         sendClearUserSessions: () => {},
         sendGetNodeStausMessage: () => {},
@@ -223,15 +251,15 @@ const lobbySlice = createSlice({
             (gameId, password = undefined) => {
                 return { payload: { gameId, password } };
             },
-            () => {}
+            startPending('Join', ({ gameId }) => gameId)
         ),
         sendWatchGameMessage: create.preparedReducer(
             (gameId, password = undefined) => {
                 return { payload: { gameId, password } };
             },
-            () => {}
+            startPending('Watch', ({ gameId }) => gameId)
         ),
-        sendRemoveGameMessage: () => {},
+        sendRemoveGameMessage: startPending('Remove', (gameId) => gameId),
         sendAuthenticateMessage: () => {},
         sendLobbyChatMessage: () => {}
     })
@@ -260,6 +288,7 @@ export const {
     receiveClearGameState,
     receiveGameState,
     receiveGameError,
+    pendingActionTimedOut,
     receiveHandoff,
     receiveResponseTime,
     joinPasswordGame,

@@ -216,11 +216,11 @@ const PlayerStatsBar = ({
                     <PlayerAvatar
                         name={username}
                         className={classNames(
-                            'shadow-[0_2px_6px_rgba(0,0,0,0.6)]',
+                            'shadow-[0_2px_6px_rgba(0,0,0,0.6)] after:absolute after:inset-0 after:rounded-[inherit]',
                             fill ?? 'h-6 w-6',
                             player.firstPlayer
-                                ? 'outline-2 -outline-offset-2 outline-first-player'
-                                : 'outline-1 -outline-offset-1 outline-ink-faint'
+                                ? 'after:border-2 after:border-first-player'
+                                : 'after:border after:border-ink-faint'
                         )}
                     />
                     {seatBadge(seatPlace)}

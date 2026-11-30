@@ -26,6 +26,7 @@ import {
     sendLeaveGameMessage,
     sendStartGameMessage,
     receiveGameError,
+    pendingActionTimedOut,
     sendChatMessage,
     sendClearUserSessions,
     sendGetNodeStausMessage,
@@ -89,8 +90,23 @@ const LobbyEvent = Object.freeze({
     Error: 'error'
 });
 
+const answerTimeout = 15000;
+
 const lobbyMiddleware = (store) => {
     let socket;
+    let answerTimer;
+
+    const watchForAnswer = () => {
+        clearTimeout(answerTimer);
+        const pending = store.getState().lobby.pendingAction;
+        if (pending) {
+            answerTimer = setTimeout(() => {
+                if (store.getState().lobby.pendingAction === pending) {
+                    store.dispatch(pendingActionTimedOut());
+                }
+            }, answerTimeout);
+        }
+    };
 
     return (next) => (action) => {
         const isConnectionEstablished = socket && store.getState().lobby.connected;
@@ -299,7 +315,11 @@ const lobbyMiddleware = (store) => {
             socket.emit(LobbyMessage.LobbyChat, action.payload);
         }
 
+        const pendingBefore = store.getState().lobby.pendingAction;
         next(action);
+        if (store.getState().lobby.pendingAction !== pendingBefore) {
+            watchForAnswer();
+        }
     };
 };
 

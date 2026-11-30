@@ -1,4 +1,4 @@
-import { adaptiveScales, fitSizedHud } from '../../client/Components/GameBoard/boardScales.js';
+import { adaptiveScales } from '../../client/Components/GameBoard/boardScales.js';
 import { cardRoom } from '../../client/Components/GameBoard/Adaptive/adaptiveScale.js';
 
 const phone = {
@@ -62,22 +62,5 @@ describe('adaptiveScales', function () {
     it('says the cards do not fit when drawn larger than the room', function () {
         expect(adaptiveScales(hud({ cards: '2' }), desktop).fits).toBe(false);
         expect(adaptiveScales(hud({ auto: false, cards: '3' }), phone).fits).toBe(false);
-    });
-});
-
-describe('fitSizedHud', function () {
-    it('leaves fitted sizes as they are', function () {
-        const fitted = hud({ cards: '1.2' });
-        expect(fitSizedHud(fitted, desktop)).toBe(fitted);
-    });
-
-    it('turns a fixed size into the fitted sizes that draw the same', function () {
-        const fixed = hud({ auto: false, cards: '1.4', interface: '1.2' });
-        const converted = fitSizedHud(fixed, desktop);
-        expect(converted.auto).toBe(true);
-        const before = adaptiveScales(fixed, desktop);
-        const after = adaptiveScales(converted, desktop);
-        expect(after.cards).toBeCloseTo(before.cards, 1);
-        expect(after.interface).toBeCloseTo(before.interface, 1);
     });
 });

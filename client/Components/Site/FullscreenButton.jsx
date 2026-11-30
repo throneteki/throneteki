@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import screenfull from 'screenfull';
-import Button from '../../Site/Button';
+import Button from './Button';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faDownLeftAndUpRightToCenter,
     faUpRightAndDownLeftFromCenter
 } from '@fortawesome/free-solid-svg-icons';
-import { toolButtonClass } from './toolButton';
 
 const useFullscreen = () => {
     const [full, setFull] = useState(() => screenfull.isEnabled && screenfull.isFullscreen);
@@ -21,7 +20,7 @@ const useFullscreen = () => {
     return full;
 };
 
-const FullscreenToggle = () => {
+const FullscreenButton = ({ className, iconClassName }) => {
     const full = useFullscreen();
     if (!screenfull.isEnabled) {
         return null;
@@ -31,16 +30,16 @@ const FullscreenToggle = () => {
             isIconOnly
             size='sm'
             variant='ghost'
-            className={toolButtonClass}
+            className={className}
             title={full ? 'Leave full screen' : 'Full screen'}
             onPress={() => screenfull.toggle().catch(() => {})}
         >
             <FontAwesomeIcon
                 icon={full ? faDownLeftAndUpRightToCenter : faUpRightAndDownLeftFromCenter}
-                className='text-base'
+                className={iconClassName}
             />
         </Button>
     );
 };
 
-export default FullscreenToggle;
+export default FullscreenButton;

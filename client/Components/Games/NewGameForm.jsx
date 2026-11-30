@@ -4,7 +4,9 @@ import Group from '../Site/Group';
 import SettingSwitch from '../Site/SettingSwitch';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getIn, useFormikContext } from 'formik';
-import { Button, Spinner } from '@heroui/react';
+import { Button } from '@heroui/react';
+import { useSelector } from 'react-redux';
+import PendingButton from '../Site/PendingButton';
 
 import GameOptions from './GameOptions';
 import GameTypes from './GameTypes';
@@ -17,6 +19,7 @@ import { useGetEventsQuery } from '../../redux/middleware/api';
 import { toast } from 'react-toastify';
 
 const NewGameForm = ({ quickJoin, defaultEventId, onClosed = () => true }) => {
+    const isCreating = useSelector((state) => state.lobby.pendingAction?.kind === 'New');
     const { values, errors, touched, isSubmitting, getFieldProps, setFieldValue, handleSubmit } =
         useFormikContext();
     const [isEventGameOptions, setIsEventGameOptions] = useState(false);
@@ -251,15 +254,14 @@ const NewGameForm = ({ quickJoin, defaultEventId, onClosed = () => true }) => {
                 <Button onPress={() => onClosed()} variant='tertiary'>
                     Cancel
                 </Button>
-                <Button
+                <PendingButton
                     type='submit'
                     isDisabled={!canStart}
-                    isPending={isSubmitting}
+                    isPending={isSubmitting || isCreating}
                     variant='primary'
                 >
-                    {isSubmitting && <Spinner color='current' size='sm' />}
                     {quickJoin ? 'Find a game' : 'Create game'}
-                </Button>
+                </PendingButton>
             </div>
         </form>
     );

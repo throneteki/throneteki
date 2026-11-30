@@ -10,11 +10,14 @@ import {
     sendWatchGameMessage
 } from '../../redux/reducers/lobby';
 import { Button } from '@heroui/react';
+import PendingButton from '../Site/PendingButton';
 
 const PasswordGame = forwardRef(function PasswordGame(_, ref) {
     const [password, setPassword] = useState('');
     const dispatch = useDispatch();
-    const { passwordJoinType, passwordGame, passwordError } = useSelector((state) => state.lobby);
+    const { connected, passwordJoinType, passwordGame, passwordError, pendingAction } = useSelector(
+        (state) => state.lobby
+    );
 
     const onJoinClick = useCallback(() => {
         if (!passwordGame?.id) {
@@ -63,9 +66,14 @@ const PasswordGame = forwardRef(function PasswordGame(_, ref) {
                     <Button onPress={onCancelClick} variant='tertiary'>
                         Cancel
                     </Button>
-                    <Button type='submit' variant='primary'>
+                    <PendingButton
+                        type='submit'
+                        variant='primary'
+                        isDisabled={!connected}
+                        isPending={!!pendingAction && pendingAction.gameId === passwordGame.id}
+                    >
                         {passwordJoinType}
-                    </Button>
+                    </PendingButton>
                 </div>
             </form>
         </Frame>
