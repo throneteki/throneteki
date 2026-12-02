@@ -385,6 +385,15 @@ describe('a low phone board in portrait', function () {
         );
     });
 
+    it('keeps the card size when the first duplicates and attachments arrive', function () {
+        for (let height = 560; height <= 900; height += 10) {
+            const cardWith = (rowsExtra) =>
+                computeAdaptiveScales({ ...low, height, rowsExtra }).card;
+            expect(cardWith(0.1)).toBe(cardWith(0));
+            expect(cardWith(0.4)).toBe(cardWith(0));
+        }
+    });
+
     it('gives a spectator the room a hand tray would take', function () {
         const player = computeAdaptiveScales(low);
         const spectator = computeAdaptiveScales({ ...low, spectating: true });

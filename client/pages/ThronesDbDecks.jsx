@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import moment from 'moment';
-import { Button } from '@heroui/react';
+import { Button, Checkbox } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faCircleCheck,
@@ -16,6 +16,7 @@ import Frame from '../Components/Site/Frame';
 import Notice from '../Components/Site/Notice';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import ReactTable from '../Components/Table/ReactTable';
+import CardImage from '../Components/Images/CardImage';
 import {
     useGetThronesDbAuthorizeUrlMutation,
     useGetThronesDbDecksQuery,
@@ -89,6 +90,48 @@ const LinkAccount = ({ needsRelink }) => {
             <Button variant='primary' isPending={isLoading} onPress={onLinkClick}>
                 Link ThronesDB account
             </Button>
+        </div>
+    );
+};
+
+const renderDeckCard = (row, { isSelected, toggleSelected }) => {
+    const deck = row.original;
+
+    return (
+        <div className='relative flex items-center gap-3 py-3'>
+            <Checkbox
+                className='relative z-10'
+                aria-label={`Select ${deck.name}`}
+                isSelected={isSelected}
+                onChange={toggleSelected}
+            >
+                <Checkbox.Content>
+                    <Checkbox.Control>
+                        <Checkbox.Indicator />
+                    </Checkbox.Control>
+                </Checkbox.Content>
+            </Checkbox>
+            <CardImage size='small' code={deck.factionCode} className='shrink-0' />
+            <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                <button
+                    type='button'
+                    aria-pressed={isSelected}
+                    className='truncate text-left text-base text-ink after:absolute after:inset-0'
+                    onClick={toggleSelected}
+                >
+                    {deck.name}
+                </button>
+                <span className='truncate text-sm text-ink-dim'>{deck.factionName}</span>
+                <span className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint'>
+                    {deck.isImported && (
+                        <span className='flex items-center gap-1 text-success'>
+                            <FontAwesomeIcon icon={faCircleCheck} />
+                            Imported
+                        </span>
+                    )}
+                    <span>Updated {moment(deck.dateUpdate).local().format('D MMM YYYY')}</span>
+                </span>
+            </div>
         </div>
     );
 };
@@ -194,6 +237,7 @@ const DeckTable = () => {
             defaultSort={[{ id: 'dateUpdate', desc: true }]}
             emptyContent='There are no decks in your ThronesDB account to import.'
             onRowSelectionChange={(rows) => setSelectedRows(rows.map((row) => row.original.id))}
+            renderCard={renderDeckCard}
         />
     );
 };

@@ -21,6 +21,9 @@ const chipFade = ({ start, end }) => {
     return { maskImage: mask, WebkitMaskImage: mask };
 };
 const swipeDistance = 24;
+const chipDwell = 300;
+const holds = (rect, x, y) =>
+    x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 const unit = { w: 4, h: 5.6, gap: 0.375 };
 const paddingRem = 0.75;
 const margin = 8;
@@ -558,13 +561,62 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
     const pressedInside = useRef(false);
     const dragSource = useDragSource();
     useEffect(() => {
-        if (dragSource && pressedInside.current) {
+        if (dragSource && pressedInside.current && !phone) {
             setStrip(true);
         } else if (!dragSource && pressedInside.current) {
             pressedInside.current = false;
             setStrip(false);
         }
-    }, [dragSource]);
+    }, [dragSource, phone]);
+
+    // Phone: a card carried off the sheet tucks it half away, so the board shows; carried back over it, the sheet
+    // opens again. Resting the card on a pile's chip opens that pile, to drop it there.
+    const [tucked, setTucked] = useState(false);
+    const pilesRef = useRef([]);
+    useEffect(() => {
+        const frame = frameRef.current;
+        if (!phone || !open || !dragSource || !frame) {
+            return;
+        }
+        let dwell = null;
+        let chipUnder = null;
+        const follow = (x, y) => {
+            const over = holds(frame.getBoundingClientRect(), x, y);
+            setTucked(!over);
+            const chip = over
+                ? [...(chipsRef.current?.querySelectorAll('[data-pile-id]') ?? [])].find(
+                      (element) => holds(element.getBoundingClientRect(), x, y)
+                  )
+                : null;
+            if (chip === chipUnder) {
+                return;
+            }
+            chipUnder = chip;
+            clearTimeout(dwell);
+            const pile =
+                chip && !chip.hasAttribute('data-current')
+                    ? pilesRef.current.find((entry) => entry.id === chip.dataset.pileId)
+                    : null;
+            if (pile) {
+                dwell = setTimeout(() => pile.open(), chipDwell);
+            }
+        };
+        const onPointerMove = (event) => follow(event.clientX, event.clientY);
+        const onTouchMove = (event) => {
+            const touch = event.touches[0];
+            if (touch) {
+                follow(touch.clientX, touch.clientY);
+            }
+        };
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+        return () => {
+            clearTimeout(dwell);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('touchmove', onTouchMove);
+            setTucked(false);
+        };
+    }, [phone, open, dragSource]);
 
     useLayoutEffect(() => {
         const chips = chipsRef.current;
@@ -691,6 +743,7 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
 
     const stopDrag = (event) => event.stopPropagation();
     const playerPiles = sheet.playerName ? pilesOf(piles, sheet.playerName) : [];
+    pilesRef.current = playerPiles;
     const chips = playerPiles.length > 0 && (
         <div
             ref={chipsRef}
@@ -706,6 +759,7 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                         key={pile.id}
                         type='button'
                         data-pile-chip={pile.source}
+                        data-pile-id={pile.id}
                         data-current={current ? '' : undefined}
                         data-choose={choose ? '' : undefined}
                         title={choose ? `${pile.title}: has cards to choose` : pile.title}
@@ -781,7 +835,9 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                               }
                             : {
                                   translate: shown
-                                      ? `0 ${pulled + tug}px`
+                                      ? tucked
+                                          ? `0 calc(${fromTop ? -50 : 50}% + ${pulled + tug}px)`
+                                          : `0 ${pulled + tug}px`
                                       : fromTop
                                         ? '0 -100%'
                                         : '0 100%',

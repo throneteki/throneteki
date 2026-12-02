@@ -86,6 +86,9 @@ const detectCollisions = (args) => {
 
 // The hidden drop zones that appear when a drag starts shift the board; keep the carried card with the pointer instead of scrolling to compensate
 const autoScrollOptions = { layoutShiftCompensation: false };
+// Drop zones also move without resizing (a phone's pile sheet tucks away as a card is carried off it), which dnd-kit
+// only notices when it measures them again
+const measuringOptions = { droppable: { frequency: 150 } };
 
 const dropZoneLinger = 800;
 const boardSettle = 1500;
@@ -478,6 +481,7 @@ const GameBoard = () => {
                             sensors={sensors}
                             collisionDetection={detectCollisions}
                             autoScroll={autoScrollOptions}
+                            measuring={measuringOptions}
                             onDragStart={onDragStart}
                             onDragOver={onDragOver}
                             onDragEnd={onDragEnd}

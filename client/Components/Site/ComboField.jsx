@@ -14,7 +14,7 @@ const ComboField = ({
 }) => (
     <ComboBox
         className={classNames('flex flex-col gap-1', className)}
-        items={items}
+        defaultItems={items}
         selectedKey={selectedKey ?? null}
         onSelectionChange={onSelectionChange}
         aria-label={label ? undefined : ariaLabel}

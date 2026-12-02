@@ -2,9 +2,21 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { SheetContext } from '../PopupContainer';
 import { defaultLayout, sheetKeyOf, sheetStore, slideTime, useSheetState } from './sheetStore';
+import { useDragSource } from '../dragStore';
 
 const plotSources = ['plot deck', 'revealed plots'];
 const ignoreEvent = { preventDefault: () => {}, stopPropagation: () => {} };
+
+let parking = null;
+const parkingSpot = () => {
+    if (!parking?.isConnected) {
+        parking = document.createElement('div');
+        parking.style.cssText =
+            'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
+        document.body.appendChild(parking);
+    }
+    return parking;
+};
 
 const BoardSheet = ({
     open,
@@ -67,15 +79,41 @@ const BoardSheet = ({
     }, [shownNow, open]);
     useEffect(() => () => clearTimeout(lingerTimer.current), []);
 
+    // A card carried out of this pile while another pile opens in the sheet keeps its element in the page, parked
+    // out of sight, as the touch that carries it is tied to that element
+    const dragSource = useDragSource();
+    const [carrying, setCarrying] = useState(false);
+    useLayoutEffect(() => {
+        if (!dragSource) {
+            setCarrying(false);
+        } else if (shownNow && dragSource === name) {
+            setCarrying(true);
+        }
+    }, [dragSource, shownNow, name]);
+
+    const [holder] = useState(() => document.createElement('div'));
+    const placement =
+        contentNode && (shownNow || (lingering && !active)) ? 'sheet' : carrying ? 'parked' : null;
+    useLayoutEffect(() => {
+        if (placement === 'sheet') {
+            contentNode.appendChild(holder);
+        } else if (placement === 'parked') {
+            parkingSpot().appendChild(holder);
+        } else {
+            holder.remove();
+        }
+    }, [placement, contentNode, holder]);
+    useEffect(() => () => holder.remove(), [holder]);
+
     const plots = plotSources.includes(name);
     const context = useMemo(() => ({ ...layout, plots }), [layout, plots]);
 
-    if (!contentNode || !(shownNow || (lingering && !active))) {
+    if (!placement) {
         return null;
     }
     return createPortal(
         <SheetContext.Provider value={context}>{children}</SheetContext.Provider>,
-        contentNode
+        holder
     );
 };
 

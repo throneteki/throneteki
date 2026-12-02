@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-    faClock,
     faFlagCheckered,
     faHourglassEnd,
     faHourglassHalf,
@@ -45,25 +44,27 @@ const GameClock = ({ compact = false, className }) => {
         ? secondsLeft(clockAt(limit, now).timeLeft)
         : Math.max(0, Math.floor(played / 1000));
     const ended = gameOver || !!finishedAt;
-    const { icon, title } = limit
-        ? limitState(limit, seconds)
-        : { icon: faClock, title: 'Time played' };
+    const { icon, title } = limit ? limitState(limit, seconds) : { title: 'Time played' };
     return (
         <span
             data-game-clock={limit ? 'limit' : 'played'}
             title={ended ? 'Game over' : title}
             className={classNames(
-                'pointer-events-auto flex shrink-0 items-center whitespace-nowrap font-semibold leading-none',
+                'pointer-events-auto flex shrink-0 items-center whitespace-nowrap leading-none',
                 compact ? 'gap-0.5 px-1 text-lg' : 'gap-1.5 px-3 text-2xl',
-                limit ? (seconds < lowTime ? 'text-danger' : 'text-ink') : 'text-ink-faint',
+                limit
+                    ? ['font-semibold', seconds < lowTime ? 'text-danger' : 'text-ink']
+                    : 'text-ink-faint/55',
                 className
             )}
         >
-            <FontAwesomeIcon
-                icon={ended ? faFlagCheckered : icon}
-                fixedWidth
-                className='text-[0.75em]'
-            />
+            {(limit || ended) && (
+                <FontAwesomeIcon
+                    icon={ended ? faFlagCheckered : icon}
+                    fixedWidth
+                    className='text-[0.75em]'
+                />
+            )}
             <ClockDigits time={formatTime(seconds, !!limit && game.gameTimeLimit >= 60)} />
         </span>
     );

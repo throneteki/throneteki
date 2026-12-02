@@ -123,17 +123,16 @@ const SquishableCardPanel = ({
     }, [loweringUuid]);
 
     const manualMode = useContext(ManualModeContext);
-    const [awaiting, setAwaiting] = useState(null);
-    const awaitingPending =
-        !!awaiting && allCards.some((card) => card.uuid === awaiting && card.pressed);
+    // A card used while raised stays up, pressed, until it leaves the pile or the player taps elsewhere, so it moves
+    // from where it was used rather than dropping back first
+    const raisedGone = !!raisedUuid && !staged.some((card) => card.uuid === raisedUuid);
     useEffect(() => {
-        if (awaiting && !awaitingPending) {
-            setAwaiting(null);
+        if (raisedGone) {
             setLift((current) =>
-                current.raised === awaiting ? { raised: null, lowering: awaiting } : current
+                current.raised === raisedUuid ? { raised: null, lowering: null } : current
             );
         }
-    }, [awaiting, awaitingPending]);
+    }, [raisedGone, raisedUuid]);
 
     const selectFiresOnClick = useSelector(
         (state) =>
@@ -152,9 +151,7 @@ const SquishableCardPanel = ({
                 raise(card.uuid);
                 return;
             }
-            if (raised) {
-                setAwaiting(card.uuid);
-            } else {
+            if (!raised) {
                 raise(null);
             }
             onCardClick?.(card);
