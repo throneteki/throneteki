@@ -24,7 +24,9 @@ const PileCluster = ({ player, isMe, spectating, pileProps, droppable, offerEmpt
                     isMe={isMe}
                     numDrawCards={player.numDrawCards}
                     onPopupChange={
-                        isMe ? (visible) => dispatch(sendShowDrawDeckMessage(visible)) : undefined
+                        isMe
+                            ? ({ visible }) => dispatch(sendShowDrawDeckMessage(visible))
+                            : undefined
                     }
                     onShuffleClick={isMe ? () => dispatch(sendShuffleDeckMessage()) : undefined}
                     revealTopCard={player.revealTopCard}
