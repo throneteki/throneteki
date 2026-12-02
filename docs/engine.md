@@ -308,7 +308,9 @@ cancel such as The Hand's Judgment.
   ([ChallengeChoicePrompt.js](../server/game/gamesteps/challenge/ChallengeChoicePrompt.js)) and
   cannot take actions while choosing. When nobody stops at the window, it is skipped and the active
   player can take actions while choosing instead; the other players gave up their opportunity by
-  not stopping at it.
+  not stopping at it. That only holds while nobody has been offered the window: going back to the
+  choice after an abandoned challenge keeps it closed if it was opened, and a player who turns the
+  window on while the choice is being made closes it.
 - The "action outside a window" and "action during another player's turn" warnings can only appear
   in manual mode.
 

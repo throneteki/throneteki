@@ -13,15 +13,44 @@ const pop = (el) =>
     });
 
 const deltaClass =
-    'pointer-events-none absolute bottom-[60%] left-1/2 z-10 whitespace-nowrap rounded-full border border-current bg-black/80 px-[0.4em] py-[0.05em] text-[max(0.85rem,1.5em)] font-extrabold leading-[1.2] shadow-[0_2px_6px_rgba(0,0,0,0.8)] text-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
+    'pointer-events-none absolute bottom-[60%] left-1/2 z-10 whitespace-nowrap rounded-full border border-black/60 px-[0.4em] py-[0.05em] text-[max(0.85rem,1.5em)] font-extrabold leading-[1.2] shadow-[0_2px_6px_rgba(0,0,0,0.8)] text-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
 const cancelClass =
     'before:absolute before:left-0.75 before:top-0.75 before:h-0.5 before:w-full before:origin-top-left before:rotate-45 before:bg-[red]';
 
+// Cards that turn or fly are their own stacking contexts, so a change shown inside the counter
+// would go under the cards drawn after it.
+const deltaHost = (el) => {
+    const layer = document.querySelector('[data-flight-layer]');
+    if (!layer?.parentElement?.contains(el)) {
+        return el;
+    }
+    const counter = el.getBoundingClientRect();
+    const origin = layer.getBoundingClientRect();
+    const anchor = document.createElement('div');
+    anchor.className = 'pointer-events-none absolute';
+    Object.assign(anchor.style, {
+        left: `${counter.left - origin.left}px`,
+        top: `${counter.top - origin.top}px`,
+        width: `${counter.width}px`,
+        height: `${counter.height}px`,
+        fontSize: getComputedStyle(el).fontSize
+    });
+    layer.append(anchor);
+    return anchor;
+};
+
 const floatChange = (el, change) => {
+    const { backgroundColor, color } = getComputedStyle(el);
+    const host = deltaHost(el);
     const delta = document.createElement('span');
     delta.textContent = change > 0 ? `+${change}` : `${change}`;
-    delta.className = `${deltaClass} ${change > 0 ? 'text-[#86efac]' : 'text-[#fca5a5]'}`;
-    el.append(delta);
+    delta.className = deltaClass;
+    Object.assign(delta.style, {
+        color,
+        backgroundColor: 'black',
+        backgroundImage: `linear-gradient(${backgroundColor}, ${backgroundColor})`
+    });
+    host.append(delta);
     const float = delta.animate(
         [
             { opacity: 0, translate: '-50% 10%', scale: 0.6 },
@@ -31,7 +60,7 @@ const floatChange = (el, change) => {
         ],
         { duration: 1400, easing: 'ease-out' }
     );
-    float.onfinish = float.oncancel = () => delta.remove();
+    float.onfinish = float.oncancel = () => (host === el ? delta : host).remove();
 };
 
 const useCounterMotion = (id, value, countsUp) => {

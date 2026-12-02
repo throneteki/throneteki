@@ -98,4 +98,50 @@ describe('taking an action before a challenge', function () {
         expect(this.player1).toHavePromptButton('Military');
         expect(this.player1.actionUnavailableReason(this.isleOfRavens)).toBe('window');
     });
+
+    describe('after a challenge is abandoned before it is initiated', function () {
+        function setup(context, actionWindows) {
+            context.setupTest({
+                phase: 'challenge',
+                gameOptions: { manualMode: false },
+                player1: {
+                    inPlay: ['Isle of Ravens', 'Hedge Knight'],
+                    discard: ['Winterfell Steward']
+                },
+                player2: { actionWindows }
+            });
+            context.passChallengeBeginWindow();
+            context.player1.clickPrompt('Military');
+            context.player1.clickPrompt('Done');
+        }
+
+        it('keeps the window closed once every player has passed it', function () {
+            setup(this, { challengeBegin: true });
+
+            expect(this.player1).toHavePromptButton('Military');
+            expect(this.player2).not.toHavePrompt('Initiate an action');
+            expect(this.player1.actionUnavailableReason(this.isleOfRavens)).toBe('window');
+        });
+
+        it('still lets the active player act when nobody stops at the window', function () {
+            setup(this, { challengeBegin: false });
+
+            expect(this.player1).toHavePromptButton('Military');
+            expect(this.player1.actionUnavailableReason(this.isleOfRavens)).toBeUndefined();
+        });
+    });
+
+    it('stops the active player acting while choosing once another player stops at the window', function () {
+        this.setupTest({
+            phase: 'challenge',
+            gameOptions: { manualMode: false },
+            player1: { inPlay: ['Isle of Ravens'], discard: ['Winterfell Steward'] }
+        });
+        expect(this.player1.actionUnavailableReason(this.isleOfRavens)).toBeUndefined();
+
+        this.player2.togglePromptedActionWindow('challengeBegin', true);
+
+        expect(this.player1).toHavePromptButton('Done');
+        expect(this.player1.actionUnavailableReason(this.isleOfRavens)).toBe('window');
+    });
 });

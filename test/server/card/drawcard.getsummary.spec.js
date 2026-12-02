@@ -8,7 +8,11 @@ describe('DrawCard', function () {
     }
 
     beforeEach(function () {
-        this.gameSpy = { isCardVisible: vi.fn(), manualMode: { enabled: true } };
+        this.gameSpy = {
+            canTakeActionsNow: vi.fn(),
+            isCardVisible: vi.fn(),
+            manualMode: { enabled: true }
+        };
         this.gameSpy.isCardVisible.mockReturnValue(true);
         this.testCard = {
             code: '111',

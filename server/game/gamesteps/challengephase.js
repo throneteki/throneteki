@@ -20,6 +20,7 @@ class ChallengePhase extends Phase {
 
     beginPhase() {
         this.remainingPlayers = this.game.getPlayersInFirstPlayerOrder();
+        this.windowOffered = false;
 
         for (let player of this.remainingPlayers) {
             player.resetChallengesPerformed();
@@ -27,24 +28,31 @@ class ChallengePhase extends Phase {
     }
 
     // A challenge abandoned before it was initiated (no attackers, or no opponent chosen) returns
-    // to choosing a challenge without offering the other players a new action window.
+    // to choosing a challenge without offering the other players a new action window. The window
+    // already offered for that choice stays closed.
     promptForChallenge({ actionWindow = true } = {}) {
         if (this.remainingPlayers.length === 0) {
             return true;
         }
 
         const currentPlayer = this.remainingPlayers[0];
-        const windowOpens =
-            actionWindow &&
-            this.game.getPlayers().some((player) => player.promptedActionWindows.challengeBegin);
-        if (windowOpens) {
-            this.game.queueStep(new ActionWindow(this.game, 'Before challenge', 'challengeBegin'));
+        if (actionWindow) {
+            this.windowOffered = this.anyPlayerStopsAtWindow();
+            if (this.windowOffered) {
+                this.game.queueStep(
+                    new ActionWindow(this.game, 'Before challenge', 'challengeBegin')
+                );
+            }
         }
         const prompt = new ChallengeChoicePrompt(this.game, this, currentPlayer, {
-            allowActions: !windowOpens
+            allowActions: !this.windowOffered
         });
         this.game.queueStep(prompt);
         this.game.queueSimpleStep(() => this.resolveChoice(currentPlayer, prompt.choice));
+    }
+
+    anyPlayerStopsAtWindow() {
+        return this.game.getPlayers().some((player) => player.promptedActionWindows.challengeBegin);
     }
 
     resolveChoice(player, choice) {

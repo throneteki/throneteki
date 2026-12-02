@@ -38,6 +38,40 @@ describe('playable card state', function () {
     });
 });
 
+describe("playable card state of an opponent's cards", function () {
+    function inPlayCanPlay(context, viewer, owner, card) {
+        const state = context.game.getState(viewer.player.name);
+        return state.players[owner.player.name].cardPiles.cardsInPlay.find(
+            (summary) => summary.uuid === card.uuid
+        )?.canPlay;
+    }
+
+    beforeEach(function () {
+        this.setupTest({
+            phase: 'marshal',
+            player1: {
+                inPlay: ['Hedge Knight']
+            },
+            player2: {
+                inPlay: ['Bronn (CoW)', 'Winterfell Steward']
+            }
+        });
+    });
+
+    it("marks the opponent's cards the player cannot use", function () {
+        expect(inPlayCanPlay(this, this.player1, this.player2, this.winterfellSteward)).toBe(false);
+    });
+
+    it("marks the opponent's cards any player may use", function () {
+        expect(inPlayCanPlay(this, this.player1, this.player2, this.bronn)).toBe(true);
+    });
+
+    it('does not mark them for the player who is not acting', function () {
+        expect(inPlayCanPlay(this, this.player2, this.player1, this.hedgeKnight)).toBeUndefined();
+        expect(inPlayCanPlay(this, this.player2, this.player2, this.bronn)).toBeUndefined();
+    });
+});
+
 describe('playable card state when choosing a challenge', function () {
     beforeEach(function () {
         this.setupTest({

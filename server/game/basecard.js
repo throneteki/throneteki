@@ -1061,7 +1061,7 @@ class BaseCard {
     }
 
     getCanPlayState(player) {
-        if (this.controller !== player || !this.game.canTakeActionsNow(player)) {
+        if (!this.game.canTakeActionsNow(player)) {
             return undefined;
         }
 

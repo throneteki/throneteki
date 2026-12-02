@@ -63,6 +63,8 @@ export const stripExtraUnits = (players) =>
 const card = { width: 4, height: 5.6 };
 const cardPeek = 0.1;
 const maxRowsExtra = 1;
+// Room kept for stacks whether or not there are any, so the first duplicates and attachments don't resize the cards
+const minRowsExtra = 0.4;
 
 const stackedUnder = (card) =>
     (card.attachments?.length || 0) + (card.childCards?.length > 0 && card.type !== 'agenda');
@@ -192,7 +194,7 @@ const fitScales = (
     }
     const stackUnits =
         budget.contentRows && rowsExtra !== undefined
-            ? Math.min(rowsExtra, maxRowsExtra)
+            ? clamp(rowsExtra, minRowsExtra, maxRowsExtra)
             : budget.rows.play * attachmentAllowance;
     const cardUnits =
         budget.rows.play + stackUnits + (watching?.hand ?? budget.rows.hand) * budget.handRatio;
