@@ -4,7 +4,8 @@ import ChallengeTypes from '../../ChallengeTypes.js';
 // The active player initiates a challenge or passes (Appendix I, 4.2). When any player stops at
 // the action window before it, that window is its own step and no actions can be taken while
 // choosing. When nobody stops at it, the active player can still take actions while choosing:
-// the other players gave up their opportunity by not stopping at the window.
+// the other players gave up their opportunity by not stopping at the window. That lasts only while
+// nobody stops at it: a player who turns the window on closes it.
 class ChallengeChoicePrompt extends UiPrompt {
     constructor(game, phase, activePlayer, { allowActions = false } = {}) {
         super(game);
@@ -16,7 +17,7 @@ class ChallengeChoicePrompt extends UiPrompt {
     }
 
     get currentPlayer() {
-        return this.activePlayer;
+        return this.phase.anyPlayerStopsAtWindow() ? null : this.activePlayer;
     }
 
     continue() {
