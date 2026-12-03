@@ -3,17 +3,19 @@ import classNames from 'classnames';
 import { Button, Spinner } from '@heroui/react';
 import { toast } from 'react-toastify';
 
-import Field from '../../Components/Site/Field';
+import Field, { TextAreaField } from '../../Components/Site/Field';
 import Group from '../../Components/Site/Group';
 import RadioField from '../../Components/Site/RadioField';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import EventSelect from '../../Components/Games/EventSelect';
+import { ArtDetails } from '../../Components/Vault/RedeemDialog';
 import CardCodeField from './CardCodeField';
 import { cardImageSrc } from '../../cardImageSrc';
 import {
     ArtStatusLabels,
     artCardItems,
+    cardNameOf,
     cardTypeOf,
     errorMessage,
     isLandscape
@@ -21,6 +23,7 @@ import {
 import {
     useAddAltArtMutation,
     useGetCardsQuery,
+    useGetEventsQuery,
     useGetPacksQuery,
     usePreviewAltArtImageMutation,
     useSaveAltArtMutation
@@ -31,11 +34,11 @@ const PreviewDelayMs = 600;
 const initialFields = (art) => ({
     cardCode: art?.cardCode ?? null,
     sourceUrl: art?.sourceUrl ?? '',
-    name: art?.name ?? '',
+    description: art?.description ?? '',
     artist: art?.artist ?? '',
-    forKind: art?.forEventId ? 'event' : 'text',
-    forEventId: art?.forEventId ?? null,
-    forText: art?.forEventId ? '' : (art?.forText ?? '')
+    occasionKind: art?.occasionEventId ? 'event' : 'text',
+    occasionEventId: art?.occasionEventId ?? null,
+    occasionText: art?.occasionEventId ? '' : (art?.occasionText ?? '')
 });
 
 const CardFrame = ({ landscape, label, children }) => (
@@ -60,6 +63,7 @@ const ArtEditor = ({ art, onDone }) => {
     });
     const { data: cards } = useGetCardsQuery({});
     const { data: packs } = useGetPacksQuery();
+    const { data: events } = useGetEventsQuery();
     const [previewImage] = usePreviewAltArtImageMutation();
     const [addArt, { isLoading: isAdding }] = useAddAltArtMutation();
     const [saveArt, { isLoading: isSaving }] = useSaveAltArtMutation();
@@ -130,12 +134,10 @@ const ArtEditor = ({ art, onDone }) => {
             return 'The image needs to load before saving';
         }
 
-        if (!fields.name.trim()) {
-            return 'Name the art';
-        }
-
-        if (fields.forKind === 'event' ? !fields.forEventId : !fields.forText.trim()) {
-            return 'Say what the art is for';
+        if (
+            fields.occasionKind === 'event' ? !fields.occasionEventId : !fields.occasionText.trim()
+        ) {
+            return 'Give the occasion';
         }
 
         return undefined;
@@ -145,10 +147,10 @@ const ArtEditor = ({ art, onDone }) => {
         const body = {
             cardCode: fields.cardCode,
             sourceUrl: fields.sourceUrl.trim(),
-            name: fields.name.trim(),
+            description: fields.description.trim(),
             artist: fields.artist.trim(),
-            forEventId: fields.forKind === 'event' ? fields.forEventId : null,
-            forText: fields.forKind === 'text' ? fields.forText.trim() : null
+            occasionEventId: fields.occasionKind === 'event' ? fields.occasionEventId : null,
+            occasionText: fields.occasionKind === 'text' ? fields.occasionText.trim() : null
         };
 
         try {
@@ -221,86 +223,111 @@ const ArtEditor = ({ art, onDone }) => {
                             errorMessage={preview.state === 'error' ? preview.error : undefined}
                             isRequired
                         />
-                        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-                            <Field
-                                label='Art name'
-                                description='Shown to players, such as Winter Tour'
-                                maxLength={60}
-                                value={fields.name}
-                                onValueChange={setField('name')}
-                                isRequired
-                            />
-                            <Field
-                                label='Artist'
-                                maxLength={60}
-                                value={fields.artist}
-                                onValueChange={setField('artist')}
-                            />
-                        </div>
                         <RadioField
-                            label='For'
+                            label='Occasion'
                             orientation='horizontal'
-                            value={fields.forKind}
+                            value={fields.occasionKind}
                             isRequired
-                            onChange={setField('forKind')}
+                            onChange={setField('occasionKind')}
                             options={[
                                 { value: 'event', label: 'A TiT event' },
-                                { value: 'text', label: 'Free text' }
+                                { value: 'text', label: 'Something else' }
                             ]}
                         />
-                        {fields.forKind === 'event' ? (
+                        {fields.occasionKind === 'event' ? (
                             <EventSelect
-                                label='Event'
+                                aria-label='Event'
+                                label={null}
                                 placeholder='Choose an event'
-                                selected={fields.forEventId}
-                                onSelected={(event) => setField('forEventId')(event?._id ?? null)}
+                                selected={fields.occasionEventId}
+                                onSelected={(event) =>
+                                    setField('occasionEventId')(event?._id ?? null)
+                                }
                                 isRequired
                             />
                         ) : (
                             <Field
-                                label='What it is for'
-                                description='Shown to players as "For: …"'
+                                aria-label='Occasion'
+                                placeholder='Such as Patreon thank-you, 2026'
+                                description='Shown in gold under the card name'
                                 maxLength={80}
-                                value={fields.forText}
-                                onValueChange={setField('forText')}
+                                value={fields.occasionText}
+                                onValueChange={setField('occasionText')}
                                 isRequired
                             />
                         )}
+                        <TextAreaField
+                            label='Description'
+                            description='Optional. A line under the occasion, such as the story behind the art.'
+                            rows={2}
+                            maxLength={140}
+                            value={fields.description}
+                            onValueChange={setField('description')}
+                        />
+                        <Field
+                            label='Artist'
+                            description='Optional. Shown as "Art by …"'
+                            maxLength={60}
+                            value={fields.artist}
+                            onValueChange={setField('artist')}
+                        />
                     </div>
-                    <div className='flex flex-wrap items-start justify-center gap-4'>
-                        <CardFrame landscape={landscape} label='Original'>
-                            {fields.cardCode ? (
-                                <img
-                                    src={cardImageSrc(fields.cardCode)}
-                                    alt=''
-                                    className='size-full object-cover'
-                                />
-                            ) : (
-                                <span className='px-2 text-center text-xs text-ink-faint'>
-                                    Choose a card
-                                </span>
-                            )}
-                        </CardFrame>
-                        <CardFrame landscape={landscape} label='Alt art'>
-                            {preview.state === 'loading' && <Spinner color='current' size='sm' />}
-                            {preview.state === 'ready' && (
-                                <img
-                                    src={preview.image}
-                                    alt=''
-                                    className='size-full object-cover'
-                                />
-                            )}
-                            {preview.state === 'error' && (
-                                <span className='px-2 text-center text-xs text-danger'>
-                                    {preview.error}
-                                </span>
-                            )}
-                            {preview.state === 'empty' && (
-                                <span className='px-2 text-center text-xs text-ink-faint'>
-                                    Enter an image URL
-                                </span>
-                            )}
-                        </CardFrame>
+                    <div className='flex flex-col items-center gap-5'>
+                        <div className='flex flex-wrap items-start justify-center gap-4'>
+                            <CardFrame landscape={landscape} label='Original'>
+                                {fields.cardCode ? (
+                                    <img
+                                        src={cardImageSrc(fields.cardCode)}
+                                        alt=''
+                                        className='size-full object-cover'
+                                    />
+                                ) : (
+                                    <span className='px-2 text-center text-xs text-ink-faint'>
+                                        Choose a card
+                                    </span>
+                                )}
+                            </CardFrame>
+                            <CardFrame landscape={landscape} label='Alt art'>
+                                {preview.state === 'loading' && (
+                                    <Spinner color='current' size='sm' />
+                                )}
+                                {preview.state === 'ready' && (
+                                    <img
+                                        src={preview.image}
+                                        alt=''
+                                        className='size-full object-cover'
+                                    />
+                                )}
+                                {preview.state === 'error' && (
+                                    <span className='px-2 text-center text-xs text-danger'>
+                                        {preview.error}
+                                    </span>
+                                )}
+                                {preview.state === 'empty' && (
+                                    <span className='px-2 text-center text-xs text-ink-faint'>
+                                        Enter an image URL
+                                    </span>
+                                )}
+                            </CardFrame>
+                        </div>
+                        <figure className='w-full max-w-72 border-t border-gold-hair pt-3'>
+                            <figcaption className='mb-1.5 text-xs text-ink-faint'>
+                                How players see it
+                            </figcaption>
+                            <ArtDetails
+                                art={{
+                                    cardName: cardNameOf(cards, fields.cardCode) ?? 'Card name',
+                                    occasion:
+                                        (fields.occasionKind === 'event'
+                                            ? events?.find(
+                                                  (event) => event._id === fields.occasionEventId
+                                              )?.name
+                                            : fields.occasionText.trim()) || 'Occasion',
+                                    description: fields.description.trim(),
+                                    artist: fields.artist.trim()
+                                }}
+                            />
+                        </figure>
                     </div>
                 </div>
                 <div className='flex flex-wrap items-center justify-end gap-2 border-t border-gold-hair pt-4'>

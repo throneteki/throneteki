@@ -8,7 +8,7 @@ import Notice from '../../Components/Site/Notice';
 import PendingButton from '../../Components/Site/PendingButton';
 import RadioField from '../../Components/Site/RadioField';
 import SelectField from '../../Components/Site/SelectField';
-import { endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
+import { artLabel, endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
 import { downloadBlob } from '../../util';
 import {
     useGenerateAltArtCodesMutation,
@@ -38,10 +38,10 @@ const CodesResult = ({ codes, art, onClose }) => {
     const downloadCsv = () => {
         const csvText = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
         const rows = codes.map((code) =>
-            [code, csvText(art.cardName), csvText(art.name)].join(',')
+            [code, csvText(art.cardName), csvText(art.occasion)].join(',')
         );
         downloadBlob(
-            new Blob([`code,card,art\n${rows.join('\n')}\n`], { type: 'text/csv' }),
+            new Blob([`code,card,occasion\n${rows.join('\n')}\n`], { type: 'text/csv' }),
             `vault-codes-${art._id}.csv`
         );
     };
@@ -175,7 +175,7 @@ const SendTab = ({ arts }) => {
                 description='Only active arts can be sent'
                 items={sendable.map((item) => ({
                     id: item._id,
-                    label: `${item.cardName || item.cardCode} · ${item.name}`
+                    label: artLabel(item)
                 }))}
             />
             <RadioField
@@ -262,7 +262,7 @@ const SendTab = ({ arts }) => {
                 <Dialog
                     isOpen
                     onOpenChange={(open) => !open && setReview(undefined)}
-                    title={`Send ${art?.name} for ${art?.cardName}?`}
+                    title={`Send ${art?.cardName} · ${art?.occasion}?`}
                     footer={
                         <div className='flex w-full justify-end gap-2'>
                             <Button variant='tertiary' onPress={() => setReview(undefined)}>

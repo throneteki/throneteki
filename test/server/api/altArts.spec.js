@@ -4,9 +4,9 @@ describe('alt art requests', function () {
     const valid = {
         cardCode: '01141',
         sourceUrl: 'https://example.com/jon.png',
-        name: '  Winter Tour  ',
+        description: '  Painted for the winter tour  ',
         artist: 'A. Painter',
-        forText: 'Winter Tour 2025'
+        occasionText: 'Winter Tour 2025'
     };
 
     it('reads a complete art', function () {
@@ -14,27 +14,34 @@ describe('alt art requests', function () {
             art: {
                 cardCode: '01141',
                 sourceUrl: 'https://example.com/jon.png',
-                name: 'Winter Tour',
+                description: 'Painted for the winter tour',
                 artist: 'A. Painter',
-                forEventId: null,
-                forText: 'Winter Tour 2025'
+                occasionEventId: null,
+                occasionText: 'Winter Tour 2025'
             }
         });
     });
 
-    it('prefers an event over free text for what the art is for', function () {
-        expect(parseArt({ ...valid, forEventId: '12' }).art).toEqual(
-            expect.objectContaining({ forEventId: '12', forText: null })
+    it('prefers an event over free text for the occasion', function () {
+        expect(parseArt({ ...valid, occasionEventId: '12' }).art).toEqual(
+            expect.objectContaining({ occasionEventId: '12', occasionText: null })
         );
-        expect(parseArt({ ...valid, forEventId: 'x' }).error).toMatch(/event/);
+        expect(parseArt({ ...valid, occasionEventId: 'x' }).error).toMatch(/event/);
     });
 
-    it('needs a card, an image URL, a name and what it is for', function () {
+    it('needs a card, an image URL and an occasion', function () {
         expect(parseArt({ ...valid, cardCode: '' }).error).toMatch(/card/);
         expect(parseArt({ ...valid, sourceUrl: 'ftp://example.com/a.png' }).error).toMatch(/URL/);
-        expect(parseArt({ ...valid, name: ' ' }).error).toMatch(/name/);
-        expect(parseArt({ ...valid, forText: '' }).error).toMatch(/for/);
+        expect(parseArt({ ...valid, occasionText: '' }).error).toMatch(/occasion/);
         expect(parseArt({ ...valid, artist: 'x'.repeat(61) }).error).toMatch(/artist/);
+    });
+
+    it('leaves the description optional, up to 140 characters', function () {
+        expect(parseArt({ ...valid, description: ' ' }).art.description).toBeNull();
+        expect(parseArt({ ...valid, description: 'x'.repeat(140) }).art.description).toHaveLength(
+            140
+        );
+        expect(parseArt({ ...valid, description: 'x'.repeat(141) }).error).toMatch(/description/);
     });
 
     it('reads an expiry only when it is in the future', function () {

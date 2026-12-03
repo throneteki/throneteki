@@ -19,7 +19,8 @@ import { wrapAsync } from '../util.js';
 const IdPattern = /^\d{1,18}$/;
 const CardCodePattern = /^[a-z0-9]{1,20}$/i;
 const MaxNameLength = 60;
-const MaxForLength = 80;
+const MaxOccasionLength = 80;
+const MaxDescriptionLength = 140;
 const MaxNoteLength = 200;
 const MaxReasonLength = 200;
 const MaxCodeInputLength = 40;
@@ -91,9 +92,11 @@ export function parseArt(body = {}) {
         return { error: 'The image URL must be a web address' };
     }
 
-    const name = readText(body.name, MaxNameLength);
-    if (!name) {
-        return { error: `The art needs a name of at most ${MaxNameLength} characters` };
+    const description = readText(body.description, MaxDescriptionLength);
+    if (description === undefined) {
+        return {
+            error: `The description can be at most ${MaxDescriptionLength} characters`
+        };
     }
 
     const artist = readText(body.artist, MaxNameLength);
@@ -101,25 +104,36 @@ export function parseArt(body = {}) {
         return { error: `The artist's name can be at most ${MaxNameLength} characters` };
     }
 
-    let forEventId = null;
-    let forText = null;
-    if (body.forEventId !== undefined && body.forEventId !== null && body.forEventId !== '') {
-        if (!IdPattern.test(String(body.forEventId))) {
+    let occasionEventId = null;
+    let occasionText = null;
+    if (
+        body.occasionEventId !== undefined &&
+        body.occasionEventId !== null &&
+        body.occasionEventId !== ''
+    ) {
+        if (!IdPattern.test(String(body.occasionEventId))) {
             return { error: 'That event does not exist' };
         }
 
-        forEventId = String(body.forEventId);
+        occasionEventId = String(body.occasionEventId);
     } else {
-        forText = readText(body.forText, MaxForLength);
-        if (!forText) {
+        occasionText = readText(body.occasionText, MaxOccasionLength);
+        if (!occasionText) {
             return {
-                error: `Say what the art is for: an event, or up to ${MaxForLength} characters`
+                error: `Give the occasion: an event, or up to ${MaxOccasionLength} characters`
             };
         }
     }
 
     return {
-        art: { cardCode, sourceUrl: url.href, name, artist: artist || null, forEventId, forText }
+        art: {
+            cardCode,
+            sourceUrl: url.href,
+            description: description || null,
+            artist: artist || null,
+            occasionEventId,
+            occasionText
+        }
     };
 }
 

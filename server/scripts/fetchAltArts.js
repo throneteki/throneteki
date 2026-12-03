@@ -33,10 +33,10 @@ for (const art of arts) {
         const { image } = await loadArtImage(art.sourceUrl, art.cardType);
         await saveArtImage(imageDir, art.publicId, image);
         fetched++;
-        console.log(`Downloaded ${art.cardName} · ${art.name}`);
+        console.log(`Downloaded ${art.cardName} · ${art.occasion}`);
     } catch (err) {
         failed++;
-        console.log(`Could not download ${art.cardName} · ${art.name}: ${err.message}`);
+        console.log(`Could not download ${art.cardName} · ${art.occasion}: ${err.message}`);
     }
 }
 

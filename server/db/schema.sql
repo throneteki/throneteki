@@ -136,11 +136,11 @@ CREATE TABLE public.alt_arts (
     id bigint NOT NULL,
     public_id text NOT NULL,
     card_code text NOT NULL,
-    name text NOT NULL,
+    description text,
     artist text,
     source_url text NOT NULL,
-    for_event_id bigint,
-    for_text text,
+    occasion_event_id bigint,
+    occasion_text text,
     status text DEFAULT 'draft'::text NOT NULL,
     width integer,
     height integer,
@@ -150,7 +150,7 @@ CREATE TABLE public.alt_arts (
     updated_by bigint,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     retired_at timestamp with time zone,
-    CONSTRAINT alt_arts_for_check CHECK (((for_event_id IS NULL) OR (for_text IS NOT NULL))),
+    CONSTRAINT alt_arts_occasion_check CHECK (((occasion_event_id IS NULL) OR (occasion_text IS NOT NULL))),
     CONSTRAINT alt_arts_retired_check CHECK (((status = 'retired'::text) = (retired_at IS NOT NULL))),
     CONSTRAINT alt_arts_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'retired'::text])))
 );
@@ -1243,11 +1243,11 @@ ALTER TABLE ONLY public.alt_arts
     ADD CONSTRAINT alt_arts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
--- Name: alt_arts alt_arts_for_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: alt_arts alt_arts_occasion_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.alt_arts
-    ADD CONSTRAINT alt_arts_for_event_id_fkey FOREIGN KEY (for_event_id) REFERENCES public.events(id) ON DELETE SET NULL;
+    ADD CONSTRAINT alt_arts_occasion_event_id_fkey FOREIGN KEY (occasion_event_id) REFERENCES public.events(id) ON DELETE SET NULL;
 
 --
 -- Name: alt_arts alt_arts_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

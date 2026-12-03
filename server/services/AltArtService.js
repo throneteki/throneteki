@@ -27,15 +27,15 @@ export const MaxRecipientsPerRequest = 200;
 export class AltArtError extends Error {}
 
 const ArtColumns = `a.id::text AS "_id", a.public_id AS "publicId", a.card_code AS "cardCode",
-    COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.name, a.artist,
-    a.source_url AS "sourceUrl", a.for_event_id::text AS "forEventId", COALESCE(e.name, a.for_text) AS "forLabel",
-    a.for_text AS "forText", a.status, a.width, a.height, a.image_fetched_at AS "imageFetchedAt",
+    COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.description, a.artist,
+    a.source_url AS "sourceUrl", a.occasion_event_id::text AS "occasionEventId", COALESCE(e.name, a.occasion_text) AS "occasion",
+    a.occasion_text AS "occasionText", a.status, a.width, a.height, a.image_fetched_at AS "imageFetchedAt",
     a.created_at AS "createdAt", a.updated_at AS "updatedAt", a.retired_at AS "retiredAt"`;
 
 const ArtFrom = `alt_arts a
     LEFT JOIN cards c ON c.code = a.card_code
     ${FactionJoin} ON f.code = a.card_code
-    LEFT JOIN events e ON e.id = a.for_event_id`;
+    LEFT JOIN events e ON e.id = a.occasion_event_id`;
 
 const GrantColumns = `g.id::text AS "_id", g.alt_art_id::text AS "altArtId", g.card_code AS "cardCode",
     g.user_id::text AS "userId", u.username, (g.code_hash IS NOT NULL) AS "viaCode",
@@ -50,14 +50,14 @@ const GrantFrom = `alt_art_grants g
 
 const PlayerArtColumns = `g.id::text AS "_id", g.card_code AS "cardCode", g.status, g.in_use AS "inUse",
     g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt", a.public_id AS "publicId",
-    a.name, a.artist, COALESCE(e.name, a.for_text) AS "forLabel", COALESCE(c.data->>'name', f.name) AS "cardName",
+    a.description, a.artist, COALESCE(e.name, a.occasion_text) AS "occasion", COALESCE(c.data->>'name', f.name) AS "cardName",
     COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(c.data->>'faction', g.card_code) AS "faction"`;
 
 const PlayerArtFrom = `alt_art_grants g
     JOIN alt_arts a ON a.id = g.alt_art_id
     LEFT JOIN cards c ON c.code = g.card_code
     ${FactionJoin} ON f.code = g.card_code
-    LEFT JOIN events e ON e.id = a.for_event_id`;
+    LEFT JOIN events e ON e.id = a.occasion_event_id`;
 
 const LiveArtStatuses = "('active', 'retired')";
 
@@ -111,19 +111,19 @@ class AltArtService extends EventEmitter {
     async createArt(art, actorId) {
         const id = await this.db.transaction(async (tx) => {
             await this.checkCardCode(art.cardCode, tx);
-            const forText = await this.resolveFor(art, tx);
+            const occasionText = await this.resolveOccasion(art, tx);
             const rows = await tx.query(
-                `INSERT INTO alt_arts (public_id, card_code, name, artist, source_url, for_event_id, for_text,
+                `INSERT INTO alt_arts (public_id, card_code, description, artist, source_url, occasion_event_id, occasion_text,
                     width, height, image_fetched_at, created_by, updated_by)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING id`,
                 [
                     art.publicId || crypto.randomBytes(16).toString('base64url'),
                     art.cardCode,
-                    art.name,
+                    art.description || null,
                     art.artist || null,
                     art.sourceUrl,
-                    art.forEventId || null,
-                    forText,
+                    art.occasionEventId || null,
+                    occasionText,
                     art.width ?? null,
                     art.height ?? null,
                     art.imageFetchedAt ?? null,
@@ -158,21 +158,21 @@ class AltArtService extends EventEmitter {
                 await this.checkCardCode(art.cardCode, tx);
             }
 
-            const forText = await this.resolveFor(art, tx);
+            const occasionText = await this.resolveOccasion(art, tx);
             await tx.query(
-                `UPDATE alt_arts SET card_code = $2, name = $3, artist = $4, source_url = $5, for_event_id = $6,
-                    for_text = $7, width = COALESCE($8, width), height = COALESCE($9, height),
+                `UPDATE alt_arts SET card_code = $2, description = $3, artist = $4, source_url = $5, occasion_event_id = $6,
+                    occasion_text = $7, width = COALESCE($8, width), height = COALESCE($9, height),
                     image_fetched_at = COALESCE($10, image_fetched_at), updated_by = $11, updated_at = now(),
                     public_id = COALESCE($12, public_id)
                 WHERE id = $1`,
                 [
                     id,
                     art.cardCode,
-                    art.name,
+                    art.description || null,
                     art.artist || null,
                     art.sourceUrl,
-                    art.forEventId || null,
-                    forText,
+                    art.occasionEventId || null,
+                    occasionText,
                     art.width ?? null,
                     art.height ?? null,
                     art.imageFetchedAt ?? null,
@@ -215,9 +215,11 @@ class AltArtService extends EventEmitter {
         }
     }
 
-    async resolveFor(art, db) {
-        if (art.forEventId) {
-            const rows = await db.query('SELECT name FROM events WHERE id = $1', [art.forEventId]);
+    async resolveOccasion(art, db) {
+        if (art.occasionEventId) {
+            const rows = await db.query('SELECT name FROM events WHERE id = $1', [
+                art.occasionEventId
+            ]);
             if (rows.length === 0) {
                 throw new AltArtError('That event does not exist');
             }
@@ -225,7 +227,7 @@ class AltArtService extends EventEmitter {
             return rows[0].name;
         }
 
-        return art.forText || null;
+        return art.occasionText || null;
     }
 
     // Sending

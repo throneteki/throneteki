@@ -8,8 +8,8 @@ const art = {
     cardCode: '01141',
     cardName: 'Jon Snow',
     cardType: 'character',
-    name: 'Winter <Tour>',
-    forLabel: 'Worlds 2026'
+    description: 'Painted <live> on stage',
+    occasion: 'Worlds 2026'
 };
 
 describe('alt art emails', function () {
@@ -26,8 +26,9 @@ describe('alt art emails', function () {
         expect(email.text).toContain('https://theironthrone.net/vault');
         expect(email.text).toContain('until 31 December 2026');
         expect(email.html).toContain('https://theironthrone.net/img/alt-arts/abc123.png');
-        expect(email.html).toContain('Winter &lt;Tour&gt;');
-        expect(email.html).not.toContain('Winter <Tour>');
+        expect(email.text).toContain('for Jon Snow, from Worlds 2026.\nPainted <live> on stage');
+        expect(email.html).toContain('Painted &lt;live&gt; on stage');
+        expect(email.html).not.toContain('Painted <live>');
     });
 
     it('should only email verified players, and record each email sent', async function () {

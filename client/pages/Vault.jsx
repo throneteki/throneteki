@@ -9,6 +9,7 @@ import Dialog from '../Components/Site/Dialog';
 import Field from '../Components/Site/Field';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
+import PendingButton from '../Components/Site/PendingButton';
 import RedeemDialog from '../Components/Vault/RedeemDialog';
 import VaultBadge from '../Components/Vault/VaultBadge';
 import { altArtImageSrc, useVault } from '../Components/Vault/useVault';
@@ -78,7 +79,7 @@ const Tile = ({ group, onOpen }) => {
                 </span>
                 <span className='truncate text-sm text-ink'>{group.cardName}</span>
                 <span className='-mt-1.5 truncate text-xs text-ink-faint'>
-                    {inUse ? inUse.name : 'Original in use'}
+                    {inUse ? inUse.occasion : 'Original in use'}
                 </span>
             </button>
         </li>
@@ -86,14 +87,16 @@ const Tile = ({ group, onOpen }) => {
 };
 
 const Picker = ({ group, username, onClose }) => {
-    const [setInUse, { isLoading, originalArgs }] = useSetAltArtInUseMutation();
-    const inUse = group.arts.find((art) => art.inUse);
+    const [setInUse, { isLoading }] = useSetAltArtInUseMutation();
+    const inUseId = group.arts.find((art) => art.inUse)?._id ?? null;
+    const [choice, setChoice] = useState(inUseId);
     const landscape = isLandscape(group.cardType);
 
-    const choose = async (grantId) => {
+    const save = async () => {
         try {
-            await setInUse({ username, cardCode: group.cardCode, grantId }).unwrap();
+            await setInUse({ username, cardCode: group.cardCode, grantId: choice }).unwrap();
             toast.success('Saved. It applies from your next game.');
+            onClose();
         } catch (err) {
             toast.error(errorMessage(err, 'The art could not be changed'));
         }
@@ -103,8 +106,8 @@ const Picker = ({ group, username, onClose }) => {
         { id: null, label: 'Original', src: cardImageSrc(group.cardCode) },
         ...group.arts.map((art) => ({
             id: art._id,
-            label: art.name,
-            detail: art.forLabel,
+            label: art.occasion,
+            detail: art.description,
             src: altArtImageSrc(art.publicId)
         }))
     ];
@@ -113,13 +116,21 @@ const Picker = ({ group, username, onClose }) => {
         <Dialog
             isOpen
             size='lg'
-            onOpenChange={(open) => !open && onClose()}
+            onOpenChange={(open) => !open && !isLoading && onClose()}
             title={group.cardName}
             footer={
-                <div className='flex w-full justify-end'>
-                    <Button variant='primary' onPress={onClose}>
-                        Done
+                <div className='flex w-full justify-end gap-2'>
+                    <Button variant='tertiary' isDisabled={isLoading} onPress={onClose}>
+                        Cancel
                     </Button>
+                    <PendingButton
+                        variant='primary'
+                        isDisabled={choice === inUseId}
+                        isPending={isLoading}
+                        onPress={save}
+                    >
+                        Save
+                    </PendingButton>
                 </div>
             }
         >
@@ -133,8 +144,7 @@ const Picker = ({ group, username, onClose }) => {
                 )}
             >
                 {options.map((option) => {
-                    const selected = (inUse?._id ?? null) === option.id;
-                    const pending = isLoading && (originalArgs?.grantId ?? null) === option.id;
+                    const selected = choice === option.id;
 
                     return (
                         <li key={option.id ?? 'original'}>
@@ -143,7 +153,7 @@ const Picker = ({ group, username, onClose }) => {
                                 role='radio'
                                 aria-checked={selected}
                                 disabled={isLoading}
-                                onClick={() => !selected && choose(option.id)}
+                                onClick={() => setChoice(option.id)}
                                 className='flex w-full flex-col gap-1.5 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-gold'
                             >
                                 <img
@@ -154,17 +164,18 @@ const Picker = ({ group, username, onClose }) => {
                                         landscape ? 'aspect-419/304' : 'aspect-304/419',
                                         selected
                                             ? 'ring-2 ring-selected'
-                                            : 'opacity-85 hover:opacity-100',
-                                        pending && 'animate-pulse'
+                                            : 'opacity-85 hover:opacity-100'
                                     )}
                                 />
                                 <span className='text-sm text-ink'>
                                     {option.label}
-                                    {selected && <span className='text-gold'> · in use</span>}
+                                    {option.id === inUseId && (
+                                        <span className='text-gold'> · in use</span>
+                                    )}
                                 </span>
                                 {option.detail && (
-                                    <span className='-mt-1.5 text-xs text-ink-faint'>
-                                        For: {option.detail}
+                                    <span className='-mt-1 text-xs text-ink-faint'>
+                                        {option.detail}
                                     </span>
                                 )}
                             </button>

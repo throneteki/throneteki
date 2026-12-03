@@ -85,20 +85,22 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-03 | Grant emails are sent in the background after the grant is saved, so sending to many players doesn't hold up the admin.                                                                                                           |
 | 2026-12-03 | A game gets only the arts for the deck's own cards and faction, looked up when the deck is chosen.                                                                                                                                |
 | 2026-12-03 | Cards that are face up but facedown-placed (such as a facedown attachment seen by its owner) carry no art; the board shows a card back for them anyway.                                                                           |
+| 2026-12-04 | No art name. The **Occasion** (was For) names an art to players, with an optional description under it. Columns renamed by `1796382021174_vault-art-occasion.sql`.                                                                |
+| 2026-12-04 | Choosing an art in the Vault picker needs Save; Cancel leaves the art in use unchanged.                                                                                                                                           |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
 ## Terms
 
-| Term    | Meaning                                                                                                            |
-| ------- | ------------------------------------------------------------------------------------------------------------------ |
-| Art     | One alternate artwork for one card code (`alt_arts` row).                                                          |
-| Grant   | One copy of an art: sent to an account, or waiting behind a code (`alt_art_grants` row).                           |
-| Code    | The secret a player types to redeem a grant that has a `code_hash`. Shown once when generated.                     |
-| Redeem  | The player accepts a grant. From then on they own the art.                                                         |
-| In use  | The owned art that player's copies of the card show. At most one per player per card; none means the original art. |
-| For     | What the art was made for: a TiT event's name, or free text. Shown to players as "For: …".                         |
-| Retired | An art that can't be sent any more. Owners keep it.                                                                |
+| Term     | Meaning                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| Art      | One alternate artwork for one card code (`alt_arts` row).                                                          |
+| Grant    | One copy of an art: sent to an account, or waiting behind a code (`alt_art_grants` row).                           |
+| Code     | The secret a player types to redeem a grant that has a `code_hash`. Shown once when generated.                     |
+| Redeem   | The player accepts a grant. From then on they own the art.                                                         |
+| In use   | The owned art that player's copies of the card show. At most one per player per card; none means the original art. |
+| Occasion | What the art was given out for: a TiT event's name, or free text. Shown in gold under the card name.               |
+| Retired  | An art that can't be sent any more. Owners keep it.                                                                |
 
 ## Data model
 
@@ -110,11 +112,11 @@ CREATE TABLE alt_arts (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id text NOT NULL UNIQUE,              -- random, URL-safe; the image file name
     card_code text NOT NULL,                     -- checked against cards / faction codes in code
-    name text NOT NULL,
+    description text,                            -- optional line shown under the occasion
     artist text,
     source_url text NOT NULL,
-    for_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
-    for_text text,                               -- free text, or a copy of the event's name
+    occasion_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
+    occasion_text text,                          -- free text, or a copy of the event's name
     status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'retired')),
     width integer, height integer,
     image_fetched_at timestamptz,
@@ -180,8 +182,8 @@ How each kind of row looks:
   which the migration replaces (as `1794925856523_banners.sql` does).
 - A user deleted (including unverified accounts cleaned up by `UserService`) takes their grants with
   them. Admin columns are set to null.
-- **For:** when an event is picked, `for_event_id` is set and its name is also copied into
-  `for_text`, so the label survives if the event is deleted. Players see the event's current name
+- **Occasion:** when an event is picked, `occasion_event_id` is set and its name is also copied
+  into `occasion_text`, so the label survives if the event is deleted. Players see the event's current name
   while it exists.
 
 ## Rules the server enforces
@@ -268,7 +270,7 @@ reply `{ success, data | message }`.
 | -------------------------------------------------- | ------ | -------------------------------------------------------- |
 | `GET /api/alt-arts`                                | send   | List arts with counts (sent, redeemed, waiting, unused)  |
 | `POST /api/alt-arts/image-preview`                 | manage | Fetch and check an image URL; return the preview         |
-| `POST /api/alt-arts`                               | manage | Create a draft from card code, URL, name, artist, For    |
+| `POST /api/alt-arts`                               | manage | Create a draft: card, URL, occasion, description, artist |
 | `PUT /api/alt-arts/:id`                            | manage | Edit details; re-fetch the image if the URL changed      |
 | `POST /api/alt-arts/:id/activate` / `retire`       | manage | Change status                                            |
 | `POST /api/alt-arts/:id/grants/preview`            | send   | Sort usernames into found, not found, already has it     |
@@ -291,7 +293,7 @@ email.
   those players' sockets, so the client reloads its Vault and the badge and pop-up appear.
 - **Email:** a new `AltArtEmailService` with text and HTML bodies in the style of
   [WrappedEmailService.js](../server/services/WrappedEmailService.js), sent with `EmailService`.
-  "You've received an alternate art for <card> (For: <event>)", linking to `/vault`. Sent only to
+  "You've received an alternate art for <card>, from <occasion>", then the description, linking to `/vault`. Sent only to
   verified emails; it's transactional, so it ignores `email_updates`. Success sets `email_sent_at`.
   A failed send is logged and doesn't stop the grant.
 - Codes are never emailed by the site. Admins hand them out.
@@ -355,11 +357,11 @@ Mock-ups are on the shared page.
   (or, if the original is chosen, the original with a quiet marker). A count badge shows when more
   than one art is owned for the card.
 - **Filters:** faction chips and a card name search.
-- **Picker:** clicking a tile opens the original next to each owned art for that card; picking one
-  saves it.
+- **Picker:** clicking a tile opens the original next to each owned art for that card. Picking one
+  only selects it; Save applies it and closes the picker, Cancel closes it unchanged.
 - **Redeem pop-up:**
     - It opens on login, or when an art is sent while the player is online, if anything is waiting.
-    - It shows the art, its name, For and expiry, with Redeem and Later.
+    - It shows the art, card name, occasion, description, artist and expiry, with Redeem and Later.
     - Later leaves the badge.
     - "Redeem a code" in the Vault opens the same pop-up with one code field.
 - **Empty state:** "No alt arts yet", with a line on how arts are given out.
@@ -375,10 +377,12 @@ its own input.
         - Card (a search picker, without title cards). It lists the first 50 matches once two
           letters are typed, from the card data the client already caches.
         - Image URL, disabled until a card is chosen
-        - Art name
-        - Artist
-        - For: a TiT event / free text toggle, with an event picker or a text field. Both are
-          marked required.
+        - Occasion (required): a TiT event / something else toggle, with an event picker or a
+          text field
+        - Description (optional, up to 140 characters)
+        - Artist (optional)
+    - **How players see it:** under the image previews, the card name, occasion, description and
+      artist, laid out as in the redeem pop-up.
     - The form's heading shows the same status chip, so a draft is obvious while editing.
     - **Preview:** once a URL is entered (after a short pause in typing), the server's preview
       shows beside the original card, at the same size. Both are landscape for plots and portrait
@@ -524,6 +528,9 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
   and searches on the server; the Vault page only lists factions the player has arts in, in a row
   that scrolls sideways on phones; deck screens look up each card's art from one map per
   response; the codes CSV is downloaded without leaking its object URL.
+- **V4** (fixed): the Vault picker saved as soon as an art was clicked. It now has Save and Cancel.
+- **V5** (fixed): the art name is gone, replaced by an optional description, and For is renamed
+  Occasion. The editor shows how players will see the art.
 
 ## Progress log
 
@@ -537,3 +544,4 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 | 2026-12-03 | Phase 5 done: volume, nginx, fetch script, docs. A real image downloaded from DigitalOcean Spaces came through at card size. **Still to do:** the end-to-end check on a running dev stack. |
 | 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                 |
 | 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                      |
+| 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                    |

@@ -15,6 +15,7 @@ import SelectField from '../../Components/Site/SelectField';
 import Tag from '../../Components/Site/Tag';
 import {
     ArtStatusLabels,
+    artLabel,
     errorMessage,
     formatDay,
     grantMethod,
@@ -103,10 +104,7 @@ const RevokeDialog = ({ grant, art, onClose }) => {
             }
         >
             <p className='text-sm text-ink-dim'>
-                <b className='font-medium text-ink'>
-                    {art.cardName} · {art.name}
-                </b>{' '}
-                {who}.{' '}
+                <b className='font-medium text-ink'>{artLabel(art)}</b> {who}.{' '}
                 {grant.status === 'redeemed'
                     ? 'They stop using it from their next game.'
                     : 'It can no longer be redeemed.'}
@@ -254,7 +252,7 @@ const TrackingTab = ({ arts, canRevoke }) => {
                 onChange={setArtId}
                 items={arts.map((item) => ({
                     id: item._id,
-                    label: `${item.cardName || item.cardCode} · ${item.name} (${ArtStatusLabels[item.status]})`
+                    label: `${artLabel(item)} (${ArtStatusLabels[item.status]})`
                 }))}
             />
             {art && (

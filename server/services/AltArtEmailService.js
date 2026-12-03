@@ -20,9 +20,11 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
 
     const text =
         `Hi ${username},\n\n` +
-        `You've received "${art.name}", an alternate art for ${cardName}` +
-        (art.forLabel ? `, for ${art.forLabel}` : '') +
-        '.\n\n' +
+        `You've received an alternate art for ${cardName}` +
+        (art.occasion ? `, from ${art.occasion}` : '') +
+        '.\n' +
+        (art.description ? `${art.description}\n` : '') +
+        '\n' +
         `Redeem it in your Vault: ${vaultUrl}\n` +
         (expiry ? `It can be redeemed until ${expiry}.\n` : '') +
         `\n${appName} team\n\n` +
@@ -52,9 +54,10 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
 </td></tr>
 <tr><td align="center" style="padding:28px 28px 8px;">
 <p style="font-size:18px;line-height:26px;font-style:italic;margin:0 0 18px;">Hi ${escapeHtml(username)}, you've received an alternate art.</p>
-<img src="${escapeHtml(imageUrl)}" width="${width}" height="${height}" alt="${escapeHtml(`${art.name}, alternate art for ${cardName}`)}" style="display:block;margin:0 auto;border:0;border-radius:8px;">
+<img src="${escapeHtml(imageUrl)}" width="${width}" height="${height}" alt="${escapeHtml(`Alternate art for ${cardName}`)}" style="display:block;margin:0 auto;border:0;border-radius:8px;">
 <div style="font-size:22px;line-height:28px;font-weight:700;padding-top:16px;">${escapeHtml(cardName)}</div>
-<div style="font-size:16px;line-height:22px;color:${gold};">${escapeHtml(art.name)}${art.forLabel ? ` · For ${escapeHtml(art.forLabel)}` : ''}</div>
+${art.occasion ? `<div style="font-size:16px;line-height:22px;color:${gold};">${escapeHtml(art.occasion)}</div>` : ''}
+${art.description ? `<p style="font-size:15px;line-height:21px;margin:8px 0 0;">${escapeHtml(art.description)}</p>` : ''}
 ${expiry ? `<p style="font-size:14px;line-height:20px;margin:12px 0 0;">Redeem it by ${escapeHtml(expiry)}.</p>` : ''}
 </td></tr>
 <tr><td align="center" style="padding:24px 28px 36px;">

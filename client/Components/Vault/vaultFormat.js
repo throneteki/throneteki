@@ -87,3 +87,7 @@ export const matchCardItems = (items, query) => {
 export const cardTypeOf = (cards, code) => (factionName(code) ? 'faction' : cards?.[code]?.type);
 
 export const isLandscape = (cardType) => cardType === 'plot';
+
+export const artLabel = (art) => `${art.cardName || art.cardCode} · ${art.occasion}`;
+
+export const cardNameOf = (cards, code) => factionName(code) ?? cards?.[code]?.name;

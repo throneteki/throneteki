@@ -32,10 +32,10 @@ describe('Postgres AltArtService', function () {
             const art = await this.service.createArt(
                 {
                     cardCode: '01141',
-                    name: 'Winter Tour',
+                    description: 'Painted for the winter tour',
                     artist: 'A. Painter',
                     sourceUrl: 'https://example.com/jon.png',
-                    forText: 'Winter Tour 2025',
+                    occasionText: 'Winter Tour 2025',
                     ...overrides
                 },
                 this.admin
@@ -58,7 +58,7 @@ describe('Postgres AltArtService', function () {
                     cardName: 'Jon Snow',
                     cardType: 'character',
                     status: 'draft',
-                    forLabel: 'Winter Tour 2025',
+                    occasion: 'Winter Tour 2025',
                     publicId: expect.stringMatching(/^[\w-]{22}$/)
                 })
             );
@@ -68,15 +68,18 @@ describe('Postgres AltArtService', function () {
             const [event] = await db.query(
                 "INSERT INTO events (name) VALUES ('Worlds 2026') RETURNING id"
             );
-            const art = await this.addArt({ forEventId: String(event.id), forText: undefined });
+            const art = await this.addArt({
+                occasionEventId: String(event.id),
+                occasionText: undefined
+            });
 
-            expect(art.forLabel).toBe('Worlds 2026');
+            expect(art.occasion).toBe('Worlds 2026');
 
             await db.query("UPDATE events SET name = 'World Championship 2026'");
-            expect((await this.service.getArt(art._id)).forLabel).toBe('World Championship 2026');
+            expect((await this.service.getArt(art._id)).occasion).toBe('World Championship 2026');
 
             await db.query('DELETE FROM events');
-            expect((await this.service.getArt(art._id)).forLabel).toBe('Worlds 2026');
+            expect((await this.service.getArt(art._id)).occasion).toBe('Worlds 2026');
         });
 
         it('should accept faction cards and refuse titles and unknown cards', async function () {
@@ -94,7 +97,7 @@ describe('Postgres AltArtService', function () {
             await expect(
                 this.service.updateArt(
                     art._id,
-                    { ...art, cardCode: '01008', forText: art.forLabel },
+                    { ...art, cardCode: '01008', occasionText: art.occasion },
                     this.admin
                 )
             ).rejects.toThrow("The card can't change once the art has been sent");
@@ -281,7 +284,7 @@ describe('Postgres AltArtService', function () {
     describe('arts in use', function () {
         beforeEach(async function () {
             this.winter = await this.addArt();
-            this.worlds = await this.addArt({ name: 'Worlds' });
+            this.worlds = await this.addArt({ occasionText: 'Worlds 2026' });
 
             for (const art of [this.winter, this.worlds]) {
                 const { sent } = await this.service.sendToUsers(

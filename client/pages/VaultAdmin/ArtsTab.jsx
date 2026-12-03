@@ -32,13 +32,16 @@ const ArtRow = ({ art, isLocked, pendingAction, onEdit, onAction }) => (
         <div className='min-w-0 flex-1'>
             <p className='flex flex-wrap items-center gap-2 text-ink'>
                 {art.cardName || art.cardCode}
-                <span className='text-ink-dim'>· {art.name}</span>
+                <span className='text-ink-dim'>· {art.occasion}</span>
                 <Tag tone={StatusTone[art.status]}>{ArtStatusLabels[art.status]}</Tag>
             </p>
-            <p className='text-sm text-ink-dim'>
-                For: {art.forLabel}
-                {art.artist && ` · Art by ${art.artist}`}
-            </p>
+            {(art.description || art.artist) && (
+                <p className='text-sm text-ink-dim'>
+                    {[art.description, art.artist && `Art by ${art.artist}`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </p>
+            )}
             <p className='mt-1 text-xs tabular-nums text-ink-faint'>
                 {art.sent} sent · {art.redeemed} redeemed · {art.waiting} waiting ·{' '}
                 {art.unusedCodes} unused codes · {art.revoked} revoked

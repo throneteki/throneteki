@@ -16,7 +16,7 @@ import {
 export const ArtCard = ({ art, className }) => (
     <img
         src={altArtImageSrc(art.publicId)}
-        alt={`${art.name}, alternate art for ${art.cardName}`}
+        alt={`Alternate art for ${art.cardName}`}
         className={classNames(
             'shrink-0 rounded-md border border-gold-line object-cover shadow-lg',
             isLandscape(art.cardType) ? 'aspect-419/304 w-48' : 'aspect-304/419 w-36',
@@ -25,12 +25,12 @@ export const ArtCard = ({ art, className }) => (
     />
 );
 
-const ArtDetails = ({ art }) => (
-    <div className='min-w-0 text-sm'>
+export const ArtDetails = ({ art, className }) => (
+    <div className={classNames('min-w-0 text-sm', className)}>
         <p className='font-display text-lg font-semibold text-ink'>{art.cardName}</p>
-        <p className='text-gold'>{art.name}</p>
-        {art.forLabel && <p className='text-ink-dim'>For: {art.forLabel}</p>}
-        {art.artist && <p className='text-ink-faint'>Art by {art.artist}</p>}
+        {art.occasion && <p className='text-gold'>{art.occasion}</p>}
+        {art.description && <p className='mt-1 text-ink-dim'>{art.description}</p>}
+        {art.artist && <p className='mt-1 text-ink-faint'>Art by {art.artist}</p>}
         {art.expiresAt && (
             <p className='mt-2 text-ink-faint'>Redeem by {formatDay(art.expiresAt)}</p>
         )}
