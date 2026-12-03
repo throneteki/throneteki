@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import CardImage from './CardImage';
+import AltArtMark from '../Vault/AltArtMark';
+import { useShownArt } from '../Vault/useShowAltArts';
 import { useGetCardsQuery } from '../../redux/middleware/api';
 import { useCardHover } from './cardHoverStore';
 import classNames from 'classnames';
@@ -35,7 +37,8 @@ const CardHover = ({ children, size = '3x-large' }) => {
     const wrapperRef = useRef(null);
     const mousePosRef = useRef({ x: 0, y: 0 });
 
-    const { type, code, notes } = useCardHover();
+    const { type, code, notes, art } = useCardHover();
+    const shownArt = useShownArt(art);
     const adaptiveMode = useAdaptiveLayoutMode();
     const fitted = !!adaptiveMode && type === 'touch';
 
@@ -81,7 +84,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
     useEffect(() => {
         setIsLoading(true);
         setFailed(false);
-    }, [code]);
+    }, [code, art]);
 
     const { data: cards } = useGetCardsQuery({}, { skip: !failed });
     useEffect(() => {
@@ -134,24 +137,28 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                     ))}
                                 </div>
                             )}
-                            <CardImage
-                                code={code}
-                                orientation={orientation}
-                                className='rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]'
-                                onLoad={(e) => {
-                                    setOrientation(
-                                        e.target.naturalWidth > e.target.naturalHeight
-                                            ? 'horizontal'
-                                            : 'vertical'
-                                    );
-                                    setIsLoading(false);
-                                }}
-                                onError={() => {
-                                    setFailed(true);
-                                    setIsLoading(false);
-                                }}
-                                disableSkeleton={true}
-                            />
+                            <div className='relative'>
+                                <CardImage
+                                    code={code}
+                                    art={art}
+                                    orientation={orientation}
+                                    className='rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]'
+                                    onLoad={(e) => {
+                                        setOrientation(
+                                            e.target.naturalWidth > e.target.naturalHeight
+                                                ? 'horizontal'
+                                                : 'vertical'
+                                        );
+                                        setIsLoading(false);
+                                    }}
+                                    onError={() => {
+                                        setFailed(true);
+                                        setIsLoading(false);
+                                    }}
+                                    disableSkeleton={true}
+                                />
+                                {shownArt && !isLoading && <AltArtMark />}
+                            </div>
                         </div>
                     </div>,
                     document.body
@@ -193,24 +200,28 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                     ))}
                                 </div>
                             )}
-                            <CardImage
-                                size={size}
-                                code={code}
-                                orientation={orientation}
-                                onLoad={(e) => {
-                                    setOrientation(
-                                        e.target.naturalWidth > e.target.naturalHeight
-                                            ? 'horizontal'
-                                            : 'vertical'
-                                    );
-                                    setIsLoading(false);
-                                }}
-                                onError={() => {
-                                    setFailed(true);
-                                    setIsLoading(false);
-                                }}
-                                disableSkeleton={true}
-                            />
+                            <div className='relative'>
+                                <CardImage
+                                    size={size}
+                                    code={code}
+                                    art={art}
+                                    orientation={orientation}
+                                    onLoad={(e) => {
+                                        setOrientation(
+                                            e.target.naturalWidth > e.target.naturalHeight
+                                                ? 'horizontal'
+                                                : 'vertical'
+                                        );
+                                        setIsLoading(false);
+                                    }}
+                                    onError={() => {
+                                        setFailed(true);
+                                        setIsLoading(false);
+                                    }}
+                                    disableSkeleton={true}
+                                />
+                                {shownArt && !isLoading && <AltArtMark />}
+                            </div>
                         </div>
                     </div>,
                     document.body

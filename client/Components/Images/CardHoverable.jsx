@@ -49,14 +49,14 @@ const startScrubbing = (entry) => {
     document.addEventListener('touchcancel', end, true);
 };
 
-export const useCardHoverHandlers = ({ touchDelay = 0, code, notes, isDisabled }) => {
+export const useCardHoverHandlers = ({ touchDelay = 0, code, notes, art, isDisabled }) => {
     const owner = useRef({}).current;
     const holdTimeout = useRef(null);
     const touchActive = useCardHover(isTouchLike);
 
     const show = useCallback(
-        (type) => cardHoverStore.show(owner, { type, code, notes }),
-        [owner, code, notes]
+        (type) => cardHoverStore.show(owner, { type, code, notes, art }),
+        [owner, code, notes, art]
     );
     const showRef = useRef(show);
     showRef.current = show;
@@ -135,11 +135,12 @@ export const useCardHoverHandlers = ({ touchDelay = 0, code, notes, isDisabled }
     return { handlers, touchActive };
 };
 
-const CardHoverable = ({ touchDelay = 0, className, children, code, notes, isDisabled }) => {
+const CardHoverable = ({ touchDelay = 0, className, children, code, notes, art, isDisabled }) => {
     const { handlers, touchActive } = useCardHoverHandlers({
         touchDelay,
         code,
         notes,
+        art,
         isDisabled
     });
 

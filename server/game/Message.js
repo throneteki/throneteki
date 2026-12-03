@@ -76,7 +76,13 @@ class Message {
         if (value instanceof BaseCard) {
             return value.facedown
                 ? 'a facedown card'
-                : { code: value.code, label: value.name, type: value.getType(), argType: 'card' };
+                : {
+                      art: value.getAltArt?.(),
+                      code: value.code,
+                      label: value.name,
+                      type: value.getType(),
+                      argType: 'card'
+                  };
         }
         if (value instanceof Spectator) {
             return { name: value.name, argType: 'nonAvatarPlayer' };
@@ -85,7 +91,7 @@ class Message {
             return value.toStructured();
         }
         if (Object.getPrototypeOf(value) === Object.prototype) {
-            const displayKeys = ['name', 'argType', 'role', 'code', 'label', 'type', 'link'];
+            const displayKeys = ['name', 'argType', 'role', 'code', 'label', 'type', 'link', 'art'];
             return Object.fromEntries(
                 displayKeys
                     .filter((key) => Object.hasOwn(value, key))
@@ -102,7 +108,13 @@ class Message {
             if (arg.facedown) {
                 return 'a facedown card';
             }
-            return { code: arg.code, label: arg.name, type: arg.getType(), argType: 'card' };
+            return {
+                art: arg.getAltArt?.(),
+                code: arg.code,
+                label: arg.name,
+                type: arg.getType(),
+                argType: 'card'
+            };
         } else if (arg instanceof Spectator) {
             return { name: arg.name, argType: 'nonAvatarPlayer' };
         } else if (arg instanceof Message) {

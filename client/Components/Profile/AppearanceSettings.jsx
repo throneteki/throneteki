@@ -6,6 +6,7 @@ import RadioField, { RadioOption, tileClassName } from '../Site/RadioField';
 import { toast } from 'react-toastify';
 import Group from '../Site/Group';
 import HudSettings from './HudSettings';
+import SettingSwitch from '../Site/SettingSwitch';
 import SettingReveal from './SettingReveal';
 import { customBackgroundUrl } from '../../util';
 import { setUser } from '../../redux/reducers/auth';
@@ -123,6 +124,14 @@ const AppearanceSettings = ({ user, formProps }) => {
                         { value: 'light', label: 'Light' },
                         { value: 'system', label: 'Match my device' }
                     ]}
+                />
+            </Group>
+            <Group title='Cards'>
+                <SettingSwitch
+                    label='Show alternate art cards'
+                    hint="Yours and other players'. When off, you see the original artwork."
+                    isSelected={values.showAltArts}
+                    onValueChange={(value) => setFieldValue('showAltArts', value)}
                 />
             </Group>
             <HudSettings value={values.hud} onChange={(hud) => setFieldValue('hud', hud)} />

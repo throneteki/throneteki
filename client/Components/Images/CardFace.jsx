@@ -4,15 +4,19 @@ import { cardImageSrc } from '../../cardImageSrc';
 import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
+import { useShownArt } from '../Vault/useShowAltArts';
 
 const slowImageMs = 3000;
 
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
+// Alt art images that failed: the card shows its original art instead
+const failedArts = new Set();
 
 const CardFace = ({
     code,
+    art,
     type,
     orientation,
     className,
@@ -20,7 +24,10 @@ const CardFace = ({
     onLoad,
     onError
 }) => {
-    const src = cardImageSrc(code);
+    const shownArt = useShownArt(art);
+    const [, setArtFailures] = useState(0);
+    const altSrc = shownArt && !failedArts.has(shownArt) ? cardImageSrc(code, shownArt) : undefined;
+    const src = altSrc || cardImageSrc(code);
     const imageRef = useRef(null);
     const known = (image) => (loadedImages.has(image) ? 'loaded' : 'loading');
     const [status, setStatus] = useState(() => ({ src, value: known(src) }));
@@ -81,6 +88,12 @@ const CardFace = ({
                 }}
                 onError={(event) => {
                     loadedImages.delete(src);
+                    if (altSrc) {
+                        failedArts.add(shownArt);
+                        setArtFailures((count) => count + 1);
+                        return;
+                    }
+
                     setStatus({ src, value: 'error' });
                     onError && onError(event);
                 }}

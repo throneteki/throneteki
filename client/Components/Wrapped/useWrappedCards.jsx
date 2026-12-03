@@ -8,6 +8,7 @@ import '@fontsource/eb-garamond/600.css';
 import useStatsFormat from '../Stats/useStatsFormat';
 import { MinGamesForRates } from '../Stats/MonthlyStats';
 import { localHours } from './localHours';
+import { cardImageSrc } from '../../cardImageSrc';
 
 // Ranks are only worth boasting about in the top half
 const MaxRankShown = 50;
@@ -395,7 +396,7 @@ const useWrappedCards = (wrapped, username) => {
                             ...pairing.agendas
                                 .map(agendaCode)
                                 .filter(Boolean)
-                                .map((code) => `/img/cards/${code}.png`)
+                                .map((code) => cardImageSrc(code))
                         ]
                             .filter(Boolean)
                             .map((image) => (
@@ -445,7 +446,7 @@ const useWrappedCards = (wrapped, username) => {
                         alt={cardTitle(mvp.code)}
                         className='w-[54cqw] rounded-[3cqw] shadow-[0_3cqw_8cqw_rgba(42,31,20,0.5)]'
                         style={{ border: `1cqw solid ${Gold}` }}
-                        src={`/img/cards/${mvp.code}.png`}
+                        src={cardImageSrc(mvp.code)}
                     />
                     <Big size='text-[9cqw]'>{cardTitle(mvp.code)}</Big>
                     <Body>

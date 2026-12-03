@@ -285,6 +285,11 @@ cancel such as The Hand's Judgment.
   that player only, limited to cards they can see, so they know what it can affect before paying
   its costs (`previewCards`, filled by `Game.getTargetPreview`). Actions whose choices depend on an
   earlier choice, such as an opponent, show no preview.
+- **Alt art** is cosmetic and has no rules effect. The lobby attaches a player's chosen arts to
+  their deck (`deck.altArts`, card code to image id) when they select it, and `BaseCard.getAltArt`
+  gives a face-up card its **owner's** art, whoever controls it. Summaries, short summaries and
+  card fragments in messages carry it as `art`. The whole map is never sent: it would list what is
+  in the deck. See [vault-plan.md](vault-plan.md).
 - "Don't ask again this phase" is offered whenever a window involves a card the player could hold
   in a hidden zone. Until the next phase they get no fake waits but are still asked whenever they
   hold a response, so their opponents can tell when they do. Players accept that in exchange for

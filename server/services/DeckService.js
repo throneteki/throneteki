@@ -162,7 +162,7 @@ function eventIdExpression(index, eventId) {
     return `(SELECT id FROM events WHERE ${idColumn(eventId)} = $${index})`;
 }
 
-function deckCardCodes(deck) {
+export function deckCardCodes(deck) {
     const codeOf = (card) => (typeof card === 'object' ? card?.code : card);
     const countedCodes = (cardCounts = []) =>
         cardCounts.map((cardCount) => codeOf(cardCount.cardcode ?? cardCount.card));

@@ -21,12 +21,11 @@ import {
     useToggleDeckFavouriteMutation
 } from '../../redux/middleware/api';
 import { Checkbox } from '@heroui/react';
-import CardImage from '../Images/CardImage';
 
 import DeckStatus from './DeckStatus';
 import ConfirmDialog from '../Site/ConfirmDialog';
 import { toast } from 'react-toastify';
-import CardHoverable from '../Images/CardHoverable';
+import { OwnCardHoverable, OwnCardImage } from '../Vault/OwnCard';
 import FactionFilter from '../Table/FactionFilter';
 import { Constants } from '../../constants';
 import ImportDeckModal from './ImportDeckModal';
@@ -89,7 +88,7 @@ const DeckList = ({
                         </Checkbox.Content>
                     </Checkbox>
                 )}
-                <CardImage size='small' code={deck.faction.value} className='shrink-0' />
+                <OwnCardImage size='small' code={deck.faction.value} className='shrink-0' />
                 <div className='flex min-w-0 flex-1 flex-col gap-1'>
                     <span className='flex items-center gap-2 text-base text-ink'>
                         <button
@@ -173,9 +172,9 @@ const DeckList = ({
                             className='flex justify-center align-middle'
                             onPointerDown={(e) => e.stopPropagation()}
                         >
-                            <CardHoverable code={faction.value}>
-                                <CardImage size='small' code={faction.value} />
-                            </CardHoverable>
+                            <OwnCardHoverable code={faction.value}>
+                                <OwnCardImage size='small' code={faction.value} />
+                            </OwnCardHoverable>
                         </div>
                     );
                 },
@@ -213,9 +212,9 @@ const DeckList = ({
                             agendas.map((code) => {
                                 return (
                                     <div key={code} onPointerDown={(e) => e.stopPropagation()}>
-                                        <CardHoverable code={code}>
-                                            <CardImage size='small' code={code} />
-                                        </CardHoverable>
+                                        <OwnCardHoverable code={code}>
+                                            <OwnCardImage size='small' code={code} />
+                                        </OwnCardHoverable>
                                     </div>
                                 );
                             })

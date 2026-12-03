@@ -18,7 +18,7 @@ import {
 import { navigate } from '../../redux/reducers/navigation';
 import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
-import CardHoverable from '../Images/CardHoverable';
+import { OwnCardHoverable } from '../Vault/OwnCard';
 import FactionFilter from '../Table/FactionFilter';
 import CardTypeFilter from '../Table/CardTypeFilter';
 import ImportDeckModal from './ImportDeckModal';
@@ -175,7 +175,9 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
                 accessorFn: (row) => row.label,
                 header: 'Name',
                 cell: (info) => (
-                    <CardHoverable code={info.row.original.code}>{info.getValue()}</CardHoverable>
+                    <OwnCardHoverable code={info.row.original.code}>
+                        {info.getValue()}
+                    </OwnCardHoverable>
                 ),
                 meta: {
                     colWidth: '70%',

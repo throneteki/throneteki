@@ -14,3 +14,10 @@ export const useVault = () => {
 };
 
 export const altArtImageSrc = (publicId) => `/img/alt-arts/${publicId}.png`;
+
+// The art the logged-in player uses for a card, for screens outside games such as their decks
+export const useOwnArt = (code) => {
+    const { owned } = useVault();
+
+    return owned.find((art) => art.inUse && art.cardCode === code)?.publicId;
+};

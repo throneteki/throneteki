@@ -83,6 +83,8 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-03 | The badge and pop-up read the player's Vault from the server, not a count in the login token, which would go stale. The lobby tells a connected player to reload it when an art is sent.                                          |
 | 2026-12-03 | The redeem pop-up never opens during a game; the badge shows instead. "Later" hides it until a new art arrives or the next visit.                                                                                                 |
 | 2026-12-03 | Grant emails are sent in the background after the grant is saved, so sending to many players doesn't hold up the admin.                                                                                                           |
+| 2026-12-03 | A game gets only the arts for the deck's own cards and faction, looked up when the deck is chosen.                                                                                                                                |
+| 2026-12-03 | Cards that are face up but facedown-placed (such as a facedown attachment seen by its owner) carry no art; the board shows a card back for them anyway.                                                                           |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
@@ -466,16 +468,19 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
 
 ### Phase 4: Display
 
-- [ ] `deck.altArts` on deck selection (both paths); `Player.altArts`
-- [ ] `art` in `getSummary` (face-up only), `getShortSummary` and `Message.js` fragments
-- [ ] Engine spec:
+- [x] `deck.altArts` on deck selection (both paths); `Player.altArts`
+- [x] `art` in `getSummary` (face-up only), `getShortSummary` and `Message.js` fragments
+- [x] Engine spec (`test/server/AltArtSummaries.spec.js`):
     - `art` only on face-up cards
     - absent on facedown cards and on cards hidden from the viewer
     - kept by the owner under another player's control
     - no `altArts` in player state
-- [ ] `cardImageSrc(code, art)`, pass-through components, fallback to the original, hover star
-- [ ] Hand-built image URLs moved to `cardImageSrc`
-- [ ] `showAltArts` setting, default, whitelist and Appearance switch
+- [x] `cardImageSrc(code, art)`, pass-through components (board, hover, prompts, chat, targets,
+      plot and faction overlays, dragged cards), fallback to the original, hover star
+- [x] Hand-built image URLs moved to `cardImageSrc` (only `CardHoverPreview.jsx` and
+      `useWrappedCards.jsx` were left; the drafting files have since moved to `CardImage`). Deck
+      screens show the player's own arts (`OwnCardImage`, `OwnCardHoverable`).
+- [x] `showAltArts` setting, default, whitelist and Appearance switch (a new "Cards" group)
 
 ### Phase 5: Ops
 
@@ -513,4 +518,5 @@ None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a
 | 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                     |
 | 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                       |
 | 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                            |
+| 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                           |
 | 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes. |

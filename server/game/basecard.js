@@ -1009,6 +1009,10 @@ class BaseCard {
         return 'card';
     }
 
+    getAltArt() {
+        return this.facedown ? undefined : this.owner?.altArts?.[this.cardData.code];
+    }
+
     getShortSummary(isVisible = true) {
         if (!isVisible) {
             return {
@@ -1020,6 +1024,7 @@ class BaseCard {
             };
         }
         return {
+            art: this.getAltArt(),
             code: this.cardData.code,
             label: this.cardData.label,
             name: this.cardData.name,
@@ -1036,6 +1041,7 @@ class BaseCard {
 
         const selectingCards = !!activePlayer.promptState?.selectCard;
         let state = {
+            art: this.getAltArt(),
             canPlay: this.getCanPlayState(activePlayer),
             code: this.cardData.code,
             controlled: this.owner !== this.controller && this.getType() !== 'title',

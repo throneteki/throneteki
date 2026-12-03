@@ -293,12 +293,14 @@ const cardsOf = (player, toss) => {
         {
             id: `${name}:faction`,
             code: player.faction?.code || 'cardback',
+            art: player.faction?.art,
             type: 'faction',
             toss
         },
         ...agendasOf(player).map((agenda, index) => ({
             id: `${name}:${agenda.code}:${index}`,
             code: agenda.code,
+            art: agenda.art,
             type: 'agenda',
             toss: toss + agendaGap * (index + 1)
         }))
@@ -359,10 +361,20 @@ const PlayerCards = ({ player, out = false, scale, toss, fanRoom, shadow = true,
                     style={placeStyle(cards, place, fanGap)}
                 >
                     {toss === undefined ? (
-                        <CardImage code={card.code} type={card.type} className={look} />
+                        <CardImage
+                            code={card.code}
+                            art={card.art}
+                            type={card.type}
+                            className={look}
+                        />
                     ) : (
                         <Toss id={card.id} group={nameOf(player)} delay={card.toss}>
-                            <CardImage code={card.code} type={card.type} className={look} />
+                            <CardImage
+                                code={card.code}
+                                art={card.art}
+                                type={card.type}
+                                className={look}
+                            />
                         </Toss>
                     )}
                 </div>
@@ -1366,10 +1378,11 @@ const Relations = ({ player, live, me, delay }) => {
     );
 };
 const flipTime = 560;
-const FaceUp = ({ code, orientation, delay }) => (
+const FaceUp = ({ code, art, orientation, delay }) => (
     <div className='overlay-flip relative transform-3d' style={{ '--flip-delay': `${delay}ms` }}>
         <CardImage
             code={code}
+            art={art}
             orientation={orientation}
             className={classNames('backface-hidden', cardShadow)}
         />
@@ -1661,6 +1674,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                             >
                                 <FaceUp
                                     code={player.activePlot?.code}
+                                    art={player.activePlot?.art}
                                     orientation='horizontal'
                                     delay={flipOf(index)}
                                 />

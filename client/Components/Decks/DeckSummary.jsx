@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useGetCardsQuery } from '../../redux/middleware/api';
 import { sortBy } from 'underscore';
-import CardHoverable from '../Images/CardHoverable';
+import { OwnCardHoverable } from '../Vault/OwnCard';
 import classNames from 'classnames';
 import ThronesIcon from '../GameBoard/ThronesIcon';
 
@@ -59,7 +59,7 @@ const DeckSummary = ({ className, deck }) => {
             );
 
             const sortedCards = sortBy(cards, (card) => card.card.name).map((card, index) => (
-                <CardHoverable key={index} code={card.card.code} type={card.card.type}>
+                <OwnCardHoverable key={index} code={card.card.code} type={card.card.type}>
                     <div className='flex flex-row items-baseline gap-1.5 text-sm'>
                         <span className='w-4 shrink-0 text-right tabular-nums text-ink-dim'>
                             {card.count}
@@ -67,7 +67,7 @@ const DeckSummary = ({ className, deck }) => {
                         <ThronesIcon icon={type} color={card.card.faction} />
                         <span>{card.card.label}</span>
                     </div>
-                </CardHoverable>
+                </OwnCardHoverable>
             ));
 
             return (

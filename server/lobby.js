@@ -8,6 +8,7 @@ import GameRouter from './gamerouter.js';
 import ServiceFactory from './services/ServiceFactory.js';
 import User from './models/User.js';
 import { sortBy } from './Array.js';
+import { deckCardCodes } from './services/DeckService.js';
 
 const AltArtExpiryIntervalMs = 10 * 60 * 1000;
 
@@ -626,6 +627,7 @@ class Lobby {
                     true,
                     this.deckService
                 );
+                await this.attachLockedDeckAltArts(game, socket.user);
 
                 socket.joinChannel(game.id);
                 this.sendGameState(game);
@@ -660,6 +662,8 @@ class Lobby {
             socket.send('passworderror', message);
             return;
         }
+
+        await this.attachLockedDeckAltArts(game, socket.user);
 
         socket.joinChannel(game.id);
 
@@ -866,9 +870,30 @@ class Lobby {
             return;
         }
 
+        await this.attachAltArts(deck, socket.user);
         game.selectDeck(socket.user.username, deck);
 
         this.sendGameState(game);
+    }
+
+    // The arts are fixed when the deck is chosen, and travel with the deck to the game node
+    async attachAltArts(deck, user) {
+        const codes = [...new Set([...deckCardCodes(deck), deck.faction?.value].filter(Boolean))];
+
+        try {
+            deck.altArts = await this.altArtService.getArtsInUse(user._id, codes);
+        } catch (err) {
+            logger.error('Error loading alt arts for %s %s', user.username, err);
+            deck.altArts = {};
+        }
+    }
+
+    // Events with locked decks choose the deck as the player joins
+    async attachLockedDeckAltArts(game, user) {
+        const deck = game.players?.[user.username]?.deck;
+        if (deck && !deck.altArts) {
+            await this.attachAltArts(deck, user);
+        }
     }
 
     onConnectFailed(socket) {

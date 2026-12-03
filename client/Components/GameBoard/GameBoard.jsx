@@ -311,6 +311,7 @@ const GameBoard = () => {
                     {
                         uuid: detail.card.uuid,
                         code: under ? 'cardback' : detail.card.code || 'cardback',
+                        art: under ? undefined : detail.card.art,
                         orientation: under ? 'vertical' : rotated ? 'rotated' : detail.orientation,
                         rect,
                         scale: under ? undefined : detail.scale,
@@ -347,6 +348,7 @@ const GameBoard = () => {
                 {
                     uuid: detail.card.uuid,
                     code: detail.card.code || 'cardback',
+                    art: detail.card.art,
                     orientation: rotated ? 'rotated' : detail.orientation,
                     rect,
                     scale: detail.scale,
@@ -498,6 +500,7 @@ const GameBoard = () => {
                                     key={draggingDetail.card.uuid}
                                     uuid={draggingDetail.card.uuid}
                                     code={draggingDetail.card.code || 'cardback'}
+                                    art={draggingDetail.card.art}
                                     orientation={
                                         isRotated(draggingDetail.card, draggingDetail.orientation)
                                             ? 'rotated'
@@ -536,7 +539,11 @@ const GameBoard = () => {
                                 dragGhost.target === 'underneath' ? '1' : String(elevation.carried)
                         }}
                     >
-                        <CardImage code={dragGhost.code} orientation={dragGhost.orientation} />
+                        <CardImage
+                            code={dragGhost.code}
+                            art={dragGhost.art}
+                            orientation={dragGhost.orientation}
+                        />
                     </div>,
                     document.body
                 )}

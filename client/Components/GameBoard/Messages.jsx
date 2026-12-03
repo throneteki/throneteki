@@ -171,7 +171,9 @@ const formatMessageText = (message, compact) => {
         } else if (fragment.code && fragment.label) {
             messages.push(
                 <span key={index++} className='cursor-pointer text-gold hover:text-ink'>
-                    <CardHoverable code={fragment.code}>{fragment.label}</CardHoverable>
+                    <CardHoverable code={fragment.code} art={fragment.art}>
+                        {fragment.label}
+                    </CardHoverable>
                 </span>
             );
         } else if (isChatFragment(fragment)) {
