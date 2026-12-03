@@ -18,6 +18,7 @@ import {
     cardNameOf,
     cardTypeOf,
     errorMessage,
+    failureMessage,
     isLandscape
 } from '../../Components/Vault/vaultFormat';
 import {
@@ -161,7 +162,7 @@ const ArtEditor = ({ art, onDone }) => {
             toast.success(art ? 'Art saved' : 'Art saved as a draft. Activate it to send it.');
             onDone();
         } catch (err) {
-            toast.error(errorMessage(err, 'The art could not be saved'));
+            toast.error(failureMessage('save the art', err));
         }
     };
 

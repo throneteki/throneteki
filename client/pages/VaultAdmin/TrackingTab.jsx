@@ -16,7 +16,7 @@ import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
 import {
     ArtStatusLabels,
     artLabel,
-    errorMessage,
+    failureMessage,
     formatDay,
     grantMethod,
     grantStatus
@@ -50,10 +50,14 @@ const RevokeDialog = ({ grant, art, onClose }) => {
     const onRevoke = async () => {
         try {
             await revoke({ id: grant._id, reason: reason.trim() }).unwrap();
-            toast.success('Revoked');
+            toast.success(
+                grant.username
+                    ? `Art revoked from ${grant.username}`
+                    : `Code ··${grant.codeHint} revoked`
+            );
             onClose();
         } catch (err) {
-            toast.error(errorMessage(err, 'It could not be revoked'));
+            toast.error(failureMessage('revoke the art', err));
         }
     };
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import { toast } from 'react-toastify';
 
@@ -8,7 +8,7 @@ import Notice from '../../Components/Site/Notice';
 import PendingButton from '../../Components/Site/PendingButton';
 import RadioField from '../../Components/Site/RadioField';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
-import { artLabel, endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
+import { artLabel, endOfDayIso, failureMessage } from '../../Components/Vault/vaultFormat';
 import { downloadBlob } from '../../util';
 import SearchPickerField from './SearchPickerField';
 import {
@@ -48,12 +48,35 @@ const CodesResult = ({ codes, art, onClose }) => {
         );
     };
 
+    const codesRef = useRef();
+
+    // The clipboard API only exists on HTTPS pages and localhost. Without it, copy the codes
+    // selected in place: the dialog keeps focus inside itself, so they can't be copied from a
+    // field added elsewhere.
+    const copyBySelecting = () => {
+        window.getSelection().selectAllChildren(codesRef.current);
+        try {
+            return document.execCommand('copy');
+        } catch {
+            return false;
+        }
+    };
+
     const copyAll = async () => {
+        let copied;
         try {
             await navigator.clipboard.writeText(codes.join('\n'));
-            toast.success('Codes copied');
+            copied = true;
         } catch {
-            toast.error('The codes could not be copied. Download them instead.');
+            copied = copyBySelecting();
+        }
+
+        if (copied) {
+            toast.success(codes.length === 1 ? 'Code copied' : `${codes.length} codes copied`);
+        } else {
+            toast.error(
+                'Couldn’t copy the codes. They’re selected: press Ctrl+C, or download them.'
+            );
         }
     };
 
@@ -81,7 +104,10 @@ const CodesResult = ({ codes, art, onClose }) => {
                 These codes are shown once. Copy or download them now: after you close this, only
                 their last four characters can be seen.
             </Notice>
-            <pre className='mt-3 max-h-72 overflow-auto rounded bg-well p-3 font-mono text-sm leading-7 text-ink'>
+            <pre
+                ref={codesRef}
+                className='mt-3 max-h-72 overflow-auto rounded bg-well p-3 font-mono text-sm leading-7 text-ink'
+            >
                 {codes.join('\n')}
             </pre>
         </Dialog>
@@ -136,7 +162,7 @@ const SendTab = () => {
             }).unwrap();
             setReview(result);
         } catch (err) {
-            toast.error(errorMessage(err, 'The usernames could not be checked'));
+            toast.error(failureMessage('check the usernames', err));
         }
     };
 
@@ -148,13 +174,17 @@ const SendTab = () => {
                 expiresAt: endOfDayIso(expires),
                 note: note.trim()
             }).unwrap();
+            const players = (count) => (count === 1 ? '1 player' : `${count} players`);
+            const skipped = result.alreadyHave.length;
             toast.success(
-                `Sent to ${result.sent.length} ${result.sent.length === 1 ? 'player' : 'players'}`
+                skipped > 0
+                    ? `Art sent to ${players(result.sent.length)}. ${players(skipped)} already had it.`
+                    : `Art sent to ${players(result.sent.length)}`
             );
             setReview(undefined);
             setUsernames('');
         } catch (err) {
-            toast.error(errorMessage(err, 'The art could not be sent'));
+            toast.error(failureMessage('send the art', err));
         }
     };
 
@@ -170,7 +200,7 @@ const SendTab = () => {
             setCodes(result.codes);
             setLockedUsername('');
         } catch (err) {
-            toast.error(errorMessage(err, 'The codes could not be generated'));
+            toast.error(failureMessage('generate the codes', err));
         }
     };
 

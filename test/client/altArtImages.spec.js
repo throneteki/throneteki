@@ -2,6 +2,7 @@ import { cardImageSrc } from '../../client/cardImageSrc';
 import { cardHoverStore } from '../../client/Components/Images/cardHoverStore';
 import {
     artCardItems,
+    failureMessage,
     grantMethod,
     grantStatus,
     MatchLimit,
@@ -97,6 +98,16 @@ describe('alt art on the client', function () {
 
         expect(matchItems(items, 'g')).toEqual([]);
         expect(matchItems(items, 'guard')).toHaveLength(MatchLimit);
+    });
+
+    it('should name the failed action, then give the reason or a nudge to try again', function () {
+        expect(
+            failureMessage('save the art', { data: { message: 'That card does not exist' } })
+        ).toBe('Couldn’t save the art. That card does not exist.');
+        expect(failureMessage('send the art', 'Too many requests.')).toBe(
+            'Couldn’t send the art. Too many requests.'
+        );
+        expect(failureMessage('revoke the art', {})).toBe('Couldn’t revoke the art. Try again.');
     });
 
     it('should name how each grant was sent and where it stands', function () {

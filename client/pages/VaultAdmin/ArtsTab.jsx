@@ -13,7 +13,7 @@ import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
-import { ArtStatusLabels, errorMessage, isLandscape } from '../../Components/Vault/vaultFormat';
+import { ArtStatusLabels, failureMessage, isLandscape } from '../../Components/Vault/vaultFormat';
 import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
 import ArtEditor from './ArtEditor';
@@ -138,10 +138,12 @@ const ArtsTab = ({ editing, onEdit }) => {
             toast.success(
                 action === 'activate'
                     ? 'Art activated. It can now be sent.'
-                    : 'Art retired. Tick Retired to see it.'
+                    : 'Art retired. Owners keep it; tick Retired to find it.'
             );
         } catch (err) {
-            toast.error(errorMessage(err, 'The art could not be changed'));
+            toast.error(
+                failureMessage(action === 'activate' ? 'activate the art' : 'retire the art', err)
+            );
         }
     };
 

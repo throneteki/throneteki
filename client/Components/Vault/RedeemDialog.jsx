@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import Dialog from '../Site/Dialog';
 import Field from '../Site/Field';
 import PendingButton from '../Site/PendingButton';
-import { errorMessage, formatDay, isLandscape } from './vaultFormat';
+import { errorMessage, failureMessage, formatDay, isLandscape } from './vaultFormat';
 import { altArtImageSrc } from './useVault';
 import {
     useRedeemAltArtCodeMutation,
@@ -51,7 +51,7 @@ const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
         try {
             setRedeemed(await redeemGrant({ username, id: current._id }).unwrap());
         } catch (err) {
-            toast.error(errorMessage(err, 'The art could not be redeemed'));
+            toast.error(failureMessage('redeem the art', err));
         }
     };
 

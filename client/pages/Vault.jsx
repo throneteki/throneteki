@@ -17,7 +17,7 @@ import PendingButton from '../Components/Site/PendingButton';
 import RedeemDialog from '../Components/Vault/RedeemDialog';
 import VaultBadge from '../Components/Vault/VaultBadge';
 import { altArtImageSrc, useVault } from '../Components/Vault/useVault';
-import { errorMessage, isLandscape } from '../Components/Vault/vaultFormat';
+import { failureMessage, isLandscape } from '../Components/Vault/vaultFormat';
 import { cardImageSrc } from '../cardImageSrc';
 import { Constants } from '../constants';
 import { useSetAltArtInUseMutation } from '../redux/middleware/api';
@@ -94,10 +94,10 @@ const Picker = ({ group, username, onClose }) => {
     const save = async () => {
         try {
             await setInUse({ username, cardCode: group.cardCode, grantId: choice }).unwrap();
-            toast.success('Saved. It applies from your next game.');
+            toast.success('Art changed. It shows from your next game.');
             onClose();
         } catch (err) {
-            toast.error(errorMessage(err, 'The art could not be changed'));
+            toast.error(failureMessage('change the art', err));
         }
     };
 

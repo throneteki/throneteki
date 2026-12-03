@@ -6,6 +6,15 @@ export const ArtStatusLabels = { draft: 'Draft', active: 'Active', retired: 'Ret
 export const errorMessage = (err, fallback) =>
     err?.data?.message || (typeof err === 'string' ? err : err?.message) || fallback;
 
+const asSentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+// "Couldn't save the art." then the server's reason, or a nudge to try again
+export const failureMessage = (action, err) => {
+    const reason = errorMessage(err, '');
+
+    return `Couldn’t ${action}. ${reason ? asSentence(reason) : 'Try again.'}`;
+};
+
 export const formatDay = (timestamp) => (timestamp ? moment(timestamp).format('D MMM YYYY') : '');
 
 // A date input's day, as the last moment of that day in UTC
