@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Tabs } from '@heroui/react';
+import { Button, Tabs } from '@heroui/react';
 
 import AdminPage from '../AdminPage';
 import ArtsTab from './ArtsTab';
@@ -10,9 +10,15 @@ import TrackingTab from './TrackingTab';
 const VaultAdmin = () => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
     const canManage = !!permissions?.canManageAltArts;
+    const [tab, setTab] = useState(canManage ? 'arts' : 'send');
+    const [editing, setEditing] = useState();
 
     const tabs = [
-        canManage && { id: 'arts', label: 'Arts', panel: <ArtsTab /> },
+        canManage && {
+            id: 'arts',
+            label: 'Arts',
+            panel: <ArtsTab editing={editing} onEdit={setEditing} />
+        },
         { id: 'send', label: 'Send', panel: <SendTab /> },
         { id: 'tracking', label: 'Tracking', panel: <TrackingTab canRevoke={canManage} /> }
     ].filter(Boolean);
@@ -22,8 +28,19 @@ const VaultAdmin = () => {
             section='vault'
             title='Vault'
             description='Premium alternate art for single cards. Create an art, activate it, then send it to accounts or as single-use codes.'
+            actions={
+                tab === 'arts' && (
+                    <Button
+                        variant='primary'
+                        isDisabled={!!editing}
+                        onPress={() => setEditing('new')}
+                    >
+                        New art
+                    </Button>
+                )
+            }
         >
-            <Tabs>
+            <Tabs selectedKey={tab} onSelectionChange={setTab}>
                 <Tabs.ListContainer>
                     <Tabs.List aria-label='Vault'>
                         {tabs.map((tab) => (

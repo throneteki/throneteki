@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import Page from './Page';
@@ -10,7 +12,7 @@ import Field from '../Components/Site/Field';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
 import Pager from '../Components/Site/Pager';
-import FilterChips from '../Components/Vault/FilterChips';
+import FactionFilter from '../Components/Table/FactionFilter';
 import PendingButton from '../Components/Site/PendingButton';
 import RedeemDialog from '../Components/Vault/RedeemDialog';
 import VaultBadge from '../Components/Vault/VaultBadge';
@@ -44,14 +46,7 @@ const groupByCard = (owned) => {
 
 const TilesPerPage = 48;
 
-const FactionFilters = [
-    { id: '', label: 'All factions' },
-    ...Object.values(Constants.Factions).map((faction) => ({
-        id: faction.value,
-        label: faction.name.replace(/^House /, '')
-    })),
-    { id: 'neutral', label: 'Neutral' }
-];
+const FactionOptions = [...Constants.Factions, { name: 'Neutral', value: 'neutral' }];
 
 const Tile = ({ group, onOpen }) => {
     const inUse = group.arts.find((art) => art.inUse);
@@ -193,21 +188,23 @@ const Picker = ({ group, username, onClose }) => {
 
 const Vault = () => {
     const { owned, pending, username, isLoading, isError } = useVault();
-    const [faction, setFaction] = useState('');
+    const [factions, setFactions] = useState([]);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [picking, setPicking] = useState();
     const [redeeming, setRedeeming] = useState();
 
     const groups = useMemo(() => groupByCard(owned), [owned]);
-    const factionFilters = useMemo(() => {
+    const factionOptions = useMemo(() => {
         const owned = new Set(groups.map((group) => group.faction));
-        return FactionFilters.filter((option) => !option.id || owned.has(option.id));
+        return FactionOptions.filter((option) => owned.has(option.value));
     }, [groups]);
-    const shownFaction = factionFilters.some((option) => option.id === faction) ? faction : '';
+    const shownFactions = factions.filter((faction) =>
+        factionOptions.some((option) => option.value === faction)
+    );
     const shown = groups.filter(
         (group) =>
-            (!shownFaction || group.faction === shownFaction) &&
+            (shownFactions.length === 0 || shownFactions.includes(group.faction)) &&
             (!search.trim() || group.cardName?.toLowerCase().includes(search.trim().toLowerCase()))
     );
     const pickingGroup = picking && groups.find((group) => group.cardCode === picking);
@@ -215,7 +212,7 @@ const Vault = () => {
     const shownPage = Math.min(page, pageCount);
     const tiles = shown.slice((shownPage - 1) * TilesPerPage, shownPage * TilesPerPage);
 
-    useEffect(() => setPage(1), [shownFaction, search]);
+    useEffect(() => setPage(1), [factions, search]);
 
     let content;
     if (!username) {
@@ -236,23 +233,22 @@ const Vault = () => {
     } else {
         content = (
             <div className='flex flex-col gap-4'>
-                <div className='flex flex-col gap-3 sm:flex-row sm:items-end'>
-                    {factionFilters.length > 2 && (
-                        <FilterChips
-                            label='Faction'
-                            options={factionFilters}
-                            value={shownFaction}
-                            onChange={setFaction}
-                            className='-mx-5.5 overflow-x-auto px-5.5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'
-                        />
-                    )}
+                <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
                     <Field
                         aria-label='Search cards'
                         placeholder='Search cards'
-                        className='sm:ms-auto sm:w-56'
+                        className='w-full sm:w-64'
+                        startContent={<FontAwesomeIcon icon={faSearch} />}
                         value={search}
                         onValueChange={setSearch}
                     />
+                    {factionOptions.length > 1 && (
+                        <FactionFilter
+                            factions={factionOptions}
+                            filter={shownFactions}
+                            setFilter={setFactions}
+                        />
+                    )}
                 </div>
                 {shown.length === 0 ? (
                     <p className='py-6 text-center text-sm text-ink-dim'>No arts match.</p>

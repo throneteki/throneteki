@@ -27,12 +27,9 @@ const MaxCodeInputLength = 40;
 const GrantPageSize = 50;
 const ArtPageSize = 20;
 
-const ArtStatusFilters = {
-    current: ['draft', 'active'],
-    draft: ['draft'],
-    active: ['active'],
-    retired: ['retired']
-};
+const ArtStatuses = ['draft', 'active', 'retired'];
+const GrantStatuses = ['waiting', 'unused', 'redeemed', 'expired', 'revoked'];
+const GrantMethods = ['direct', 'code'];
 
 const RedeemFailure = 'Code not valid';
 const AlreadyOwned = 'You already have this art. The code is still unused.';
@@ -62,6 +59,17 @@ function requireId(req, res, next) {
     }
 
     next();
+}
+
+// A comma-separated list, keeping only the allowed values; none means no filter
+export function readList(value, allowed) {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+
+    const list = [...new Set(value.split(','))].filter((item) => allowed.includes(item));
+
+    return list.length > 0 && list.length < allowed.length ? list : undefined;
 }
 
 export function readSearch(value) {
@@ -200,7 +208,7 @@ export const init = function (server) {
         wrapAsync(async (req, res) => {
             const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
             const filters = {
-                statuses: ArtStatusFilters[req.query.status] ?? ArtStatusFilters.current,
+                statuses: readList(req.query.statuses, ArtStatuses),
                 search: readSearch(req.query.search)
             };
 
@@ -467,17 +475,13 @@ export const init = function (server) {
         requireSender,
         requireId,
         wrapAsync(async (req, res) => {
-            const status = ['waiting', 'unused', 'redeemed', 'expired', 'revoked'].includes(
-                req.query.status
-            )
-                ? req.query.status
-                : undefined;
-            const method = ['direct', 'code'].includes(req.query.method)
-                ? req.query.method
-                : undefined;
             const username = readSearch(req.query.username);
             const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-            const filters = { status, method, username };
+            const filters = {
+                statuses: readList(req.query.statuses, GrantStatuses),
+                methods: readList(req.query.methods, GrantMethods),
+                username
+            };
 
             const [grants, total] = await Promise.all([
                 altArtService.getGrants(req.params.id, filters, {

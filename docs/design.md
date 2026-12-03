@@ -239,8 +239,10 @@ a `title`: HeroUI's drops it.
 
 ### Fields
 
-`<Field>`, `<TextAreaField>`, `<SelectField>`, `<ComboField>` and `<RadioField>`, which put HeroUI's
-`TextField`, `Select`, `ComboBox` and `RadioGroup` together with a label above. The field is the `well`
+`<Field>`, `<TextAreaField>`, `<SelectField>`, `<ComboField>`, `<RadioField>` and
+`<CheckboxGroupField>`, which put HeroUI's `TextField`, `Select`, `ComboBox`, `RadioGroup` and
+`CheckboxGroup` together with a label above. A list's filters are a search field and checkbox
+groups on one row above it. The field is the `well`
 fill with a faint border, and the border turns `gold-line` while you type. Errors go under the field
 in `text-sm` `danger`.
 

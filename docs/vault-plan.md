@@ -359,8 +359,8 @@ Mock-ups are on the shared page.
 - **The grid:** owned arts in card-code order, showing card name only. The tile shows the art in use
   (or, if the original is chosen, the original with a quiet marker). A count badge shows when more
   than one art is owned for the card.
-- **Filters:** chips for the factions the player has arts in (hidden when there's only one), and
-  a card name search. Pages of 48 tiles.
+- **Filters:** a card name search and the deck list's faction icons, for the factions the player
+  has arts in (hidden when there's only one). Pages of 48 tiles.
 - **Picker:** clicking a tile opens the original next to each owned art for that card. Picking one
   only selects it; Save applies it and closes the picker, Cancel closes it unchanged.
 - **Redeem pop-up:**
@@ -377,8 +377,9 @@ its own input.
 
 - **Arts** (manage):
     - A list with a status chip on each art (**Draft**, Active or Retired) and counts, 20 to a
-      page. It shows active arts and drafts; retired arts are archived behind a Retired filter.
-      A search matches card names and occasions.
+      page. Above it, one row: a search across card names and occasions, and Draft, Active and
+      Retired checkboxes, with Draft and Active ticked. Retired arts are archived: hidden until
+      Retired is ticked. New art is in the page's actions, beside the title, on this tab.
     - The new and edit form has these fields:
         - Card (a search picker, without title cards). It lists the first 50 matches once two
           letters are typed, from the card data the client already caches.
@@ -537,6 +538,9 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 - **V4** (fixed): the Vault picker saved as soon as an art was clicked. It now has Save and Cancel.
 - **V5** (fixed): the art name is gone, replaced by an optional description, and For is renamed
   Occasion. The editor shows how players will see the art.
+- **V7** (fixed): space and consistency. Filters are checkboxes (Arts, Tracking) or the deck
+  list's faction icons (Vault page) on one row with the search, instead of custom chips; New art
+  moved into the page actions, as Add banner is.
 - **V6** (fixed): every list pages. Arts (20) and Tracking (50) page on the server, the Vault grid
   (48) in the browser; Send and Tracking pick an art from a light options list. Retired arts are
   archived: hidden from the Arts list unless the Retired filter is chosen.
@@ -555,3 +559,4 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 | 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                      |
 | 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                    |
 | 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                 |
+| 2026-12-04 | Review V7: checkbox filters on one row, New art in the page actions, faction icons on the Vault page.                                                                                      |

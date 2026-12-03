@@ -3,6 +3,7 @@ import {
     canSend,
     parseArt,
     readExpiry,
+    readList,
     readSearch
 } from '../../../server/api/altArts.js';
 
@@ -48,6 +49,16 @@ describe('alt art requests', function () {
             140
         );
         expect(parseArt({ ...valid, description: 'x'.repeat(141) }).error).toMatch(/description/);
+    });
+
+    it('reads a list of allowed values, and treats none or all of them as no filter', function () {
+        const allowed = ['draft', 'active', 'retired'];
+
+        expect(readList('draft,active,draft', allowed)).toEqual(['draft', 'active']);
+        expect(readList('draft,bogus', allowed)).toEqual(['draft']);
+        expect(readList('bogus', allowed)).toBeUndefined();
+        expect(readList('retired,draft,active', allowed)).toBeUndefined();
+        expect(readList(['draft'], allowed)).toBeUndefined();
     });
 
     it('reads a search as trimmed text of at most 30 characters', function () {

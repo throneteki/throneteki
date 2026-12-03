@@ -12,7 +12,7 @@ import Notice from '../../Components/Site/Notice';
 import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
-import FilterChips from '../../Components/Vault/FilterChips';
+import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
 import { ArtStatusLabels, errorMessage, isLandscape } from '../../Components/Vault/vaultFormat';
 import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
@@ -20,12 +20,13 @@ import ArtEditor from './ArtEditor';
 
 const StatusTone = { draft: 'warning', active: 'success', retired: undefined };
 
-const StatusFilters = [
-    { id: 'current', label: 'Active and drafts' },
-    { id: 'draft', label: 'Drafts' },
-    { id: 'active', label: 'Active' },
-    { id: 'retired', label: 'Retired' }
+const StatusOptions = [
+    { value: 'draft', label: 'Draft' },
+    { value: 'active', label: 'Active' },
+    { value: 'retired', label: 'Retired' }
 ];
+
+const DefaultStatuses = ['draft', 'active'];
 
 export const ArtThumb = ({ art, className }) => (
     <img
@@ -41,8 +42,13 @@ export const ArtThumb = ({ art, className }) => (
     />
 );
 
-const ArtRow = ({ art, isLocked, pendingAction, onEdit, onAction }) => (
-    <li className='flex flex-col gap-3 border-b border-gold-hair py-3 sm:flex-row sm:items-center sm:gap-5'>
+const ArtRow = ({ art, isEditing, isLocked, pendingAction, onEdit, onAction }) => (
+    <li
+        className={classNames(
+            'flex flex-col gap-3 border-b border-gold-hair py-3 sm:flex-row sm:items-center sm:gap-5',
+            isEditing && '-mx-3 bg-gold/6 px-3'
+        )}
+    >
         <ArtThumb art={art} />
         <div className='min-w-0 flex-1'>
             <p className='flex flex-wrap items-center gap-2 text-ink'>
@@ -93,11 +99,10 @@ const ArtRow = ({ art, isLocked, pendingAction, onEdit, onAction }) => (
     </li>
 );
 
-const ArtsTab = () => {
-    const [status, setStatusFilter] = useState('current');
+const ArtsTab = ({ editing, onEdit }) => {
+    const [statuses, setStatuses] = useState(DefaultStatuses);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
-    const [editing, setEditing] = useState();
     const [retiring, setRetiring] = useState();
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
     const editorRef = useRef();
@@ -107,15 +112,11 @@ const ArtsTab = () => {
         isLoading: isListLoading,
         isFetching,
         isError
-    } = useGetAltArtsQuery({
-        status,
-        search: searched,
-        page
-    });
+    } = useGetAltArtsQuery({ statuses, search: searched, page });
     const arts = data?.arts ?? [];
     const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-    useEffect(() => setPage(1), [status, searched]);
+    useEffect(() => setPage(1), [statuses, searched]);
 
     useEffect(() => {
         if (page > pageCount) {
@@ -123,12 +124,13 @@ const ArtsTab = () => {
         }
     }, [page, pageCount]);
 
-    const startEditing = (art) => {
-        setEditing(art);
-        requestAnimationFrame(() =>
-            editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        );
-    };
+    const startEditing = (art) => onEdit(art);
+
+    useEffect(() => {
+        if (editing) {
+            editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }, [editing]);
 
     const changeStatus = async (art, action) => {
         try {
@@ -136,7 +138,7 @@ const ArtsTab = () => {
             toast.success(
                 action === 'activate'
                     ? 'Art activated. It can now be sent.'
-                    : 'Art retired. Find it under Retired.'
+                    : 'Art retired. Tick Retired to see it.'
             );
         } catch (err) {
             toast.error(errorMessage(err, 'The art could not be changed'));
@@ -145,48 +147,38 @@ const ArtsTab = () => {
 
     return (
         <div className='flex flex-col gap-6'>
-            <div className='flex justify-end'>
-                <Button
-                    variant='primary'
-                    isDisabled={!!editing}
-                    onPress={() => startEditing('new')}
-                >
-                    New art
-                </Button>
+            <div className='flex flex-wrap items-end gap-x-6 gap-y-3'>
+                <Field
+                    aria-label='Search arts'
+                    className='w-full sm:w-64'
+                    placeholder='Search cards and occasions'
+                    startContent={<FontAwesomeIcon icon={faSearch} />}
+                    value={search}
+                    onValueChange={setSearch}
+                />
+                <CheckboxGroupField
+                    label='Status'
+                    options={StatusOptions}
+                    value={statuses}
+                    onChange={setStatuses}
+                />
             </div>
             {editing && (
                 <div ref={editorRef} className='scroll-mt-4'>
                     <ArtEditor
                         key={editing === 'new' ? 'new' : editing._id}
                         art={editing === 'new' ? undefined : editing}
-                        onDone={() => setEditing(undefined)}
+                        onDone={() => onEdit(undefined)}
                     />
                 </div>
             )}
-            <div className='flex flex-col gap-2'>
-                <Field
-                    aria-label='Search arts'
-                    className='max-w-xs'
-                    placeholder='Search cards and occasions'
-                    startContent={<FontAwesomeIcon icon={faSearch} />}
-                    value={search}
-                    onValueChange={setSearch}
-                />
-                <FilterChips
-                    label='Status'
-                    className='flex-wrap'
-                    options={StatusFilters}
-                    value={status}
-                    onChange={setStatusFilter}
-                />
-            </div>
             {isListLoading ? (
                 <LoadingSpinner className='py-10' />
             ) : isError ? (
                 <Notice kind='error'>The alt arts couldn&apos;t be loaded.</Notice>
             ) : arts.length === 0 ? (
                 <p className='py-6 text-center text-sm text-ink-dim'>
-                    {searched || status !== 'current'
+                    {searched || statuses.join() !== DefaultStatuses.join()
                         ? 'No arts match.'
                         : 'No alt arts yet. Create one from an image URL, then activate it to send it.'}
                 </p>
@@ -201,6 +193,7 @@ const ArtsTab = () => {
                         <ArtRow
                             key={art._id}
                             art={art}
+                            isEditing={editing?._id === art._id}
                             isLocked={!!editing}
                             pendingAction={
                                 isLoading && originalArgs?.id === art._id
@@ -222,7 +215,7 @@ const ArtsTab = () => {
                 isOpen={!!retiring}
                 isDestructive
                 title='Retire this art?'
-                message="It can't be sent any more, and moves to the Retired filter. Players who own it keep it and can still use it."
+                message="It can't be sent any more, and it's hidden from this list until you tick Retired. Players who own it keep it and can still use it."
                 okLabel='Retire'
                 cancelLabel='Keep it active'
                 onOpenChange={(open) => !open && setRetiring(undefined)}

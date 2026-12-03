@@ -440,6 +440,15 @@ describe('Postgres AltArtService', function () {
             expect(await this.service.countGrants(art._id, { username: 'raven' })).toBe(1);
             expect(await this.service.countGrants(art._id, { username: '%' })).toBe(0);
             expect(await this.service.countGrants(art._id, { username: 'of_l' })).toBe(1);
+            expect(
+                await this.service.countGrants(art._id, { statuses: ['waiting', 'unused'] })
+            ).toBe(5);
+            expect(
+                await this.service.countGrants(art._id, {
+                    statuses: ['waiting', 'unused'],
+                    methods: ['code']
+                })
+            ).toBe(3);
         });
 
         it('should need a reason to revoke, and expire waiting grants', async function () {

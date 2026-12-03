@@ -26,6 +26,19 @@ export const MaxRecipientsPerRequest = 200;
 
 export class AltArtError extends Error {}
 
+const GrantStatusSql = {
+    waiting: "(g.status = 'pending' AND g.user_id IS NOT NULL)",
+    unused: "(g.status = 'pending' AND g.user_id IS NULL)",
+    redeemed: "g.status = 'redeemed'",
+    expired: "g.status = 'expired'",
+    revoked: "g.status = 'revoked'"
+};
+
+const GrantMethodSql = {
+    direct: 'g.code_hash IS NULL',
+    code: 'g.code_hash IS NOT NULL'
+};
+
 const likePattern = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 const ArtColumns = `a.id::text AS "_id", a.public_id AS "publicId", a.card_code AS "cardCode",
@@ -427,24 +440,18 @@ class AltArtService extends EventEmitter {
 
     // Tracking
 
-    grantFilter(artId, { status, method, username } = {}) {
+    grantFilter(artId, { status, statuses, method, methods, username } = {}) {
         const conditions = ['g.alt_art_id = $1'];
         const params = [artId];
+        const any = (sql, keys) => {
+            const parts = keys.map((key) => sql[key]).filter(Boolean);
+            if (parts.length > 0) {
+                conditions.push(`(${parts.join(' OR ')})`);
+            }
+        };
 
-        if (status === 'unused') {
-            conditions.push("g.status = 'pending' AND g.user_id IS NULL");
-        } else if (status === 'waiting') {
-            conditions.push("g.status = 'pending' AND g.user_id IS NOT NULL");
-        } else if (status) {
-            params.push(status);
-            conditions.push(`g.status = $${params.length}`);
-        }
-
-        if (method === 'code') {
-            conditions.push('g.code_hash IS NOT NULL');
-        } else if (method === 'direct') {
-            conditions.push('g.code_hash IS NULL');
-        }
+        any(GrantStatusSql, statuses ?? (status ? [status] : []));
+        any(GrantMethodSql, methods ?? (method ? [method] : []));
 
         if (username) {
             params.push(likePattern(username));

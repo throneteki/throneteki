@@ -12,7 +12,7 @@ import Notice from '../../Components/Site/Notice';
 import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
-import FilterChips from '../../Components/Vault/FilterChips';
+import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
 import {
     ArtStatusLabels,
     artLabel,
@@ -30,19 +30,17 @@ import {
 import { useDebounced } from '../../useDebounced';
 import SearchPickerField from './SearchPickerField';
 
-const StatusFilters = [
-    { id: '', label: 'All' },
-    { id: 'redeemed', label: 'Redeemed' },
-    { id: 'waiting', label: 'Waiting' },
-    { id: 'unused', label: 'Unused code' },
-    { id: 'expired', label: 'Expired' },
-    { id: 'revoked', label: 'Revoked' }
+const StatusOptions = [
+    { value: 'redeemed', label: 'Redeemed' },
+    { value: 'waiting', label: 'Waiting' },
+    { value: 'unused', label: 'Unused code' },
+    { value: 'expired', label: 'Expired' },
+    { value: 'revoked', label: 'Revoked' }
 ];
 
-const MethodFilters = [
-    { id: '', label: 'Any method' },
-    { id: 'direct', label: 'Direct' },
-    { id: 'code', label: 'Code' }
+const MethodOptions = [
+    { value: 'direct', label: 'Direct' },
+    { value: 'code', label: 'Code' }
 ];
 
 const RevokeDialog = ({ grant, art, onClose }) => {
@@ -164,21 +162,21 @@ const TrackingTab = ({ canRevoke }) => {
         [arts]
     );
     const [artId, setArtId] = useState(null);
-    const [status, setStatus] = useState('');
-    const [method, setMethod] = useState('');
+    const [statuses, setStatuses] = useState([]);
+    const [methods, setMethods] = useState([]);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [revoking, setRevoking] = useState();
     const username = useDebounced(search.trim(), 300);
     const { currentData: art } = useGetAltArtQuery(artId, { skip: !artId });
     const { data, isLoading, isFetching, isError } = useGetAltArtGrantsQuery(
-        { id: artId, status, method, username, page },
+        { id: artId, statuses, methods, username, page },
         { skip: !artId }
     );
     const grants = data?.grants;
     const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-    useEffect(() => setPage(1), [artId, status, method, username]);
+    useEffect(() => setPage(1), [artId, statuses, methods, username]);
 
     useEffect(() => {
         if (page > pageCount) {
@@ -212,7 +210,7 @@ const TrackingTab = ({ canRevoke }) => {
     } else if (!grants?.length) {
         content = (
             <p className='py-6 text-center text-sm text-ink-dim'>
-                {status || method || username
+                {statuses.length || methods.length || username
                     ? 'Nothing matches these filters.'
                     : 'This art hasn’t been sent yet. Send it from the Send tab.'}
             </p>
@@ -249,54 +247,56 @@ const TrackingTab = ({ canRevoke }) => {
 
     return (
         <div className='flex flex-col gap-4'>
-            <SearchPickerField
-                label='Art'
-                className='flex max-w-xl flex-col gap-1'
-                placeholder='Search cards and occasions'
-                items={artItems}
-                selectedKey={artId}
-                onSelectionChange={setArtId}
-            />
-            {art && (
-                <dl className='flex flex-wrap gap-x-6 gap-y-2'>
-                    {[
-                        ['sent', art.sent],
-                        ['redeemed', art.redeemed],
-                        ['waiting', art.waiting],
-                        ['unused codes', art.unusedCodes],
-                        ['revoked', art.revoked]
-                    ].map(([label, value]) => (
-                        <div key={label} className='flex flex-col'>
-                            <dd className='text-xl tabular-nums text-ink'>{value}</dd>
-                            <dt className='text-xs text-ink-faint'>{label}</dt>
-                        </div>
-                    ))}
-                </dl>
-            )}
-            <div className='flex flex-col gap-2'>
-                <Field
-                    aria-label='Search usernames'
-                    className='max-w-xs'
-                    placeholder='Search usernames'
-                    startContent={<FontAwesomeIcon icon={faSearch} />}
-                    value={search}
-                    onValueChange={setSearch}
+            <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
+                <SearchPickerField
+                    label='Art'
+                    className='flex w-full max-w-xl flex-col gap-1'
+                    placeholder='Search cards and occasions'
+                    items={artItems}
+                    selectedKey={artId}
+                    onSelectionChange={setArtId}
                 />
-                <FilterChips
-                    className='flex-wrap'
-                    label='Status'
-                    options={StatusFilters}
-                    value={status}
-                    onChange={setStatus}
-                />
-                <FilterChips
-                    className='flex-wrap'
-                    label='Method'
-                    options={MethodFilters}
-                    value={method}
-                    onChange={setMethod}
-                />
+                {art && (
+                    <dl className='flex flex-wrap gap-x-6 gap-y-2'>
+                        {[
+                            ['sent', art.sent],
+                            ['redeemed', art.redeemed],
+                            ['waiting', art.waiting],
+                            ['unused codes', art.unusedCodes],
+                            ['revoked', art.revoked]
+                        ].map(([label, value]) => (
+                            <div key={label} className='flex flex-col'>
+                                <dd className='text-xl tabular-nums text-ink'>{value}</dd>
+                                <dt className='text-xs text-ink-faint'>{label}</dt>
+                            </div>
+                        ))}
+                    </dl>
+                )}
             </div>
+            {artId && (
+                <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
+                    <Field
+                        aria-label='Search usernames'
+                        className='w-full sm:w-64'
+                        placeholder='Search usernames'
+                        startContent={<FontAwesomeIcon icon={faSearch} />}
+                        value={search}
+                        onValueChange={setSearch}
+                    />
+                    <CheckboxGroupField
+                        label='Status'
+                        options={StatusOptions}
+                        value={statuses}
+                        onChange={setStatuses}
+                    />
+                    <CheckboxGroupField
+                        label='Method'
+                        options={MethodOptions}
+                        value={methods}
+                        onChange={setMethods}
+                    />
+                </div>
+            )}
             {content}
             {revoking && (
                 <RevokeDialog grant={revoking} art={art} onClose={() => setRevoking(undefined)} />
