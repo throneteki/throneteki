@@ -18,6 +18,7 @@ import GameService from './GameService.js';
 import NewsService from './NewsService.js';
 import ProblemReportService from './ProblemReportService.js';
 import BannerService from './BannerService.js';
+import AltArtService from './AltArtService.js';
 
 let services = {};
 
@@ -141,6 +142,13 @@ const factory = {
         }
 
         return services.bannerService;
+    },
+    altArtService: (configService = factory.configService()) => {
+        if (!services.altArtService) {
+            services.altArtService = new AltArtService(configService);
+        }
+
+        return services.altArtService;
     },
     newsService: () => {
         if (!services.newsService) {

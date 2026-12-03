@@ -1,0 +1,398 @@
+import db, { resetDatabase } from '../helpers/database.js';
+import AltArtService, { AltArtError } from '../../../../server/services/AltArtService.js';
+
+describe('Postgres AltArtService', function () {
+    beforeEach(async function () {
+        await resetDatabase();
+
+        this.service = new AltArtService({ getValue: () => 'test-secret' });
+
+        await db.query(
+            `INSERT INTO cards (code, data) VALUES
+                ('01141', '{"name": "Jon Snow", "type": "character", "faction": "thenightswatch"}'),
+                ('01008', '{"name": "Wildfire Assault", "type": "plot", "faction": "neutral"}'),
+                ('01206', '{"name": "Master of Whispers", "type": "title", "faction": "neutral"}')`
+        );
+
+        const addUser = async (username, verified = true) =>
+            String(
+                (
+                    await db.query(
+                        'INSERT INTO users (username, email, verified) VALUES ($1, $2, $3) RETURNING id',
+                        [username, `${username}@example.com`, verified]
+                    )
+                )[0].id
+            );
+
+        this.admin = await addUser('Admin');
+        this.raven = await addUser('ravenmaster');
+        this.lady = await addUser('lady_of_lys');
+
+        this.addArt = async (overrides = {}) => {
+            const art = await this.service.createArt(
+                {
+                    cardCode: '01141',
+                    name: 'Winter Tour',
+                    artist: 'A. Painter',
+                    sourceUrl: 'https://example.com/jon.png',
+                    forText: 'Winter Tour 2025',
+                    ...overrides
+                },
+                this.admin
+            );
+
+            return overrides.draft ? art : this.service.setArtStatus(art._id, 'active', this.admin);
+        };
+
+        this.grantStatus = async (id) =>
+            (await db.query('SELECT status, in_use FROM alt_art_grants WHERE id = $1', [id]))[0];
+    });
+
+    describe('arts', function () {
+        it('should create a draft with a random public id and the card details', async function () {
+            const art = await this.addArt({ draft: true });
+
+            expect(art).toEqual(
+                expect.objectContaining({
+                    cardCode: '01141',
+                    cardName: 'Jon Snow',
+                    cardType: 'character',
+                    status: 'draft',
+                    forLabel: 'Winter Tour 2025',
+                    publicId: expect.stringMatching(/^[\w-]{22}$/)
+                })
+            );
+        });
+
+        it('should label an art with its event, and keep the label when the event is deleted', async function () {
+            const [event] = await db.query(
+                "INSERT INTO events (name) VALUES ('Worlds 2026') RETURNING id"
+            );
+            const art = await this.addArt({ forEventId: String(event.id), forText: undefined });
+
+            expect(art.forLabel).toBe('Worlds 2026');
+
+            await db.query("UPDATE events SET name = 'World Championship 2026'");
+            expect((await this.service.getArt(art._id)).forLabel).toBe('World Championship 2026');
+
+            await db.query('DELETE FROM events');
+            expect((await this.service.getArt(art._id)).forLabel).toBe('Worlds 2026');
+        });
+
+        it('should accept faction cards and refuse titles and unknown cards', async function () {
+            await expect(this.addArt({ cardCode: 'stark' })).resolves.toEqual(
+                expect.objectContaining({ cardType: 'faction' })
+            );
+            await expect(this.addArt({ cardCode: '01206' })).rejects.toThrow(AltArtError);
+            await expect(this.addArt({ cardCode: '99999' })).rejects.toThrow(AltArtError);
+        });
+
+        it('should not change the card once the art has been sent', async function () {
+            const art = await this.addArt();
+            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
+
+            await expect(
+                this.service.updateArt(
+                    art._id,
+                    { ...art, cardCode: '01008', forText: art.forLabel },
+                    this.admin
+                )
+            ).rejects.toThrow("The card can't change once the art has been sent");
+        });
+
+        it('should only send active arts', async function () {
+            const art = await this.addArt({ draft: true });
+
+            await expect(
+                this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin)
+            ).rejects.toThrow('Only active arts can be sent');
+
+            await this.service.setArtStatus(art._id, 'active', this.admin);
+            await this.service.setArtStatus(art._id, 'retired', this.admin);
+
+            await expect(this.service.generateCodes(art._id, 1, {}, this.admin)).rejects.toThrow(
+                'Only active arts can be sent'
+            );
+        });
+    });
+
+    describe('sending to accounts', function () {
+        it('should sort usernames into sent, not found and already have it', async function () {
+            const art = await this.addArt();
+            await this.service.sendToUsers(art._id, ['RavenMaster'], {}, this.admin);
+
+            const result = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster', 'lady_of_lys', 'nobody', ''],
+                { note: 'Top 8' },
+                this.admin
+            );
+
+            expect(result.sent.map((user) => user.username)).toEqual(['lady_of_lys']);
+            expect(result.notFound).toEqual(['nobody']);
+            expect(result.alreadyHave).toEqual(['ravenmaster']);
+        });
+
+        it('should list waiting direct grants for the player, but not codes locked to them', async function () {
+            const art = await this.addArt();
+            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
+            const other = await this.addArt({ cardCode: '01008' });
+            await this.service.generateCodes(
+                other._id,
+                1,
+                { lockedUsername: 'ravenmaster' },
+                this.admin
+            );
+
+            const collection = await this.service.getCollection(this.raven);
+
+            expect(collection.pending.map((grant) => grant.cardName)).toEqual(['Jon Snow']);
+            expect(await this.service.countPending(this.raven)).toBe(1);
+        });
+    });
+
+    describe('redeeming', function () {
+        it('should redeem a direct grant and put it in use', async function () {
+            const art = await this.addArt();
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster'],
+                {},
+                this.admin
+            );
+
+            const result = await this.service.redeemGrant(this.raven, sent[0].grantId);
+
+            expect(result.success).toBe(true);
+            expect(result.grant).toEqual(
+                expect.objectContaining({ status: 'redeemed', inUse: true })
+            );
+            expect(await this.service.getArtsInUse(this.raven, ['01141'])).toEqual({
+                '01141': art.publicId
+            });
+        });
+
+        it("should not redeem another player's grant", async function () {
+            const art = await this.addArt();
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster'],
+                {},
+                this.admin
+            );
+
+            expect(await this.service.redeemGrant(this.lady, sent[0].grantId)).toEqual({
+                success: false,
+                reason: 'locked'
+            });
+        });
+
+        it('should redeem a code once only, however it is typed', async function () {
+            const art = await this.addArt();
+            const [code] = await this.service.generateCodes(art._id, 1, {}, this.admin);
+
+            const typed = code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o');
+            expect((await this.service.redeemCode(this.raven, typed)).success).toBe(true);
+            expect(await this.service.redeemCode(this.lady, code)).toEqual({
+                success: false,
+                reason: 'locked'
+            });
+        });
+
+        it('should let only one of two players redeem a code at the same time', async function () {
+            const art = await this.addArt();
+            const [code] = await this.service.generateCodes(art._id, 1, {}, this.admin);
+
+            const results = await Promise.all([
+                this.service.redeemCode(this.raven, code),
+                this.service.redeemCode(this.lady, code)
+            ]);
+
+            expect(results.filter((result) => result.success)).toHaveLength(1);
+        });
+
+        it('should only let the locked account redeem a locked code', async function () {
+            const art = await this.addArt();
+            const [code] = await this.service.generateCodes(
+                art._id,
+                1,
+                { lockedUsername: 'lady_of_lys' },
+                this.admin
+            );
+
+            expect((await this.service.redeemCode(this.raven, code)).reason).toBe('locked');
+            expect((await this.service.redeemCode(this.lady, code)).success).toBe(true);
+        });
+
+        it('should refuse malformed, unknown, expired and revoked codes', async function () {
+            const art = await this.addArt();
+            const [expired, revoked] = await this.service.generateCodes(
+                art._id,
+                2,
+                { expiresAt: new Date(Date.now() + 60000) },
+                this.admin
+            );
+            await db.query(
+                "UPDATE alt_art_grants SET expires_at = now() - interval '1 minute' WHERE code_hint = $1",
+                [expired.slice(-4)]
+            );
+            const [row] = await db.query('SELECT id FROM alt_art_grants WHERE code_hint = $1', [
+                revoked.slice(-4)
+            ]);
+            await this.service.revokeGrant(row.id, 'Leaked', this.admin);
+
+            expect((await this.service.redeemCode(this.raven, 'not a code')).reason).toBe(
+                'malformed'
+            );
+            expect(
+                (await this.service.redeemCode(this.raven, '00000-00000-00000-00000')).reason
+            ).toBe('not_found');
+            expect((await this.service.redeemCode(this.raven, expired)).reason).toBe('expired');
+            expect((await this.service.redeemCode(this.raven, revoked)).reason).toBe('revoked');
+        });
+
+        it('should leave a code unused when the player already owns the art', async function () {
+            const art = await this.addArt();
+            const [first, second] = await this.service.generateCodes(art._id, 2, {}, this.admin);
+            await this.service.redeemCode(this.raven, first);
+
+            expect((await this.service.redeemCode(this.raven, second)).reason).toBe(
+                'already_owned'
+            );
+            expect((await this.service.redeemCode(this.lady, second)).success).toBe(true);
+        });
+
+        it('should redeem the direct grant instead when the player also has a code', async function () {
+            const art = await this.addArt();
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster'],
+                {},
+                this.admin
+            );
+            const [code] = await this.service.generateCodes(art._id, 1, {}, this.admin);
+
+            expect((await this.service.redeemCode(this.raven, code)).success).toBe(true);
+            expect((await this.grantStatus(sent[0].grantId)).status).toBe('redeemed');
+            expect((await this.service.redeemCode(this.lady, code)).success).toBe(true);
+        });
+    });
+
+    describe('arts in use', function () {
+        beforeEach(async function () {
+            this.winter = await this.addArt();
+            this.worlds = await this.addArt({ name: 'Worlds' });
+
+            for (const art of [this.winter, this.worlds]) {
+                const { sent } = await this.service.sendToUsers(
+                    art._id,
+                    ['ravenmaster'],
+                    {},
+                    this.admin
+                );
+                await this.service.redeemGrant(this.raven, sent[0].grantId);
+                art.grantId = sent[0].grantId;
+            }
+        });
+
+        it('should keep the first redeemed art in use, and switch on request', async function () {
+            expect(await this.service.getArtsInUse(this.raven, ['01141'])).toEqual({
+                '01141': this.winter.publicId
+            });
+
+            await this.service.setInUse(this.raven, '01141', this.worlds.grantId);
+
+            expect(await this.service.getArtsInUse(this.raven, ['01141'])).toEqual({
+                '01141': this.worlds.publicId
+            });
+        });
+
+        it('should go back to the original', async function () {
+            await this.service.setInUse(this.raven, '01141', null);
+
+            expect(await this.service.getArtsInUse(this.raven, ['01141'])).toEqual({});
+        });
+
+        it("should not use another player's art", async function () {
+            await expect(
+                this.service.setInUse(this.lady, '01141', this.worlds.grantId)
+            ).rejects.toThrow('You do not own that art');
+        });
+
+        it('should drop a revoked art from use, and only return the codes asked for', async function () {
+            await this.service.revokeGrant(this.winter.grantId, 'Sent in error', this.admin);
+
+            expect(await this.grantStatus(this.winter.grantId)).toEqual({
+                status: 'revoked',
+                in_use: false
+            });
+            expect(await this.service.getArtsInUse(this.raven, ['01008'])).toEqual({});
+        });
+
+        it('should keep a retired art in use', async function () {
+            await this.service.setArtStatus(this.winter._id, 'retired', this.admin);
+
+            expect(await this.service.getArtsInUse(this.raven, ['01141'])).toEqual({
+                '01141': this.winter.publicId
+            });
+        });
+    });
+
+    describe('tracking', function () {
+        it('should list grants with how they were sent and filter them', async function () {
+            const art = await this.addArt();
+            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
+            const [code] = await this.service.generateCodes(art._id, 2, {}, this.admin);
+            await this.service.redeemCode(this.lady, code);
+
+            const all = await this.service.getGrants(art._id);
+            expect(all).toHaveLength(3);
+            expect(
+                (await this.service.getGrants(art._id, { status: 'unused' })).map(
+                    (grant) => grant.viaCode
+                )
+            ).toEqual([true]);
+            expect(
+                (await this.service.getGrants(art._id, { status: 'waiting' })).map(
+                    (grant) => grant.username
+                )
+            ).toEqual(['ravenmaster']);
+            expect((await this.service.getGrants(art._id, { status: 'redeemed' }))[0]).toEqual(
+                expect.objectContaining({
+                    username: 'lady_of_lys',
+                    viaCode: true,
+                    codeHint: code.slice(-4),
+                    sentBy: 'Admin'
+                })
+            );
+
+            const [summary] = await this.service.getArts();
+            expect(summary).toEqual(
+                expect.objectContaining({
+                    sent: 3,
+                    redeemed: 1,
+                    waiting: 1,
+                    unusedCodes: 1,
+                    revoked: 0
+                })
+            );
+        });
+
+        it('should need a reason to revoke, and expire waiting grants', async function () {
+            const art = await this.addArt();
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster'],
+                { expiresAt: new Date(Date.now() + 60000) },
+                this.admin
+            );
+
+            await expect(
+                this.service.revokeGrant(sent[0].grantId, ' ', this.admin)
+            ).rejects.toThrow('A reason is needed to revoke an art');
+
+            expect(await this.service.expirePendingGrants(new Date(Date.now() + 120000))).toBe(1);
+            expect((await this.grantStatus(sent[0].grantId)).status).toBe('expired');
+        });
+    });
+});

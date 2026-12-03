@@ -22,7 +22,9 @@ export const Permissions = [
     'canManageEvents',
     'canManageBanlist',
     'canManageProblemReports',
-    'canManageBanners'
+    'canManageBanners',
+    'canManageAltArts',
+    'canSendAltArts'
 ];
 
 const DuplicateConstraints = { users_username_key: 'username', users_email_key: 'email' };

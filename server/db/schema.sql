@@ -83,6 +83,92 @@ ALTER TABLE public.abuse_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
 );
 
 --
+-- Name: alt_art_grants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.alt_art_grants (
+    id bigint NOT NULL,
+    alt_art_id bigint NOT NULL,
+    card_code text NOT NULL,
+    user_id bigint,
+    code_hash text,
+    code_hint text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    in_use boolean DEFAULT false NOT NULL,
+    sent_by bigint,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    email_sent_at timestamp with time zone,
+    expires_at timestamp with time zone,
+    redeemed_at timestamp with time zone,
+    revoked_by bigint,
+    revoked_at timestamp with time zone,
+    revoke_reason text,
+    note text,
+    updated_by bigint,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT alt_art_grants_code_hint_check CHECK (((code_hash IS NULL) = (code_hint IS NULL))),
+    CONSTRAINT alt_art_grants_in_use_check CHECK (((NOT in_use) OR (status = 'redeemed'::text))),
+    CONSTRAINT alt_art_grants_redeemed_check CHECK (((status = 'redeemed'::text) = ((redeemed_at IS NOT NULL) AND (revoked_at IS NULL)))),
+    CONSTRAINT alt_art_grants_redeemer_check CHECK (((redeemed_at IS NULL) OR (user_id IS NOT NULL))),
+    CONSTRAINT alt_art_grants_revoked_check CHECK (((status = 'revoked'::text) = ((revoked_at IS NOT NULL) AND (revoke_reason IS NOT NULL)))),
+    CONSTRAINT alt_art_grants_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'redeemed'::text, 'expired'::text, 'revoked'::text]))),
+    CONSTRAINT alt_art_grants_target_check CHECK (((user_id IS NOT NULL) OR (code_hash IS NOT NULL)))
+);
+
+--
+-- Name: alt_art_grants_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.alt_art_grants ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.alt_art_grants_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
+-- Name: alt_arts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.alt_arts (
+    id bigint NOT NULL,
+    public_id text NOT NULL,
+    card_code text NOT NULL,
+    name text NOT NULL,
+    artist text,
+    source_url text NOT NULL,
+    for_event_id bigint,
+    for_text text,
+    status text DEFAULT 'draft'::text NOT NULL,
+    width integer,
+    height integer,
+    image_fetched_at timestamp with time zone,
+    created_by bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by bigint,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    retired_at timestamp with time zone,
+    CONSTRAINT alt_arts_for_check CHECK (((for_event_id IS NULL) OR (for_text IS NOT NULL))),
+    CONSTRAINT alt_arts_retired_check CHECK (((status = 'retired'::text) = (retired_at IS NOT NULL))),
+    CONSTRAINT alt_arts_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'retired'::text])))
+);
+
+--
+-- Name: alt_arts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.alt_arts ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.alt_arts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: banlist; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -501,7 +587,7 @@ CREATE TABLE public.user_monthly_stats (
 CREATE TABLE public.user_permissions (
     user_id bigint NOT NULL,
     permission text NOT NULL,
-    CONSTRAINT user_permissions_permission_check CHECK ((permission = ANY (ARRAY['isAdmin'::text, 'isContributor'::text, 'isSupporter'::text, 'canEditNews'::text, 'canManageUsers'::text, 'canManagePermissions'::text, 'canManageGames'::text, 'canManageNodes'::text, 'canModerateChat'::text, 'canManageMotd'::text, 'canManageEvents'::text, 'canManageBanlist'::text, 'canManageProblemReports'::text, 'canManageBanners'::text])))
+    CONSTRAINT user_permissions_permission_check CHECK ((permission = ANY (ARRAY['isAdmin'::text, 'isContributor'::text, 'isSupporter'::text, 'canEditNews'::text, 'canManageUsers'::text, 'canManagePermissions'::text, 'canManageGames'::text, 'canManageNodes'::text, 'canModerateChat'::text, 'canManageMotd'::text, 'canManageEvents'::text, 'canManageBanlist'::text, 'canManageProblemReports'::text, 'canManageBanners'::text, 'canManageAltArts'::text, 'canSendAltArts'::text])))
 );
 
 --
@@ -608,6 +694,41 @@ ALTER TABLE ONLY public.abuse_events
 
 ALTER TABLE ONLY public.abuse_events
     ADD CONSTRAINT abuse_events_pkey PRIMARY KEY (id);
+
+--
+-- Name: alt_art_grants alt_art_grants_code_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_code_hash_key UNIQUE (code_hash);
+
+--
+-- Name: alt_art_grants alt_art_grants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_pkey PRIMARY KEY (id);
+
+--
+-- Name: alt_arts alt_arts_id_card_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_id_card_code_key UNIQUE (id, card_code);
+
+--
+-- Name: alt_arts alt_arts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_pkey PRIMARY KEY (id);
+
+--
+-- Name: alt_arts alt_arts_public_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_public_id_key UNIQUE (public_id);
 
 --
 -- Name: banlist banlist_ip_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -886,6 +1007,42 @@ CREATE INDEX abuse_events_user_id_idx ON public.abuse_events USING btree (user_i
 CREATE INDEX abuse_events_username_idx ON public.abuse_events USING btree (username);
 
 --
+-- Name: alt_art_grants_art_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX alt_art_grants_art_idx ON public.alt_art_grants USING btree (alt_art_id, status);
+
+--
+-- Name: alt_art_grants_expiry_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX alt_art_grants_expiry_idx ON public.alt_art_grants USING btree (expires_at) WHERE (status = 'pending'::text);
+
+--
+-- Name: alt_art_grants_in_use_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX alt_art_grants_in_use_idx ON public.alt_art_grants USING btree (user_id, card_code) WHERE in_use;
+
+--
+-- Name: alt_art_grants_live_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX alt_art_grants_live_idx ON public.alt_art_grants USING btree (alt_art_id, user_id) WHERE ((user_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'redeemed'::text])));
+
+--
+-- Name: alt_art_grants_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX alt_art_grants_user_idx ON public.alt_art_grants USING btree (user_id, status);
+
+--
+-- Name: alt_arts_card_code_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX alt_arts_card_code_idx ON public.alt_arts USING btree (card_code);
+
+--
 -- Name: banners_show_until_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1042,6 +1199,62 @@ ALTER TABLE ONLY public.abuse_blocks
 
 ALTER TABLE ONLY public.abuse_events
     ADD CONSTRAINT abuse_events_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_art_grants alt_art_grants_art_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_art_fkey FOREIGN KEY (alt_art_id, card_code) REFERENCES public.alt_arts(id, card_code) ON DELETE RESTRICT;
+
+--
+-- Name: alt_art_grants alt_art_grants_revoked_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_revoked_by_fkey FOREIGN KEY (revoked_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_art_grants alt_art_grants_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_art_grants alt_art_grants_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_art_grants alt_art_grants_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_art_grants
+    ADD CONSTRAINT alt_art_grants_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: alt_arts alt_arts_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_arts alt_arts_for_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_for_event_id_fkey FOREIGN KEY (for_event_id) REFERENCES public.events(id) ON DELETE SET NULL;
+
+--
+-- Name: alt_arts alt_arts_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alt_arts
+    ADD CONSTRAINT alt_arts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: banners banners_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

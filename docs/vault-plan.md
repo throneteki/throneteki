@@ -1,0 +1,500 @@
+# The Vault (alt-art cards): plan
+
+Premium alternate artwork for individual cards. Admins send an art to accounts, either directly or
+with single-use codes. Players redeem arts to their account and choose which art each card uses.
+Everyone at the table sees an owner's art, unless they have turned alt arts off for themselves.
+Players can't upload art, and an art can never move to another account.
+
+- **Mock-ups and diagrams:** [Alt-Art Cards Plan](https://claude.ai/artifact/T69mQTTbhkK5K2jECULccF)
+  (shared page). This document is the working reference; where they differ, this document wins.
+- **Names:** the UI calls the feature **Vault**. Code, tables and permissions say `altArt`
+  (`alt_arts`, `AltArtService`, `canManageAltArts`), so the UI name can change without a migration.
+
+## How to use this document
+
+- Read it before working on the feature, and again after each phase. Tick each item only when it is
+  built **and** checked, and list any gaps under the phase.
+- Record every decision in [Decisions](#decisions) with its date. When a decision replaces an older
+  one, strike out the old one (`~~…~~`) and say what replaced it.
+- Review concerns go in [Review notes](#review-notes) as V1, V2, …, each marked **fix now** or given
+  a phase.
+- Raise open questions with the user rather than guessing, and move each answer into Decisions.
+- Follow the repo guides: [docs/design.md](design.md) for every client screen,
+  [docs/database.md](database.md) for migrations, and CLAUDE.md for commits and branches. Don't
+  commit or open a pull request without asking.
+
+## Goals
+
+- Admins create an alt art for **one card code**, from an image URL. The server downloads and keeps
+  the image, the same way it keeps card images.
+- Admins send an art straight to accounts, or generate single-use codes (each can be locked to one
+  account). Both can expire.
+- Players are told by email and in the site, redeem the art, and pick which art each card uses
+  across all their decks.
+- Opponents and spectators see the owner's art on face-up cards. Any viewer can turn alt arts off for
+  what **they** see.
+- Sending is permission-gated. Each grant records who sent it, when it was sent, when it was
+  redeemed, and who revoked it and why.
+- Admins can see at a glance who has redeemed, who hasn't, and which codes are still unused, and can
+  revoke.
+
+## Not in this version
+
+- A different art per deck (a deck editor panel; it would need a `deck_alt_art_selections` table).
+- Grouping arts into bundles or campaigns.
+- Multi-use codes (one code for many accounts). This would split codes out of `alt_art_grants`.
+- A separate add-only audit log. For now the history lives on the grant rows (see Decisions).
+- Players uploading art, or trading or gifting arts.
+- Alt art for **title cards** (melee). Titles are shared game cards, not tied to one player's deck,
+  so whose art they show needs its own decision.
+
+## Decisions
+
+| Date       | Decision                                                                                                                                                                                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-25 | Everyone sees the owner's art; each viewer's **Show alternate art cards** setting (on by default) changes only what they see.                                                                                                     |
+| 2026-11-25 | Delivery is both direct grants to accounts and generated codes.                                                                                                                                                                   |
+| 2026-11-25 | Images come from a URL the admin gives (e.g. DigitalOcean Spaces). The server downloads the image once and serves it itself, like card images. No uploads.                                                                        |
+| 2026-11-25 | Two permissions: `canManageAltArts` and `canSendAltArts` (see [Permissions](#permissions)).                                                                                                                                       |
+| 2026-11-25 | An art is for **exactly one card code**. Redesigns and reprints with other codes need their own art. Faction cards (`stark`), agendas and plots are codes like any other. ~~Titles too.~~ Replaced 2026-12-03: no titles for now. |
+| 2026-11-25 | ~~Arts are grouped into campaigns.~~ Replaced 2026-11-26: no campaigns. Each art has a **For** field: a TiT event (a row in `events`, shown by its name) or free text.                                                            |
+| 2026-11-25 | ~~Global choice plus a per-deck override.~~ Replaced 2026-11-26: global choice only. Per-deck is under Not in this version.                                                                                                       |
+| 2026-11-25 | Admins can revoke, with a required reason. Unclaimed grants and codes can expire. A code can be locked to one account. Codes are single-use.                                                                                      |
+| 2026-11-26 | The feature is called **Vault** in the UI, for players and admins.                                                                                                                                                                |
+| 2026-11-26 | The Vault page is a grid of owned arts in card-code order, without showing codes. Redeeming is a pop-up shown only when something is waiting.                                                                                     |
+| 2026-11-26 | The hover preview shows a gold star in the corner for alt arts.                                                                                                                                                                   |
+| 2026-11-26 | A revoked art, or a change of art, applies from the player's next game.                                                                                                                                                           |
+| 2026-11-26 | Retiring an art stops new sends; owners keep it and can still use it.                                                                                                                                                             |
+| 2026-11-26 | Only `canManageAltArts` can revoke. `canSendAltArts` can send and view tracking.                                                                                                                                                  |
+| 2026-11-30 | Two new tables only: `alt_arts` and `alt_art_grants`. Codes are grant rows with a `code_hash`. The art in use is an `in_use` flag on the grant. No audit log table: the history is in the grant and art rows.                     |
+| 2026-11-30 | Failed code attempts are rate-limited, and written to the server log (user, IP, reason, never the code). They are not stored in the database, and not in `abuse_events`, which is for ban evasion.                                |
+| 2026-12-03 | No allowed-hosts list for image URLs. The admin form shows a preview of the image as soon as a URL is entered, or an error if it can't be found, reached or read. The server still refuses internal addresses.                    |
+| 2026-12-03 | The Image URL field is disabled until a card is chosen. The preview is landscape for plots and portrait for everything else.                                                                                                      |
+| 2026-12-03 | Title cards can't have alt art in this version (see Not in this version).                                                                                                                                                         |
+| 2026-12-03 | Arts that aren't activated yet show a **Draft** chip wherever arts are listed in admin, and can't be picked in Send.                                                                                                              |
+| 2026-12-03 | Redeeming a code for an art the player was also sent directly redeems the direct grant, and leaves the code unused for someone else.                                                                                              |
+| 2026-12-03 | Codes locked to an account don't appear in that player's redeem pop-up or badge count. Otherwise the code would be pointless; they redeem it by typing it.                                                                        |
+| 2026-12-03 | Every redeem failure is "Code not valid", except a valid code for an art the player already owns, which says so. The code stays unused.                                                                                           |
+| 2026-12-03 | Arts go draft → active → retired, one way only. An art can't be deleted once it has grants (`ON DELETE RESTRICT`).                                                                                                                |
+| 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
+| 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
+
+## Terms
+
+| Term    | Meaning                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------ |
+| Art     | One alternate artwork for one card code (`alt_arts` row).                                                          |
+| Grant   | One copy of an art: sent to an account, or waiting behind a code (`alt_art_grants` row).                           |
+| Code    | The secret a player types to redeem a grant that has a `code_hash`. Shown once when generated.                     |
+| Redeem  | The player accepts a grant. From then on they own the art.                                                         |
+| In use  | The owned art that player's copies of the card show. At most one per player per card; none means the original art. |
+| For     | What the art was made for: a TiT event's name, or free text. Shown to players as "For: …".                         |
+| Retired | An art that can't be sent any more. Owners keep it.                                                                |
+
+## Data model
+
+One migration, created with `npm run db:migrate:create`; then `npm run db:schema:dump`. Shape (final
+SQL is written in phase 1):
+
+```sql
+CREATE TABLE alt_arts (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    public_id text NOT NULL UNIQUE,              -- random, URL-safe; the image file name
+    card_code text NOT NULL,                     -- checked against cards / faction codes in code
+    name text NOT NULL,
+    artist text,
+    source_url text NOT NULL,
+    for_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
+    for_text text,                               -- free text, or a copy of the event's name
+    status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'retired')),
+    width integer, height integer,
+    image_fetched_at timestamptz,
+    created_by bigint REFERENCES users (id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_by bigint REFERENCES users (id) ON DELETE SET NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    retired_at timestamptz,
+    UNIQUE (id, card_code)                       -- lets grants copy card_code safely
+);
+
+CREATE TABLE alt_art_grants (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    alt_art_id bigint NOT NULL,
+    card_code text NOT NULL,
+    user_id bigint REFERENCES users (id) ON DELETE CASCADE,   -- empty = code not used yet
+    code_hash text UNIQUE,                                     -- empty = sent directly
+    code_hint text,                                            -- last 4 characters
+    status text NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'redeemed', 'expired', 'revoked')),
+    in_use boolean NOT NULL DEFAULT false,
+    sent_by bigint REFERENCES users (id) ON DELETE SET NULL,
+    sent_at timestamptz NOT NULL DEFAULT now(),
+    email_sent_at timestamptz,
+    expires_at timestamptz,
+    redeemed_at timestamptz,
+    revoked_by bigint REFERENCES users (id) ON DELETE SET NULL,
+    revoked_at timestamptz,
+    revoke_reason text,
+    note text,
+    updated_by bigint REFERENCES users (id) ON DELETE SET NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (alt_art_id, card_code) REFERENCES alt_arts (id, card_code),
+    CHECK (user_id IS NOT NULL OR code_hash IS NOT NULL),
+    CHECK (status <> 'redeemed' OR (user_id IS NOT NULL AND redeemed_at IS NOT NULL)),
+    CHECK (status <> 'revoked' OR (revoked_at IS NOT NULL AND revoke_reason IS NOT NULL)),
+    CHECK (NOT in_use OR status = 'redeemed')
+);
+
+-- One live grant per player per art
+CREATE UNIQUE INDEX ON alt_art_grants (alt_art_id, user_id)
+    WHERE user_id IS NOT NULL AND status IN ('pending', 'redeemed');
+-- At most one art in use per player per card
+CREATE UNIQUE INDEX ON alt_art_grants (user_id, card_code) WHERE in_use;
+CREATE INDEX ON alt_art_grants (user_id, status);
+CREATE INDEX ON alt_art_grants (alt_art_id, status);
+CREATE INDEX ON alt_art_grants (status, expires_at) WHERE status = 'pending';
+```
+
+How each kind of row looks:
+
+| Row                                  | `user_id` | `code_hash` | `status`   | `redeemed_at` |
+| ------------------------------------ | --------- | ----------- | ---------- | ------------- |
+| Sent to an account, not redeemed yet | set       | empty       | `pending`  | empty         |
+| Code not used yet                    | empty     | set         | `pending`  | empty         |
+| Code locked to a player              | set       | set         | `pending`  | empty         |
+| Redeemed                             | set       | either      | `redeemed` | set           |
+
+- **How it was sent** comes from `code_hash`: empty means Direct, set means Code (shown by
+  `code_hint`).
+- **Permissions** are added to the `Permissions` list in
+  [UserService.js](../server/services/UserService.js) and to the `user_permissions` CHECK constraint,
+  which the migration replaces (as `1794925856523_banners.sql` does).
+- A user deleted (including unverified accounts cleaned up by `UserService`) takes their grants with
+  them. Admin columns are set to null.
+- **For:** when an event is picked, `for_event_id` is set and its name is also copied into
+  `for_text`, so the label survives if the event is deleted. Players see the event's current name
+  while it exists.
+
+## Rules the server enforces
+
+- An art can be sent only while `active`. Drafts are invisible to players.
+- An art can't be created for a title card.
+- `card_code` can't change once any grant exists for the art. The image can be fetched again.
+- Sending directly skips usernames that already hold a live grant for that art, and reports them.
+- Redeeming a code, in one transaction, with the grant row locked (`SELECT … FOR UPDATE`):
+    1. find the row by `code_hash`;
+    2. check: `status = 'pending'`, not expired, the art is `active` or `retired`, and `user_id` is
+       empty or the caller;
+    3. check the caller doesn't already own the art (else the code stays unused and they're told they
+       already have it);
+    4. set `user_id`, `status = 'redeemed'`, `redeemed_at`; set `in_use` if the caller has no art in
+       use for that card.
+- Redeeming a direct grant is the same from step 2, for the caller's own grant id.
+- Every redeem failure tells the player only "Code not valid". The server log records the real
+  reason.
+- Redeeming needs a verified email.
+- Choosing an art: clear `in_use` on the caller's other grants for that `card_code`, then set it on
+  the chosen redeemed grant, in one transaction. "Original" clears them all.
+- Revoking sets `status = 'revoked'`, `in_use = false`, `revoked_by`, `revoked_at` and the reason.
+  Works on pending, redeemed and unused-code rows.
+- Pending grants past `expires_at` become `expired` (a lobby timer, plus a check at redeem time).
+- No endpoint ever changes `user_id` on a grant once it is set.
+
+## Codes
+
+- **Format:** 20 characters of Crockford base32 (about 100 random bits from `crypto.randomBytes`),
+  shown as `XXXXX-XXXXX-XXXXX-XXXXX`.
+- **Typing is forgiving:** case and dashes are ignored, and `O` is read as `0`, `I`/`L` as `1`.
+- **Storage:** only `HMAC-SHA256(hmacSecret, normalisedCode)` and the last 4 characters. The full
+  codes are returned once, in the generate response, for Copy and Download CSV.
+- **Limits:** at most 500 codes per request. A locked code is generated one at a time.
+- **Rate limits:** a new `altArtRedeemLimiter` in [rateLimits.js](../server/rateLimits.js), keyed by
+  user and by IP (about 10 failures per 15 minutes, counting failures only, as `loginUserLimiter`
+  does).
+
+## Images
+
+- **Any host:** there is no list of allowed hosts. The URL must be `http` or `https`.
+- **No internal addresses:** the server resolves the host and refuses loopback, private and
+  link-local addresses, and checks again on each redirect (at most 3). This keeps an admin URL from
+  reaching services inside our network.
+- **Limits:** a size cap (about 5 MB) and a timeout (about 10 seconds).
+- **Preview:** `POST /api/alt-arts/image-preview` with `{ url, cardCode }` runs the same download and
+  checks as saving, and returns the re-encoded image. It doesn't store anything. Errors are short
+  and specific:
+    - "No image at that address" (404 or other error status)
+    - "Couldn't reach that address" (DNS, connection, timeout or refused address)
+    - "That isn't an image we can read" (not PNG, JPEG or WebP)
+    - "That image is too large"
+- **Checks:** `readImageInfo` in [server/imageInfo.js](../server/imageInfo.js) checks type and size.
+  Jimp (as in
+  [CardgameDbImageSource.js](../server/scripts/fetchdata/CardgameDbImageSource.js)) re-encodes it to
+  PNG at card size: 304×419, or 419×304 for plots.
+- **Storage:** written to `altArts.imageDir` (default `public/img/alt-arts`) as
+  `<public_id>.png`. Served at `/img/alt-arts/` with the same caching as `/img/cards`
+  ([server.js](../server/server.js)) and by nginx in production.
+- **Fresh environments:** `fetchdata` gains `--alt-arts` to download every art again from
+  `source_url`.
+
+## Permissions
+
+| Action                                | `canManageAltArts` | `canSendAltArts` | Player      |
+| ------------------------------------- | ------------------ | ---------------- | ----------- |
+| Create, edit, activate or retire arts | ✓                  |                  |             |
+| Send to accounts, generate codes      | ✓                  | ✓                |             |
+| View tracking                         | ✓                  | ✓                |             |
+| Revoke                                | ✓                  |                  |             |
+| Redeem, choose arts                   |                    |                  | own account |
+
+Checked on every route with middleware like `requireBannerManager` in
+[banners.js](../server/api/banners.js). The client hides what the user can't do, but the server is
+the gate.
+
+## API
+
+New `server/api/altArts.js`, registered in `server/api/index.js`. Handlers use `wrapAsync`, and
+reply `{ success, data | message }`.
+
+| Method and path                                    | Who    | Does                                                     |
+| -------------------------------------------------- | ------ | -------------------------------------------------------- |
+| `GET /api/alt-arts`                                | send   | List arts with counts (sent, redeemed, waiting, unused)  |
+| `POST /api/alt-arts/image-preview`                 | manage | Fetch and check an image URL; return the preview         |
+| `POST /api/alt-arts`                               | manage | Create a draft from card code, URL, name, artist, For    |
+| `PUT /api/alt-arts/:id`                            | manage | Edit details; re-fetch the image if the URL changed      |
+| `POST /api/alt-arts/:id/activate` / `retire`       | manage | Change status                                            |
+| `POST /api/alt-arts/:id/grants/preview`            | send   | Sort usernames into found, not found, already has it     |
+| `POST /api/alt-arts/:id/grants`                    | send   | Send to accounts, with optional expiry and note          |
+| `POST /api/alt-arts/:id/codes`                     | send   | Generate codes; returns them once                        |
+| `GET /api/alt-arts/:id/grants`                     | send   | Tracking list with status and method filters             |
+| `POST /api/alt-art-grants/:id/revoke`              | manage | Revoke with a reason                                     |
+| `GET /api/account/:username/alt-arts`              | owner  | The player's owned and waiting arts                      |
+| `POST /api/account/:username/alt-arts/:id/redeem`  | owner  | Redeem a direct grant                                    |
+| `POST /api/account/:username/alt-arts/redeem-code` | owner  | Redeem a code (rate-limited)                             |
+| `PUT /api/account/:username/alt-arts/in-use`       | owner  | `{ cardCode, grantId \| null }`; null means the original |
+
+Owner routes use `checkAuth` from [account.js](../server/api/account.js).
+
+## Notifications
+
+- `getWireSafeDetails()` in [User.js](../server/models/User.js) gains `pendingAltArts` (a count of
+  the user's pending grants).
+- When arts are sent, connected recipients get a lobby socket message so the badge and pop-up
+  appear without reloading. **To check in phase 3:** how an API route reaches the lobby's sockets.
+- **Email:** a new `AltArtEmailService` with text and HTML bodies in the style of
+  [WrappedEmailService.js](../server/services/WrappedEmailService.js), sent with `EmailService`.
+  "You've received an alternate art for <card> (For: <event>)", linking to `/vault`. Sent only to
+  verified emails; it's transactional, so it ignores `email_updates`. Success sets `email_sent_at`.
+  A failed send is logged and doesn't stop the grant.
+- Codes are never emailed by the site. Admins hand them out.
+
+## Getting art into games
+
+- **When the art is worked out:** in `lobby.onSelectDeck` ([lobby.js](../server/lobby.js)) and the
+  locked-event path in `pendinggame.addPlayer` ([pendinggame.js](../server/pendinggame.js)), call
+  `AltArtService.getArtsInUse(userId)` and set `deck.altArts = { cardCode: publicId }`.
+    - It contains only the deck's cards: draw deck, plots, faction and agendas.
+    - Arts whose grant is revoked, or whose art is still a draft, are left out.
+- **On the game node:** `Player` keeps `this.altArts` from its deck.
+- **Card summaries:** `basecard.getSummary` adds `art: this.owner.altArts?.[code]` **only in the
+  face-up branch** ([basecard.js](../server/game/basecard.js)). Do the same in `getShortSummary`, and
+  for card fragments in `Message.js`, so prompts, chat and overlays carry it.
+- **Never in player state:** the `altArts` map is not added to `player.getState`, deck summaries or
+  the lobby game summary.
+- **Control:** a card controlled by another player keeps its **owner's** art.
+- **Titles:** never carry art in this version.
+- **Cosmetic only:** no `GameAction` and no rules effect. The engine docs don't need a change beyond a
+  note on what `art` is.
+
+## Client
+
+Follow [docs/design.md](design.md): tokens, ruled rows not boxes, standard switches and buttons.
+Mock-ups are on the shared page.
+
+### Rendering
+
+- `cardImageSrc(code, art)` in [cardImageSrc.js](../client/cardImageSrc.js) returns
+  `/img/alt-arts/<art>.png` when `art` is set and the viewer's `showAltArts` isn't off. Otherwise it
+  returns the original path.
+- **Pass `art` through** `CardFace`, `CardImage`, `CardHoverable`, `cardHoverStore`, `CardHover` and
+  `CardZoom`. On the board, `GameBoard/Card.jsx` passes `card.art`; in chat, `Messages.jsx` passes
+  `fragment.art`.
+- If an alt image fails to load, `CardFace` tries the original before `CardFallback`.
+- `CardHover` shows a gold star in a corner when the card has `art`.
+- **Use `cardImageSrc` everywhere.** These build card image URLs by hand:
+    - `Decks/CardHoverPreview.jsx`
+    - `Decks/DeckSummaryHeader.jsx`
+    - `Drafting/DraftCard.jsx`
+    - `Drafting/DraftingTable.jsx`
+    - `Wrapped/useWrappedCards.jsx`
+- **Outside games:** deck screens show the player's own in-use arts, from the collection data.
+
+### Appearance setting
+
+- `settings.showAltArts`, default `true`:
+    - a default in [server/settings.js](../server/settings.js);
+    - added to the `sanitizeSettings` whitelist in [account.js](../server/api/account.js);
+    - a switch in `Profile/AppearanceSettings.jsx`: "Show alternate art cards. Yours and other
+      players'. When off, you see the original artwork."
+- A small `useShowAltArts()` hook reads it.
+
+### Vault page (`/vault`)
+
+- **Opening it:** "Vault" in `ProfileMenu` ([menus.js](../client/menus.js)), with a gold count badge
+  when arts are waiting. The same badge shows on the avatar in `ProfileDropdown` and on the in-game
+  `BoardNavBar`.
+- **The grid:** owned arts in card-code order, showing card name only. The tile shows the art in use
+  (or, if the original is chosen, the original with a quiet marker). A count badge shows when more
+  than one art is owned for the card.
+- **Filters:** faction chips and a card name search.
+- **Picker:** clicking a tile opens the original next to each owned art for that card; picking one
+  saves it.
+- **Redeem pop-up:**
+    - It opens on login, or when an art is sent while the player is online, if anything is waiting.
+    - It shows the art, its name, For and expiry, with Redeem and Later.
+    - Later leaves the badge.
+    - "Redeem a code" in the Vault opens the same pop-up with one code field.
+- **Empty state:** "No alt arts yet", with a line on how arts are given out.
+
+### Admin (`/admin/vault`)
+
+The Admin menu entry is shown with either permission. The page has three tabs, and every field has
+its own input.
+
+- **Arts** (manage):
+    - A list with a status chip on each art (**Draft**, Active or Retired) and counts.
+    - The new and edit form has these fields:
+        - Card (a search picker, without title cards)
+        - Image URL, disabled until a card is chosen
+        - Art name
+        - Artist
+        - For: a TiT event / free text toggle, with an event picker or a text field
+    - The form's heading shows the same status chip, so a draft is obvious while editing.
+    - **Preview:** once a URL is entered (after a short pause in typing), the server's preview
+      shows beside the original card, at the same size. Both are landscape for plots and portrait
+      otherwise. While it loads a placeholder shows; on failure the field shows the error under it
+      and Save is disabled.
+    - Buttons: Save draft, Activate and Retire.
+- **Send** (send):
+    - Pick the art (active arts only; drafts and retired arts aren't listed), then a method toggle: Add to accounts or Generate codes.
+    - **Accounts:**
+        - Fields: Usernames (one per line), Expires and Note.
+        - "Review and send" shows found, not found and already has it.
+    - **Codes:**
+        - Fields: How many, Expires, and Lock to username (only when How many is 1).
+        - A result screen shows the codes once, with Copy and Download CSV, and a warning that they
+          can't be shown again.
+- **Tracking** (send; Revoke for manage):
+    - Pick the art. Totals: sent, redeemed, waiting, unused codes, revoked.
+    - Filter chips by status and method.
+    - Rows: player (or "Not claimed"), a How chip (Direct / Code ··XXXX / locked), a Status chip,
+      Sent, Redeemed, and Revoke.
+    - Revoke opens a dialog with a required reason.
+
+Routes in [routes.jsx](../client/routes.jsx) with `permission`. RTK Query endpoints in
+[redux/middleware/api.js](../client/redux/middleware/api.js). Admin permission toggles in
+[UserAdmin.jsx](../client/pages/UserAdmin.jsx).
+
+## Phases
+
+The work is on the `feature/vault` branch. Whether each phase gets its own pull request is still to be decided.
+
+### Phase 1: Foundations
+
+- [x] Migration for both tables, indexes and the new permissions; `db:schema:dump`
+      (`1796295621174_vault-alt-arts.sql`; applied, reverted and applied again)
+- [x] `canManageAltArts` and `canSendAltArts` in `Permissions` and `UserAdmin.jsx` (shown as
+      "Vault" and "Vault sending")
+- [x] `AltArtService` (registered in `ServiceFactory`) with these methods:
+    - art create, edit, activate and retire
+    - send to accounts, generate codes
+    - redeem a grant, redeem a code
+    - set in use, revoke, expire
+    - tracking list, collection, `getArtsInUse`
+- [x] Code generation, normalising and hashing helpers (`server/altArtCodes.js`, with
+      `test/server/altArtCodes.spec.js`)
+- [x] DB specs (`test/server/db-integration`) for:
+    - a code redeemed once only, including two at the same time
+    - a locked code rejecting other users
+    - expired and revoked rows rejected
+    - one live grant per user per art
+    - one in use per card
+    - revoking clears in use
+    - `getArtsInUse` leaving out revoked arts and keeping retired ones (drafts can't be sent, so
+      they never have grants)
+    - also: titles and unknown cards refused, faction cards allowed, event labels surviving the
+      event's deletion, the card locked once sent, only active arts sent, tracking filters and
+      counts, expiry
+
+### Phase 2: Admin
+
+- [ ] Image import (internal addresses refused, redirects checked, size cap, timeout, re-encode,
+      write to `altArts.imageDir`) and the `altArts.imageDir` config key in `config/default.json5`
+- [ ] Image preview endpoint and its error messages
+- [ ] Admin API routes with permission middleware
+- [ ] `/admin/vault` Arts, Send and Tracking tabs, Admin menu entry, routes
+- [ ] Arts form: URL field disabled until a card is chosen; live preview in the card's orientation;
+      error under the field; Draft / Active / Retired chips; title cards left out of the picker
+- [ ] API specs for:
+    - a 403 for each permission combination
+    - image import refusing internal addresses (also after a redirect), big files and non-images
+    - creating an art for a title card refused
+    - the codes response being the only place codes appear
+
+### Phase 3: Player
+
+- [ ] Player API routes, `altArtRedeemLimiter`, verified-email check, generic failure message,
+      server log on failure
+- [ ] `pendingAltArts` on wire-safe details, live socket notice, expiry timer
+- [ ] `AltArtEmailService` and sending on grant
+- [ ] `/vault` grid, filters, picker, redeem pop-up, code entry, empty state
+- [ ] Badges on the profile menu, avatar and in-game navbar
+- [ ] Specs: rate limit trips; same message for every failure
+
+### Phase 4: Display
+
+- [ ] `deck.altArts` on deck selection (both paths); `Player.altArts`
+- [ ] `art` in `getSummary` (face-up only), `getShortSummary` and `Message.js` fragments
+- [ ] Engine spec:
+    - `art` only on face-up cards
+    - absent on facedown cards and on cards hidden from the viewer
+    - kept by the owner under another player's control
+    - no `altArts` in player state
+- [ ] `cardImageSrc(code, art)`, pass-through components, fallback to the original, hover star
+- [ ] Hand-built image URLs moved to `cardImageSrc`
+- [ ] `showAltArts` setting, default, whitelist and Appearance switch
+
+### Phase 5: Ops
+
+- [ ] `/img/alt-arts/` in nginx and the ingress, image directory on persistent storage
+- [ ] `fetchdata --alt-arts`
+- [ ] Production config: `altArts.imageDir`
+
+## Checking it end to end
+
+Run on a dev stack:
+
+1. As an admin, create an art: the URL field is locked until a card is picked; a bad URL shows an
+   error; a plot shows a landscape preview. Save it as a draft (Draft chip, not in Send), then
+   activate it.
+2. Send it to user B. Check the email log, B's badge, and the pop-up appearing live.
+3. B redeems it. The art is in use, and B starts a game with C.
+4. C sees B's art and the hover star. C turns alt arts off and sees the original.
+5. Generate a code locked to C. B can't redeem it; C can.
+6. Revoke B's grant. B's next game shows the original.
+7. Tracking shows each row with the right chips and dates.
+
+## Open questions
+
+- None right now. Add new ones here, and move each answer into Decisions.
+
+## Review notes
+
+None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
+
+## Progress log
+
+| Date       | Note                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                            |
+| 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                     |
+| 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes. |
