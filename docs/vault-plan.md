@@ -217,9 +217,9 @@ How each kind of row looks:
 - **Storage:** only `HMAC-SHA256(hmacSecret, normalisedCode)` and the last 4 characters. The full
   codes are returned once, in the generate response, for Copy and Download CSV.
 - **Limits:** at most 500 codes per request. A locked code is generated one at a time.
-- **Rate limits:** a new `altArtRedeemLimiter` in [rateLimits.js](../server/rateLimits.js), keyed by
-  user and by IP (about 10 failures per 15 minutes, counting failures only, as `loginUserLimiter`
-  does).
+- **Rate limits:** `altArtRedeemIpLimiter` (20 failures per 15 minutes) and
+  `altArtRedeemUserLimiter` (10) in [rateLimits.js](../server/rateLimits.js), counting failures
+  only, as `loginUserLimiter` does.
 
 ## Images
 
@@ -233,17 +233,17 @@ How each kind of row looks:
   and specific:
     - "No image at that address" (404 or other error status)
     - "Couldn't reach that address" (DNS, connection, timeout or refused address)
-    - "That isn't an image we can read" (not PNG, JPEG or WebP)
+    - "That isn't an image we can read. Use a PNG or JPEG" (the server can't read WebP)
     - "That image is too large"
 - **Checks:** `readImageInfo` in [server/imageInfo.js](../server/imageInfo.js) checks type and size.
   Jimp (as in
   [CardgameDbImageSource.js](../server/scripts/fetchdata/CardgameDbImageSource.js)) re-encodes it to
   PNG at card size: 304×419, or 419×304 for plots.
 - **Storage:** written to `altArts.imageDir` (default `public/img/alt-arts`) as
-  `<public_id>.png`. Served at `/img/alt-arts/` with the same caching as `/img/cards`
-  ([server.js](../server/server.js)) and by nginx in production.
-- **Fresh environments:** `fetchdata` gains `--alt-arts` to download every art again from
-  `source_url`.
+  `<public_id>.png`, a new name each time the image changes. Served by Express from `public/` in
+  development, and by nginx from the `throneteki-alt-arts` volume in production.
+- **Fresh environments:** `npm run fetch-alt-arts` downloads any missing image again from
+  `source_url`, under its existing name.
 
 ## Permissions
 
@@ -281,14 +281,14 @@ reply `{ success, data | message }`.
 | `POST /api/account/:username/alt-arts/redeem-code` | owner  | Redeem a code (rate-limited)                             |
 | `PUT /api/account/:username/alt-arts/in-use`       | owner  | `{ cardCode, grantId \| null }`; null means the original |
 
-Owner routes use `checkAuth` from [account.js](../server/api/account.js).
+Owner routes check that the logged-in user is the one in the path. Redeeming also needs a verified
+email.
 
 ## Notifications
 
-- `getWireSafeDetails()` in [User.js](../server/models/User.js) gains `pendingAltArts` (a count of
-  the user's pending grants).
-- When arts are sent, connected recipients get a lobby socket message so the badge and pop-up
-  appear without reloading. **To check in phase 3:** how an API route reaches the lobby's sockets.
+- The badge and pop-up read the player's Vault (`GET /api/account/:username/alt-arts`).
+- When arts are sent, `AltArtService` emits `altArtsSent`, and the lobby sends `altartspending` to
+  those players' sockets, so the client reloads its Vault and the badge and pop-up appear.
 - **Email:** a new `AltArtEmailService` with text and HTML bodies in the style of
   [WrappedEmailService.js](../server/services/WrappedEmailService.js), sent with `EmailService`.
   "You've received an alternate art for <card> (For: <event>)", linking to `/vault`. Sent only to
