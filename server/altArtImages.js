@@ -10,10 +10,12 @@ import { readImageInfo } from './imageInfo.js';
 
 export const PortraitSize = { width: 304, height: 419 };
 export const LandscapeSize = { width: 419, height: 304 };
-export const MaxImageBytes = 5 * 1024 * 1024;
+export const MaxImageBytes = 15 * 1024 * 1024;
 const MaxSourcePixels = 6000;
-const TimeoutMs = 10000;
-const MaxRedirects = 3;
+const TimeoutMs = 20000;
+const MaxRedirects = 5;
+// Some hosts refuse requests without a User-Agent; this one names no site or person
+const UserAgent = 'Mozilla/5.0 (compatible; ImageFetch/1.0)';
 const ReadableTypes = ['image/png', 'image/jpeg'];
 
 export class AltArtImageError extends Error {
@@ -25,11 +27,34 @@ export class AltArtImageError extends Error {
 
 export const ImageErrors = {
     badUrl: 'That isn’t a web address',
-    notFound: 'No image at that address',
+    notFound: 'Nothing at that address (404)',
+    refused: (status) =>
+        `The site refused the download (${status}). It may need you to be signed in.`,
+    rateLimited: 'The site is limiting downloads (429). Try again in a few minutes.',
+    siteError: (status) => `The site had an error (${status}). Try again later.`,
+    unexpected: (status) => `The site didn’t send the image (${status})`,
+    webPage:
+        'That address is a web page, not an image. Open the image itself and copy its address.',
     unreachable: 'Couldn’t reach that address',
     unreadable: 'That isn’t an image we can read. Use a PNG or JPEG',
-    tooLarge: 'That image is too large'
+    tooLarge: 'That image is too large. The limit is 15 MB and 6,000 pixels a side.'
 };
+
+export function statusError(status) {
+    if ([404, 410].includes(status)) {
+        return ImageErrors.notFound;
+    }
+
+    if ([401, 403].includes(status)) {
+        return ImageErrors.refused(status);
+    }
+
+    if (status === 429) {
+        return ImageErrors.rateLimited;
+    }
+
+    return status >= 500 ? ImageErrors.siteError(status) : ImageErrors.unexpected(status);
+}
 
 // BlockList counts every IPv4 address as inside the IPv4-mapped range, so mapped addresses are
 // checked on their own list, and only for IPv6
@@ -129,7 +154,10 @@ function request(url, signal, isBlocked) {
             {
                 lookup: safeLookup(isBlocked),
                 signal,
-                headers: { Accept: 'image/png,image/jpeg;q=0.9,*/*;q=0.1' }
+                headers: {
+                    Accept: 'image/png,image/jpeg;q=0.9,*/*;q=0.1',
+                    'User-Agent': UserAgent
+                }
             },
             resolve
         );
@@ -185,9 +213,14 @@ export async function fetchRemoteImage(
                 continue;
             }
 
-            if (res.statusCode !== 200) {
+            if (res.statusCode < 200 || res.statusCode >= 300) {
                 res.resume();
-                throw new AltArtImageError(ImageErrors.notFound);
+                throw new AltArtImageError(statusError(res.statusCode));
+            }
+
+            if (/^(text\/html|application\/xhtml)/i.test(res.headers['content-type'] ?? '')) {
+                res.resume();
+                throw new AltArtImageError(ImageErrors.webPage);
             }
 
             if (Number(res.headers['content-length']) > maxBytes) {
@@ -213,6 +246,10 @@ export function artSize(cardType) {
 // Re-encoding to a fresh PNG at card size drops anything else the file carried
 export async function prepareArtImage(buffer, cardType) {
     const info = readImageInfo(buffer);
+    if (!info && /^\s*</.test(buffer.subarray(0, 64).toString('latin1'))) {
+        throw new AltArtImageError(ImageErrors.webPage);
+    }
+
     if (!info || !ReadableTypes.includes(info.type)) {
         throw new AltArtImageError(ImageErrors.unreadable);
     }

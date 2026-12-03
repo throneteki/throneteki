@@ -215,7 +215,7 @@ const ArtEditor = ({ art, onDone }) => {
                             placeholder='https://'
                             description={
                                 fields.cardCode
-                                    ? 'A PNG or JPEG. It previews here before you save.'
+                                    ? 'A PNG or JPEG, up to 15 MB. It previews here before you save.'
                                     : 'Choose a card first'
                             }
                             value={fields.sourceUrl}

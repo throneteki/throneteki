@@ -44,6 +44,21 @@ describe('alt art images', function () {
             this.server = http.createServer((req, res) => {
                 const routes = {
                     '/art.png': () => res.writeHead(200).end(this.png),
+                    '/needs-agent.png': () =>
+                        req.headers['user-agent']
+                            ? res.writeHead(200).end(this.png)
+                            : res.writeHead(403).end(),
+                    '/created.png': () => res.writeHead(201).end(this.png),
+                    '/private.png': () => res.writeHead(403).end(),
+                    '/busy.png': () => res.writeHead(429).end(),
+                    '/broken.png': () => res.writeHead(503).end(),
+                    '/page': () =>
+                        res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>'),
+                    '/unlabelled-page': () => res.writeHead(200).end('  <!doctype html><html>'),
+                    '/hop4': () => res.writeHead(302, { Location: '/hop3' }).end(),
+                    '/hop3': () => res.writeHead(302, { Location: '/hop2' }).end(),
+                    '/hop2': () => res.writeHead(302, { Location: '/hop1' }).end(),
+                    '/hop1': () => res.writeHead(302, { Location: '/art.png' }).end(),
                     '/big.png': () => res.writeHead(200).end(Buffer.alloc(2048)),
                     '/to-art': () => res.writeHead(302, { Location: '/art.png' }).end(),
                     '/to-internal': () =>
@@ -91,6 +106,37 @@ describe('alt art images', function () {
             );
         });
 
+        it('should send a User-Agent, accept any success status and follow four redirects', async function () {
+            expect(await fetchRemoteImage(`${this.base}/needs-agent.png`, this.options)).toEqual(
+                this.png
+            );
+            expect(await fetchRemoteImage(`${this.base}/created.png`, this.options)).toEqual(
+                this.png
+            );
+            expect(await fetchRemoteImage(`${this.base}/hop4`, this.options)).toEqual(this.png);
+        });
+
+        it('should say what the site answered when it sent no image', async function () {
+            await expect(
+                fetchRemoteImage(`${this.base}/private.png`, this.options)
+            ).rejects.toThrow(ImageErrors.refused(403));
+            await expect(fetchRemoteImage(`${this.base}/busy.png`, this.options)).rejects.toThrow(
+                ImageErrors.rateLimited
+            );
+            await expect(fetchRemoteImage(`${this.base}/broken.png`, this.options)).rejects.toThrow(
+                ImageErrors.siteError(503)
+            );
+            await expect(fetchRemoteImage(`${this.base}/page`, this.options)).rejects.toThrow(
+                ImageErrors.webPage
+            );
+            await expect(
+                prepareArtImage(
+                    await fetchRemoteImage(`${this.base}/unlabelled-page`, this.options),
+                    'character'
+                )
+            ).rejects.toThrow(ImageErrors.webPage);
+        });
+
         it('should report a missing image and one that is too large', async function () {
             await expect(fetchRemoteImage(`${this.base}/gone.png`, this.options)).rejects.toThrow(
                 ImageErrors.notFound
@@ -121,7 +167,7 @@ describe('alt art images', function () {
 
         it('should refuse files that are not PNG or JPEG images', async function () {
             await expect(
-                prepareArtImage(Buffer.from('<html></html>'), 'character')
+                prepareArtImage(Buffer.from('GIF89a', 'ascii'), 'character')
             ).rejects.toThrow(ImageErrors.unreadable);
         });
     });

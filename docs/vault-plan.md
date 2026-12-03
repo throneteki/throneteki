@@ -228,16 +228,23 @@ How each kind of row looks:
 
 - **Any host:** there is no list of allowed hosts. The URL must be `http` or `https`.
 - **No internal addresses:** the server resolves the host and refuses loopback, private and
-  link-local addresses, and checks again on each redirect (at most 3). This keeps an admin URL from
+  link-local addresses, and checks again on each redirect (at most 5). This keeps an admin URL from
   reaching services inside our network.
-- **Limits:** a size cap (about 5 MB) and a timeout (about 10 seconds).
+- **Limits:** 15 MB, 6,000 pixels a side, and 20 seconds for the whole download. Any 2xx status
+  is accepted.
+- **User-Agent:** a generic `Mozilla/5.0 (compatible; ImageFetch/1.0)`, naming no site or person.
+  Some hosts (Wikimedia, some CDNs) refuse requests without one.
 - **Preview:** `POST /api/alt-arts/image-preview` with `{ url, cardCode }` runs the same download and
   checks as saving, and returns the re-encoded image. It doesn't store anything. Errors are short
   and specific:
-    - "No image at that address" (404 or other error status)
+    - "Nothing at that address (404)" (404 or 410)
+    - "The site refused the download (403). It may need you to be signed in." (401 or 403)
+    - "The site is limiting downloads (429)", "The site had an error (5xx)", or "The site didn't
+      send the image (status)" for anything else
+    - "That address is a web page, not an image" (an HTML answer, such as a share page)
     - "Couldn't reach that address" (DNS, connection, timeout or refused address)
     - "That isn't an image we can read. Use a PNG or JPEG" (the server can't read WebP)
-    - "That image is too large"
+    - "That image is too large. The limit is 15 MB and 6,000 pixels a side."
 - **Checks:** `readImageInfo` in [server/imageInfo.js](../server/imageInfo.js) checks type and size.
   Jimp (as in
   [CardgameDbImageSource.js](../server/scripts/fetchdata/CardgameDbImageSource.js)) re-encodes it to
@@ -538,6 +545,9 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 - **V4** (fixed): the Vault picker saved as soon as an art was clicked. It now has Save and Cancel.
 - **V5** (fixed): the art name is gone, replaced by an optional description, and For is renamed
   Occasion. The editor shows how players will see the art.
+- **V8** (fixed): image downloads were refused by hosts that need a User-Agent, and every refusal
+  read as "No image at that address". A generic User-Agent is sent; errors say what the site
+  answered and spot web pages; limits relaxed to 5 redirects, 20 s, 15 MB and any 2xx status.
 - **V7** (fixed): space and consistency. Filters are checkboxes (Arts, Tracking) or the deck
   list's faction icons (Vault page) on one row with the search, instead of custom chips; New art
   moved into the page actions, as Add banner is.
@@ -560,3 +570,4 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 | 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                    |
 | 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                 |
 | 2026-12-04 | Review V7: checkbox filters on one row, New art in the page actions, faction icons on the Vault page.                                                                                      |
+| 2026-12-04 | Review V8: User-Agent on image downloads, clearer download errors, relaxed limits.                                                                                                         |
