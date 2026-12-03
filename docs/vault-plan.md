@@ -484,9 +484,14 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
 
 ### Phase 5: Ops
 
-- [ ] `/img/alt-arts/` in nginx and the ingress, image directory on persistent storage
-- [ ] `fetchdata --alt-arts`
-- [ ] Production config: `altArts.imageDir`
+- [x] `/img/alt-arts/` in nginx (cached for good, as names change with the image), image
+      directory on a new `throneteki-alt-arts` volume, written by the lobby and read by nginx. The
+      ingress already sends `/img/` to nginx. **Not checked:** Helm isn't installed here, so the
+      templates weren't rendered.
+- [x] ~~`fetchdata --alt-arts`~~ `npm run fetch-alt-arts` (`server/scripts/fetchAltArts.js`), its
+      own script, as it reads the database rather than the card data
+- [x] Production config: `altArts.imageDir` defaults to `public/img/alt-arts`, where the volume
+      is mounted, so production needs nothing new
 
 ## Checking it end to end
 
@@ -512,11 +517,12 @@ None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a
 
 ## Progress log
 
-| Date       | Note                                                                                                                                                       |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                            |
-| 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                     |
-| 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                       |
-| 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                            |
-| 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                           |
-| 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes. |
+| Date       | Note                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                                                            |
+| 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                                                     |
+| 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                                                       |
+| 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                                                            |
+| 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                                                           |
+| 2026-12-03 | Phase 5 done: volume, nginx, fetch script, docs. A real image downloaded from DigitalOcean Spaces came through at card size. **Still to do:** the end-to-end check on a running dev stack. |
+| 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                 |

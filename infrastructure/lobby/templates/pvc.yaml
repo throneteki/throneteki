@@ -32,6 +32,23 @@ spec:
             # prettier-ignore
             storage: {{ .Values.storage.avatars | default "10Gi" }}
 ---
+# Alt-art images, written by the lobby when an admin saves an art
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+    name: throneteki-alt-arts
+    # prettier-ignore
+    namespace: {{ .Values.namespace }}
+spec:
+    accessModes:
+        - ReadWriteOnce
+    # prettier-ignore
+    storageClassName: {{ .Values.storage.className | default "local-path" }}
+    resources:
+        requests:
+            # prettier-ignore
+            storage: {{ .Values.storage.altArts | default "1Gi" }}
+---
 # Images and bundles built into the lobby image, copied out by the lobby pod so nginx can serve them
 apiVersion: v1
 kind: PersistentVolumeClaim

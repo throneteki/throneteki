@@ -37,7 +37,7 @@ spec:
                       - -c
                       - |
                           cd /usr/src/app/dist
-                          find img assets -type f ! -path 'img/cards/*' ! -path 'img/avatar/*' | while read -r f; do
+                          find img assets -type f ! -path 'img/cards/*' ! -path 'img/avatar/*' ! -path 'img/alt-arts/*' | while read -r f; do
                               dest="/data/site-files/$f"
                               if ! cmp -s "$f" "$dest"; then
                                   mkdir -p "$(dirname "$dest")"
@@ -69,10 +69,15 @@ spec:
                   volumeMounts:
                       - name: avatars
                         mountPath: /usr/src/app/public/img/avatar
+                      - name: alt-arts
+                        mountPath: /usr/src/app/public/img/alt-arts
             volumes:
                 - name: avatars
                   persistentVolumeClaim:
                       claimName: throneteki-avatars
+                - name: alt-arts
+                  persistentVolumeClaim:
+                      claimName: throneteki-alt-arts
                 - name: site-files
                   persistentVolumeClaim:
                       claimName: throneteki-site-files

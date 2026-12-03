@@ -14,6 +14,8 @@
 
 - [Site design](design.md): the look of the site, its tokens and shared components. Read this
   before building or restyling a page.
+- [The Vault](vault-plan.md): alt-art cards, from the admin screens to the game board, with the
+  decisions behind them.
 
 ## Other
 
@@ -25,6 +27,7 @@
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`                       | Runs every spec except the database specs.                                                                                                                                                                                                |
 | `npm run test:db`                | Runs the database specs. Needs Postgres.                                                                                                                                                                                                  |
+| `npm run fetch-alt-arts`         | Downloads every alt-art image that is missing from `altArts.imageDir`, such as on a new volume. `-- --all` downloads them all again.                                                                                                      |
 | `npm run card -- <code or name>` | Prints a card's text and data, its implementation file and its spec.                                                                                                                                                                      |
 | `npm run spec:new -- <code>`     | Creates a spec skeleton for an implemented card.                                                                                                                                                                                          |
 | `npm run card-rules`             | Fails if a card file uses a pattern cards must not use (legacy helpers, direct state writes, `addMessage`, `promptForSelect`, `this` in an ability). `-- --report` gives totals.                                                          |

@@ -24,6 +24,7 @@
         "db:migrate:create": "node-pg-migrate create --migrations-dir server/db/migrations --migration-file-language sql",
         "db:schema:dump": "docker compose exec -T postgres pg_dump -U throneteki --schema-only --no-owner --no-privileges throneteki | node ./server/db/dump-schema.js",
         "build": "vite build",
+        "fetch-alt-arts": "node server/scripts/fetchAltArts.js",
         "dev": "vite serve",
         "preview": "vite preview"
     },

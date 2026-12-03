@@ -39,6 +39,7 @@ npm run db:schema:dump          # regenerate server/db/schema.sql from the compo
 | `DraftCubeService` | `draft_cubes`                                                              |
 | `GameService`      | `games`, `game_players`                                                    |
 | `BannerService`    | `banners`                                                                  |
+| `AltArtService`    | `alt_arts`, `alt_art_grants` (see [vault-plan.md](vault-plan.md))          |
 | `MessageService`   | `messages`, `motd`                                                         |
 | `NewsService`      | `news`                                                                     |
 

@@ -50,6 +50,12 @@ data:
                     access_log off;
                 }
 
+                # Each alt-art image gets a new name when it changes, so it can be cached for good
+                location /img/alt-arts/ {
+                    add_header Cache-Control "public, max-age=31536000, immutable";
+                    access_log off;
+                }
+
                 # Avatars can change under the same URL
                 location /img/avatar/ {
                     add_header Cache-Control "public, max-age=86400";
