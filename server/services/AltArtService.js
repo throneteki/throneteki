@@ -369,7 +369,7 @@ class AltArtService extends EventEmitter {
 
     // Tracking
 
-    getGrants(artId, { status, method } = {}) {
+    grantFilter(artId, { status, method, username } = {}) {
         const conditions = ['g.alt_art_id = $1'];
         const params = [artId];
 
@@ -388,11 +388,33 @@ class AltArtService extends EventEmitter {
             conditions.push('g.code_hash IS NULL');
         }
 
+        if (username) {
+            params.push(`%${username.replace(/[\\%_]/g, '\\$&')}%`);
+            conditions.push(`u.username ILIKE $${params.length}`);
+        }
+
+        return { where: conditions.join(' AND '), params };
+    }
+
+    getGrants(artId, filters = {}, { limit = 1000, offset = 0 } = {}) {
+        const { where, params } = this.grantFilter(artId, filters);
+
         return this.db.query(
-            `SELECT ${GrantColumns} FROM ${GrantFrom} WHERE ${conditions.join(' AND ')}
-            ORDER BY g.sent_at DESC, g.id DESC`,
+            `SELECT ${GrantColumns} FROM ${GrantFrom} WHERE ${where}
+            ORDER BY g.sent_at DESC, g.id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+            [...params, limit, offset]
+        );
+    }
+
+    async countGrants(artId, filters = {}) {
+        const { where, params } = this.grantFilter(artId, filters);
+        const rows = await this.db.query(
+            `SELECT count(*)::int AS total FROM alt_art_grants g LEFT JOIN users u ON u.id = g.user_id
+            WHERE ${where}`,
             params
         );
+
+        return rows[0].total;
     }
 
     async revokeGrant(grantId, reason, actorId) {

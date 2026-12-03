@@ -372,11 +372,13 @@ its own input.
 - **Arts** (manage):
     - A list with a status chip on each art (**Draft**, Active or Retired) and counts.
     - The new and edit form has these fields:
-        - Card (a search picker, without title cards)
+        - Card (a search picker, without title cards). It lists the first 50 matches once two
+          letters are typed, from the card data the client already caches.
         - Image URL, disabled until a card is chosen
         - Art name
         - Artist
-        - For: a TiT event / free text toggle, with an event picker or a text field
+        - For: a TiT event / free text toggle, with an event picker or a text field. Both are
+          marked required.
     - The form's heading shows the same status chip, so a draft is obvious while editing.
     - **Preview:** once a URL is entered (after a short pause in typing), the server's preview
       shows beside the original card, at the same size. Both are landscape for plots and portrait
@@ -394,7 +396,7 @@ its own input.
           can't be shown again.
 - **Tracking** (send; Revoke for manage):
     - Pick the art. Totals: sent, redeemed, waiting, unused codes, revoked.
-    - Filter chips by status and method.
+    - A username search and filter chips by status and method. Pages of 50.
     - Rows: player (or "Not claimed"), a How chip (Direct / Code ··XXXX / locked), a Status chip,
       Sent, Redeemed, and Revoke.
     - Revoke opens a dialog with a required reason.
@@ -513,7 +515,15 @@ Run on a dev stack:
 
 ## Review notes
 
-None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
+Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
+
+- **V1** (fixed): the card picker lagged. It rendered every card as a list item; it now renders at
+  most 50 matches.
+- **V2** (fixed): the For text field wasn't marked required, though Save needed it.
+- **V3** (fixed): fit on phones and efficiency, from a review of every Vault screen. Tracking pages
+  and searches on the server; the Vault page only lists factions the player has arts in, in a row
+  that scrolls sideways on phones; deck screens look up each card's art from one map per
+  response; the codes CSV is downloaded without leaking its object URL.
 
 ## Progress log
 
@@ -526,3 +536,4 @@ None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a
 | 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                                                           |
 | 2026-12-03 | Phase 5 done: volume, nginx, fetch script, docs. A real image downloaded from DigitalOcean Spaces came through at card size. **Still to do:** the end-to-end check on a running dev stack. |
 | 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                 |
+| 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                      |

@@ -184,9 +184,14 @@ const Vault = () => {
     const [redeeming, setRedeeming] = useState();
 
     const groups = useMemo(() => groupByCard(owned), [owned]);
+    const factionFilters = useMemo(() => {
+        const owned = new Set(groups.map((group) => group.faction));
+        return FactionFilters.filter((option) => !option.id || owned.has(option.id));
+    }, [groups]);
+    const shownFaction = factionFilters.some((option) => option.id === faction) ? faction : '';
     const shown = groups.filter(
         (group) =>
-            (!faction || group.faction === faction) &&
+            (!shownFaction || group.faction === shownFaction) &&
             (!search.trim() || group.cardName?.toLowerCase().includes(search.trim().toLowerCase()))
     );
     const pickingGroup = picking && groups.find((group) => group.cardCode === picking);
@@ -210,29 +215,35 @@ const Vault = () => {
     } else {
         content = (
             <div className='flex flex-col gap-4'>
-                <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
-                    <div role='group' aria-label='Faction' className='flex flex-wrap gap-1.5'>
-                        {FactionFilters.map((option) => (
-                            <button
-                                key={option.id}
-                                type='button'
-                                aria-pressed={faction === option.id}
-                                onClick={() => setFaction(option.id)}
-                                className={classNames(
-                                    'rounded border px-2.5 py-0.5 text-sm transition-colors',
-                                    faction === option.id
-                                        ? 'border-gold bg-quiet text-ink'
-                                        : 'border-gold-hair text-ink-dim hover:bg-quiet'
-                                )}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
+                <div className='flex flex-col gap-3 sm:flex-row sm:items-end'>
+                    {factionFilters.length > 2 && (
+                        <div
+                            role='group'
+                            aria-label='Faction'
+                            className='-mx-5.5 flex gap-1.5 overflow-x-auto px-5.5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'
+                        >
+                            {factionFilters.map((option) => (
+                                <button
+                                    key={option.id}
+                                    type='button'
+                                    aria-pressed={shownFaction === option.id}
+                                    onClick={() => setFaction(option.id)}
+                                    className={classNames(
+                                        'shrink-0 rounded border px-3 py-1 text-sm whitespace-nowrap transition-colors',
+                                        shownFaction === option.id
+                                            ? 'border-gold bg-quiet text-ink'
+                                            : 'border-gold-hair text-ink-dim hover:bg-quiet'
+                                    )}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <Field
                         aria-label='Search cards'
                         placeholder='Search cards'
-                        className='sm:w-56'
+                        className='sm:ms-auto sm:w-56'
                         value={search}
                         onValueChange={setSearch}
                     />

@@ -502,9 +502,9 @@ export const apiSlice = createApi({
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
         getAltArtGrants: builder.query({
-            query: ({ id, status, method }) => ({
+            query: ({ id, status, method, username, page }) => ({
                 url: `/alt-arts/${id}/grants`,
-                params: { ...(status && { status }), ...(method && { method }) }
+                params: { status, method, username, page }
             }),
             providesTags: [TagTypes.AltArtGrant]
         }),

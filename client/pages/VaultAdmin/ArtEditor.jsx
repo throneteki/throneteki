@@ -3,13 +3,13 @@ import classNames from 'classnames';
 import { Button, Spinner } from '@heroui/react';
 import { toast } from 'react-toastify';
 
-import ComboField from '../../Components/Site/ComboField';
 import Field from '../../Components/Site/Field';
 import Group from '../../Components/Site/Group';
 import RadioField from '../../Components/Site/RadioField';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import EventSelect from '../../Components/Games/EventSelect';
+import CardCodeField from './CardCodeField';
 import { cardImageSrc } from '../../cardImageSrc';
 import {
     ArtStatusLabels,
@@ -59,7 +59,7 @@ const ArtEditor = ({ art, onDone }) => {
         image: art ? `/img/alt-arts/${art.publicId}.png` : undefined
     });
     const { data: cards } = useGetCardsQuery({});
-    const { data: packs } = useGetPacksQuery({});
+    const { data: packs } = useGetPacksQuery();
     const [previewImage] = usePreviewAltArtImageMutation();
     const [addArt, { isLoading: isAdding }] = useAddAltArtMutation();
     const [saveArt, { isLoading: isSaving }] = useSaveAltArtMutation();
@@ -197,12 +197,13 @@ const ArtEditor = ({ art, onDone }) => {
                                 isReadOnly
                             />
                         ) : (
-                            <ComboField
+                            <CardCodeField
+                                key={cardItems.length ? 'ready' : 'loading'}
                                 label='Card'
-                                placeholder='Search for a card'
                                 items={cardItems}
                                 selectedKey={fields.cardCode}
-                                onSelectionChange={(key) => setField('cardCode')(key ?? null)}
+                                onSelectionChange={setField('cardCode')}
+                                isRequired
                             />
                         )}
                         <Field
@@ -240,6 +241,7 @@ const ArtEditor = ({ art, onDone }) => {
                             label='For'
                             orientation='horizontal'
                             value={fields.forKind}
+                            isRequired
                             onChange={setField('forKind')}
                             options={[
                                 { value: 'event', label: 'A TiT event' },
@@ -252,6 +254,7 @@ const ArtEditor = ({ art, onDone }) => {
                                 placeholder='Choose an event'
                                 selected={fields.forEventId}
                                 onSelected={(event) => setField('forEventId')(event?._id ?? null)}
+                                isRequired
                             />
                         ) : (
                             <Field
@@ -260,6 +263,7 @@ const ArtEditor = ({ art, onDone }) => {
                                 maxLength={80}
                                 value={fields.forText}
                                 onValueChange={setField('forText')}
+                                isRequired
                             />
                         )}
                     </div>

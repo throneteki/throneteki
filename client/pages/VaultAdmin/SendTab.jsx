@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Button } from '@heroui/react';
 import { toast } from 'react-toastify';
 
@@ -9,6 +9,7 @@ import PendingButton from '../../Components/Site/PendingButton';
 import RadioField from '../../Components/Site/RadioField';
 import SelectField from '../../Components/Site/SelectField';
 import { endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
+import { downloadBlob } from '../../util';
 import {
     useGenerateAltArtCodesMutation,
     usePreviewAltArtRecipientsMutation,
@@ -29,17 +30,21 @@ const NameList = ({ title, names, tone }) =>
             <p className={tone === 'danger' ? 'text-sm text-danger' : 'text-sm text-ink-dim'}>
                 {title} ({names.length})
             </p>
-            <p className='text-sm text-ink'>{names.join(', ')}</p>
+            <p className='text-sm break-words text-ink'>{names.join(', ')}</p>
         </div>
     );
 
 const CodesResult = ({ codes, art, onClose }) => {
-    const csv = useMemo(
-        () =>
-            `code,card,art\n${codes.map((code) => `${code},"${art.cardName}","${art.name}"`).join('\n')}\n`,
-        [codes, art]
-    );
-    const csvUrl = useMemo(() => URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), [csv]);
+    const downloadCsv = () => {
+        const csvText = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+        const rows = codes.map((code) =>
+            [code, csvText(art.cardName), csvText(art.name)].join(',')
+        );
+        downloadBlob(
+            new Blob([`code,card,art\n${rows.join('\n')}\n`], { type: 'text/csv' }),
+            `vault-codes-${art._id}.csv`
+        );
+    };
 
     const copyAll = async () => {
         try {
@@ -61,13 +66,9 @@ const CodesResult = ({ codes, art, onClose }) => {
                     <Button variant='tertiary' onPress={copyAll}>
                         Copy all
                     </Button>
-                    <a
-                        href={csvUrl}
-                        download={`vault-codes-${art._id}.csv`}
-                        className='inline-flex h-10 items-center rounded border border-edge px-4 text-base text-ink hover:bg-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold'
-                    >
+                    <Button variant='tertiary' onPress={downloadCsv}>
                         Download CSV
-                    </a>
+                    </Button>
                     <Button variant='primary' onPress={onClose}>
                         I have saved them
                     </Button>

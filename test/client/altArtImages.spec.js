@@ -1,6 +1,12 @@
 import { cardImageSrc } from '../../client/cardImageSrc';
 import { cardHoverStore } from '../../client/Components/Images/cardHoverStore';
-import { artCardItems, grantMethod, grantStatus } from '../../client/Components/Vault/vaultFormat';
+import {
+    artCardItems,
+    CardMatchLimit,
+    grantMethod,
+    grantStatus,
+    matchCardItems
+} from '../../client/Components/Vault/vaultFormat';
 
 describe('alt art on the client', function () {
     it('should use the alt art image when a card has one, and the card image otherwise', function () {
@@ -39,6 +45,36 @@ describe('alt art on the client', function () {
         expect(items.map((item) => item.id)).not.toContain('01206');
         expect(items.find((item) => item.id === '01141').label).toBe('Jon Snow (Core Set)');
         expect(items.find((item) => item.id === 'stark').type).toBe('faction');
+    });
+
+    it('should match cards on every word typed, and only after two letters', function () {
+        const items = artCardItems(
+            {
+                '01141': { code: '01141', name: 'Jon Snow', type: 'character', packCode: 'Core' },
+                '01142': {
+                    code: '01142',
+                    name: 'Benjen Stark',
+                    type: 'character',
+                    packCode: 'Core'
+                }
+            },
+            [{ code: 'Core', name: 'Core Set' }]
+        );
+
+        expect(matchCardItems(items, 'j')).toEqual([]);
+        expect(matchCardItems(items, 'snow core').map((item) => item.id)).toEqual(['01141']);
+        expect(matchCardItems(items, 'STARK').map((item) => item.id)).toEqual(['01142', 'stark']);
+    });
+
+    it('should list at most a page of matching cards', function () {
+        const cards = Object.fromEntries(
+            Array.from({ length: CardMatchLimit + 20 }, (_, index) => {
+                const code = String(index).padStart(5, '0');
+                return [code, { code, name: `Guard ${index}`, type: 'character', packCode: 'X' }];
+            })
+        );
+
+        expect(matchCardItems(artCardItems(cards, []), 'guard')).toHaveLength(CardMatchLimit);
     });
 
     it('should name how each grant was sent and where it stands', function () {

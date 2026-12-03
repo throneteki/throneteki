@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import Dialog from '../../Components/Site/Dialog';
-import { TextAreaField } from '../../Components/Site/Field';
+import Field, { TextAreaField } from '../../Components/Site/Field';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import Notice from '../../Components/Site/Notice';
+import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
 import SelectField from '../../Components/Site/SelectField';
 import Tag from '../../Components/Site/Tag';
@@ -18,6 +21,7 @@ import {
     grantStatus
 } from '../../Components/Vault/vaultFormat';
 import { useGetAltArtGrantsQuery, useRevokeAltArtGrantMutation } from '../../redux/middleware/api';
+import { useDebounced } from '../../useDebounced';
 
 const StatusFilters = [
     { id: '', label: 'All' },
@@ -43,7 +47,7 @@ const FilterChips = ({ label, options, value, onChange }) => (
                 aria-pressed={value === option.id}
                 onClick={() => onChange(option.id)}
                 className={classNames(
-                    'rounded border px-2.5 py-0.5 text-sm transition-colors',
+                    'rounded border px-3 py-1 text-sm transition-colors',
                     value === option.id
                         ? 'border-gold bg-quiet text-ink'
                         : 'border-gold-hair text-ink-dim hover:bg-quiet'
@@ -170,13 +174,25 @@ const TrackingTab = ({ arts, canRevoke }) => {
     const [artId, setArtId] = useState(arts[0]?._id ?? null);
     const [status, setStatus] = useState('');
     const [method, setMethod] = useState('');
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
     const [revoking, setRevoking] = useState();
+    const username = useDebounced(search.trim(), 300);
     const art = arts.find((item) => item._id === artId);
-    const {
-        data: grants,
-        isLoading,
-        isError
-    } = useGetAltArtGrantsQuery({ id: artId, status, method }, { skip: !artId });
+    const { data, isLoading, isFetching, isError } = useGetAltArtGrantsQuery(
+        { id: artId, status, method, username, page },
+        { skip: !artId }
+    );
+    const grants = data?.grants;
+    const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+    useEffect(() => setPage(1), [artId, status, method, username]);
+
+    useEffect(() => {
+        if (page > pageCount) {
+            setPage(pageCount);
+        }
+    }, [page, pageCount]);
 
     if (arts.length === 0) {
         return (
@@ -194,23 +210,38 @@ const TrackingTab = ({ arts, canRevoke }) => {
     } else if (!grants?.length) {
         content = (
             <p className='py-6 text-center text-sm text-ink-dim'>
-                {status || method
+                {status || method || username
                     ? 'Nothing matches these filters.'
                     : 'This art hasn’t been sent yet. Send it from the Send tab.'}
             </p>
         );
     } else {
         content = (
-            <ul className='border-t border-gold-hair'>
-                {grants.map((grant) => (
-                    <GrantRow
-                        key={grant._id}
-                        grant={grant}
-                        canRevoke={canRevoke}
-                        onRevoke={() => setRevoking(grant)}
+            <>
+                <ul
+                    className={classNames(
+                        'border-t border-gold-hair transition-opacity',
+                        isFetching && 'opacity-60'
+                    )}
+                >
+                    {grants.map((grant) => (
+                        <GrantRow
+                            key={grant._id}
+                            grant={grant}
+                            canRevoke={canRevoke}
+                            onRevoke={() => setRevoking(grant)}
+                        />
+                    ))}
+                </ul>
+                {pageCount > 1 && (
+                    <Pager
+                        className='self-center'
+                        page={page}
+                        total={pageCount}
+                        onChange={setPage}
                     />
-                ))}
-            </ul>
+                )}
+            </>
         );
     }
 
@@ -243,6 +274,14 @@ const TrackingTab = ({ arts, canRevoke }) => {
                 </dl>
             )}
             <div className='flex flex-col gap-2'>
+                <Field
+                    aria-label='Search usernames'
+                    className='max-w-xs'
+                    placeholder='Search usernames'
+                    startContent={<FontAwesomeIcon icon={faSearch} />}
+                    value={search}
+                    onValueChange={setSearch}
+                />
                 <FilterChips
                     label='Status'
                     options={StatusFilters}

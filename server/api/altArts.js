@@ -23,6 +23,7 @@ const MaxForLength = 80;
 const MaxNoteLength = 200;
 const MaxReasonLength = 200;
 const MaxCodeInputLength = 40;
+const GrantPageSize = 50;
 
 const RedeemFailure = 'Code not valid';
 const AlreadyOwned = 'You already have this art. The code is still unused.';
@@ -408,11 +409,22 @@ export const init = function (server) {
             const method = ['direct', 'code'].includes(req.query.method)
                 ? req.query.method
                 : undefined;
+            const username =
+                typeof req.query.username === 'string'
+                    ? req.query.username.trim().slice(0, 30)
+                    : undefined;
+            const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+            const filters = { status, method, username };
 
-            res.send({
-                success: true,
-                data: await altArtService.getGrants(req.params.id, { status, method })
-            });
+            const [grants, total] = await Promise.all([
+                altArtService.getGrants(req.params.id, filters, {
+                    limit: GrantPageSize,
+                    offset: (page - 1) * GrantPageSize
+                }),
+                altArtService.countGrants(req.params.id, filters)
+            ]);
+
+            res.send({ success: true, data: { grants, total, pageSize: GrantPageSize } });
         })
     );
 

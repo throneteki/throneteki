@@ -378,6 +378,27 @@ describe('Postgres AltArtService', function () {
             );
         });
 
+        it('should page grants, search them by username and count every match', async function () {
+            const art = await this.addArt();
+            await this.service.sendToUsers(art._id, ['ravenmaster', 'lady_of_lys'], {}, this.admin);
+            await this.service.generateCodes(art._id, 3, {}, this.admin);
+
+            const firstPage = await this.service.getGrants(art._id, {}, { limit: 2, offset: 0 });
+            const lastPage = await this.service.getGrants(art._id, {}, { limit: 2, offset: 4 });
+            expect(firstPage).toHaveLength(2);
+            expect(lastPage).toHaveLength(1);
+            expect(await this.service.countGrants(art._id)).toBe(5);
+
+            expect(
+                (await this.service.getGrants(art._id, { username: 'RAVEN' })).map(
+                    (grant) => grant.username
+                )
+            ).toEqual(['ravenmaster']);
+            expect(await this.service.countGrants(art._id, { username: 'raven' })).toBe(1);
+            expect(await this.service.countGrants(art._id, { username: '%' })).toBe(0);
+            expect(await this.service.countGrants(art._id, { username: 'of_l' })).toBe(1);
+        });
+
         it('should need a reason to revoke, and expire waiting grants', async function () {
             const art = await this.addArt();
             const { sent } = await this.service.sendToUsers(

@@ -58,7 +58,30 @@ export const artCardItems = (cards, packs) => {
         items.push({ id: faction.value, type: 'faction', label: `${faction.name} (faction card)` });
     }
 
-    return items.sort((a, b) => a.label.localeCompare(b.label));
+    return items
+        .map((item) => ({ ...item, search: item.label.toLowerCase() }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+};
+
+export const CardMatchLimit = 50;
+
+export const matchCardItems = (items, query) => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.join('').length < 2) {
+        return [];
+    }
+
+    const matches = [];
+    for (const item of items) {
+        if (words.every((word) => item.search.includes(word))) {
+            matches.push(item);
+            if (matches.length === CardMatchLimit) {
+                break;
+            }
+        }
+    }
+
+    return matches;
 };
 
 export const cardTypeOf = (cards, code) => (factionName(code) ? 'faction' : cards?.[code]?.type);

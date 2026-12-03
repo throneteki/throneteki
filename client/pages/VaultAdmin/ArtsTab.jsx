@@ -16,6 +16,7 @@ export const ArtThumb = ({ art, className }) => (
     <img
         src={`/img/alt-arts/${art.publicId}.png`}
         alt=''
+        loading='lazy'
         className={classNames(
             'shrink-0 rounded border border-gold-hair object-cover',
             isLandscape(art.cardType) ? 'aspect-419/304 w-20' : 'aspect-304/419 w-14',

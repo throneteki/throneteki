@@ -29,6 +29,7 @@ const RadioField = ({
     options,
     orientation = 'vertical',
     isDisabled,
+    isRequired,
     className,
     optionsClassName,
     'aria-label': ariaLabel,
@@ -40,6 +41,7 @@ const RadioField = ({
         onChange={onChange}
         orientation={orientation}
         isDisabled={isDisabled}
+        isRequired={isRequired}
         aria-label={label ? undefined : ariaLabel}
         className={classNames('flex flex-col gap-2', className)}
     >
