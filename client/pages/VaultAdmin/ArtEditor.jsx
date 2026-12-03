@@ -24,7 +24,6 @@ import {
     useAddAltArtMutation,
     useGetCardsQuery,
     useGetEventsQuery,
-    useGetPacksQuery,
     usePreviewAltArtImageMutation,
     useSaveAltArtMutation
 } from '../../redux/middleware/api';
@@ -62,14 +61,13 @@ const ArtEditor = ({ art, onDone }) => {
         image: art ? `/img/alt-arts/${art.publicId}.png` : undefined
     });
     const { data: cards } = useGetCardsQuery({});
-    const { data: packs } = useGetPacksQuery();
     const { data: events } = useGetEventsQuery();
     const [previewImage] = usePreviewAltArtImageMutation();
     const [addArt, { isLoading: isAdding }] = useAddAltArtMutation();
     const [saveArt, { isLoading: isSaving }] = useSaveAltArtMutation();
     const isSubmitting = isAdding || isSaving;
 
-    const cardItems = useMemo(() => artCardItems(cards, packs), [cards, packs]);
+    const cardItems = useMemo(() => artCardItems(cards), [cards]);
     const cardType = cardTypeOf(cards, fields.cardCode);
     const landscape = isLandscape(cardType);
     const isLocked = art && (art.sent ?? 0) > 0;

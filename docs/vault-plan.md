@@ -388,8 +388,9 @@ its own input.
       Retired checkboxes, with Draft and Active ticked. Retired arts are archived: hidden until
       Retired is ticked. New art is in the page's actions, beside the title, on this tab.
     - The new and edit form has these fields:
-        - Card (a search picker, without title cards). It lists the first 50 matches once two
-          letters are typed, from the card data the client already caches.
+        - Card (a search picker, without title cards). It lists the first 50 cards whose name
+          contains the typed text, once two letters are typed, from the card data the client
+          already caches. Cards show ThronesDB's label: the pack code only when a name repeats.
         - Image URL, disabled until a card is chosen
         - Occasion (required): a TiT event / something else toggle, with an event picker or a
           text field

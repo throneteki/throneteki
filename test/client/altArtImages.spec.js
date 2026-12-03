@@ -27,43 +27,62 @@ describe('alt art on the client', function () {
         expect(seen.map((state) => state.art)).toEqual([null, 'abc']);
     });
 
-    it('should leave title cards out of the cards an art can be made for', function () {
-        const items = artCardItems(
-            {
-                '01141': { code: '01141', name: 'Jon Snow', type: 'character', packCode: 'Core' },
-                '01206': {
-                    code: '01206',
-                    name: 'Master of Whispers',
-                    type: 'title',
-                    packCode: 'Core'
-                }
+    it('should leave title cards out, and label cards as ThronesDB does', function () {
+        const items = artCardItems({
+            '01141': {
+                code: '01141',
+                name: 'Jon Snow',
+                label: 'Jon Snow (Core)',
+                type: 'character',
+                packCode: 'Core'
             },
-            [{ code: 'Core', name: 'Core Set' }]
-        );
+            '01188': {
+                code: '01188',
+                name: 'Winter Is Coming',
+                label: 'Winter Is Coming',
+                type: 'plot',
+                packCode: 'Core'
+            },
+            '01206': {
+                code: '01206',
+                name: 'Master of Whispers',
+                label: 'Master of Whispers',
+                type: 'title',
+                packCode: 'Core'
+            }
+        });
 
-        expect(items.map((item) => item.id)).toContain('01141');
         expect(items.map((item) => item.id)).not.toContain('01206');
-        expect(items.find((item) => item.id === '01141').label).toBe('Jon Snow (Core Set)');
-        expect(items.find((item) => item.id === 'stark').type).toBe('faction');
+        expect(items.find((item) => item.id === '01141').label).toBe('Jon Snow (Core)');
+        expect(items.find((item) => item.id === '01188').label).toBe('Winter Is Coming');
+        expect(items.find((item) => item.id === 'stark')).toEqual(
+            expect.objectContaining({ type: 'faction', label: 'House Stark' })
+        );
     });
 
-    it('should match on every word typed, and show a short list whole', function () {
-        const items = artCardItems(
-            {
-                '01141': { code: '01141', name: 'Jon Snow', type: 'character', packCode: 'Core' },
-                '01142': {
-                    code: '01142',
-                    name: 'Benjen Stark',
-                    type: 'character',
-                    packCode: 'Core'
-                }
+    it('should match what is typed inside the card name only, and show a short list whole', function () {
+        const items = artCardItems({
+            '01141': {
+                code: '01141',
+                name: 'Jon Snow',
+                label: 'Jon Snow (Core)',
+                type: 'character',
+                packCode: 'Core'
             },
-            [{ code: 'Core', name: 'Core Set' }]
-        );
+            '01142': {
+                code: '01142',
+                name: 'Benjen Stark',
+                label: 'Benjen Stark',
+                type: 'character',
+                packCode: 'Core'
+            }
+        });
 
         expect(matchItems(items, '')).toEqual(items);
-        expect(matchItems(items, 'snow core').map((item) => item.id)).toEqual(['01141']);
-        expect(matchItems(items, 'STARK').map((item) => item.id)).toEqual(['01142', 'stark']);
+        expect(matchItems(items, 'N SN').map((item) => item.id)).toEqual(['01141']);
+        expect(matchItems(items, 'stark').map((item) => item.id)).toEqual(['01142', 'stark']);
+        expect(matchItems(items, 'core')).toEqual([]);
+        expect(matchItems(items, 'snow jon')).toEqual([]);
     });
 
     it('should wait for two letters on a long list, then list at most a page', function () {
@@ -74,7 +93,7 @@ describe('alt art on the client', function () {
             })
         );
 
-        const items = artCardItems(cards, []);
+        const items = artCardItems(cards);
 
         expect(matchItems(items, 'g')).toEqual([]);
         expect(matchItems(items, 'guard')).toHaveLength(MatchLimit);

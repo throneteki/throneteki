@@ -39,43 +39,46 @@ export const grantMethod = (grant) => {
 const factionName = (code) =>
     Object.values(Constants.Factions).find((faction) => faction.value === code)?.name;
 
-// Every card that can have alt art, named as players know it: titles are left out
-export const artCardItems = (cards, packs) => {
+// Every card that can have alt art, labelled as ThronesDB does (the pack only when a name repeats).
+// Searching matches the card name alone.
+export const artCardItems = (cards) => {
     if (!cards) {
         return [];
     }
 
-    const packNames = Object.fromEntries((packs || []).map((pack) => [pack.code, pack.name]));
     const items = Object.values(cards)
         .filter((card) => card.type !== 'title')
         .map((card) => ({
             id: card.code,
             type: card.type,
-            label: `${card.name} (${packNames[card.packCode] || card.packCode})`
+            label: card.label ?? card.name,
+            search: card.name.toLowerCase()
         }));
 
     for (const faction of Object.values(Constants.Factions)) {
-        items.push({ id: faction.value, type: 'faction', label: `${faction.name} (faction card)` });
+        items.push({
+            id: faction.value,
+            type: 'faction',
+            label: faction.name,
+            search: faction.name.toLowerCase()
+        });
     }
 
-    return items
-        .map((item) => ({ ...item, search: item.label.toLowerCase() }))
-        .sort((a, b) => a.label.localeCompare(b.label));
+    return items.sort((a, b) => a.label.localeCompare(b.label));
 };
 
 export const MatchLimit = 50;
 
 // Short lists show whole; long ones wait for two letters, so only a page of options is drawn
 export const matchItems = (items, query) => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (items.length > MatchLimit && words.join('').length < 2) {
+    const text = query.trim().toLowerCase();
+    if (items.length > MatchLimit && text.length < 2) {
         return [];
     }
 
     const matches = [];
     for (const item of items) {
-        const search = item.search ?? item.label.toLowerCase();
-        if (words.every((word) => search.includes(word))) {
+        if ((item.search ?? item.label.toLowerCase()).includes(text)) {
             matches.push(item);
             if (matches.length === MatchLimit) {
                 break;
