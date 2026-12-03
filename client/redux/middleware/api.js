@@ -20,6 +20,7 @@ const TagTypes = {
     Banner: 'Banner',
     AltArt: 'AltArt',
     AltArtGrant: 'AltArtGrant',
+    Vault: 'Vault',
     ThronesDbStatus: 'ThronesDbStatus',
     ThronesDbDecks: 'ThronesDbDecks'
 };
@@ -515,6 +516,33 @@ export const apiSlice = createApi({
             }),
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
+        getVault: builder.query({
+            query: (username) => `/account/${encodeURIComponent(username)}/alt-arts`,
+            providesTags: [TagTypes.Vault]
+        }),
+        redeemAltArtGrant: builder.mutation({
+            query: ({ username, id }) => ({
+                url: `/account/${encodeURIComponent(username)}/alt-arts/${id}/redeem`,
+                method: 'POST'
+            }),
+            invalidatesTags: [TagTypes.Vault]
+        }),
+        redeemAltArtCode: builder.mutation({
+            query: ({ username, code }) => ({
+                url: `/account/${encodeURIComponent(username)}/alt-arts/redeem-code`,
+                method: 'POST',
+                body: { code }
+            }),
+            invalidatesTags: [TagTypes.Vault]
+        }),
+        setAltArtInUse: builder.mutation({
+            query: ({ username, cardCode, grantId }) => ({
+                url: `/account/${encodeURIComponent(username)}/alt-arts/in-use`,
+                method: 'PUT',
+                body: { cardCode, grantId }
+            }),
+            invalidatesTags: [TagTypes.Vault]
+        }),
         getBanList: builder.query({
             query: () => '/banlist',
             providesTags: (result = { data: [] }) => [
@@ -710,6 +738,7 @@ export const apiSlice = createApi({
 });
 
 export const bannersChanged = () => apiSlice.util.invalidateTags([TagTypes.Banner]);
+export const vaultChanged = () => apiSlice.util.invalidateTags([TagTypes.Vault]);
 
 export const {
     useGetNewsQuery,
@@ -770,6 +799,10 @@ export const {
     useGenerateAltArtCodesMutation,
     useGetAltArtGrantsQuery,
     useRevokeAltArtGrantMutation,
+    useGetVaultQuery,
+    useRedeemAltArtGrantMutation,
+    useRedeemAltArtCodeMutation,
+    useSetAltArtInUseMutation,
     useGetBanListQuery,
     useAddBanListEntryMutation,
     useRemoveBanListEntryMutation,

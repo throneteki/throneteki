@@ -80,6 +80,9 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-03 | Changing an art's image or card downloads it again under a new file name, so browsers never show a cached old image. Old files are left for games already running.                                                                |
 | 2026-12-03 | Images are stored at 304×419 (419×304 for plots), cropped from the centre, the same size as card images.                                                                                                                          |
 | 2026-12-03 | All IPv4-mapped IPv6 addresses are refused, along with private, loopback and link-local ones.                                                                                                                                     |
+| 2026-12-03 | The badge and pop-up read the player's Vault from the server, not a count in the login token, which would go stale. The lobby tells a connected player to reload it when an art is sent.                                          |
+| 2026-12-03 | The redeem pop-up never opens during a game; the badge shows instead. "Later" hides it until a new art arrives or the next visit.                                                                                                 |
+| 2026-12-03 | Grant emails are sent in the background after the grant is saved, so sending to many players doesn't hold up the admin.                                                                                                           |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
@@ -449,13 +452,17 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
 
 ### Phase 3: Player
 
-- [ ] Player API routes, `altArtRedeemLimiter`, verified-email check, generic failure message,
-      server log on failure
-- [ ] `pendingAltArts` on wire-safe details, live socket notice, expiry timer
-- [ ] `AltArtEmailService` and sending on grant
-- [ ] `/vault` grid, filters, picker, redeem pop-up, code entry, empty state
-- [ ] Badges on the profile menu, avatar and in-game navbar
-- [ ] Specs: rate limit trips; same message for every failure
+- [x] Player API routes, redeem limiters (per IP and per user, failures only), verified-email
+      check, generic failure message, server log on failure
+- [x] ~~`pendingAltArts` on wire-safe details~~ (see Decisions: the badge reads the Vault
+      itself), live socket notice (`altartspending`), expiry timer (every 10 minutes)
+- [x] `AltArtEmailService` and sending on grant
+- [x] `/vault` grid, filters, picker, redeem pop-up, code entry, empty state
+- [x] Badges on the profile menu and avatar (the in-game navbar reuses the same profile menu)
+- [x] Specs: the email (escaping, verified players only, recording sends) and the lobby notice
+      (`test/server/services/AltArtEmail.spec.js`). The failure reasons are covered by the DB
+      specs. **Gap:** there are no route-level specs for the limiter and the single failure
+      message, as the repo has no HTTP test harness; both are thin wrappers over tested parts.
 
 ### Phase 4: Display
 
@@ -504,4 +511,6 @@ None yet. Add review concerns as V1, V2, …, each marked **fix now** or given a
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                            |
 | 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                     |
+| 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                       |
+| 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                            |
 | 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes. |

@@ -8,7 +8,11 @@ import {
     readImageUrl,
     saveArtImage
 } from '../altArtImages.js';
-import { altArtImageLimiter } from '../rateLimits.js';
+import {
+    altArtImageLimiter,
+    altArtRedeemIpLimiter,
+    altArtRedeemUserLimiter
+} from '../rateLimits.js';
 import logger from '../log.js';
 import { wrapAsync } from '../util.js';
 
@@ -18,6 +22,10 @@ const MaxNameLength = 60;
 const MaxForLength = 80;
 const MaxNoteLength = 200;
 const MaxReasonLength = 200;
+const MaxCodeInputLength = 40;
+
+const RedeemFailure = 'Code not valid';
+const AlreadyOwned = 'You already have this art. The code is still unused.';
 const DefaultImageDir = 'public/img/alt-arts';
 
 const authenticate = passport.authenticate('jwt', { session: false });
@@ -125,6 +133,7 @@ function readUsernames(value) {
 export const init = function (server) {
     const configService = ServiceFactory.configService();
     const altArtService = ServiceFactory.altArtService(configService);
+    const altArtEmailService = ServiceFactory.altArtEmailService(configService);
     const imageDir = configService.getValue('altArts')?.imageDir || DefaultImageDir;
 
     const fail = (res, err, fallback) => {
@@ -325,6 +334,13 @@ export const init = function (server) {
                     req.user._id
                 );
 
+                if (result.sent.length > 0) {
+                    const art = await altArtService.getArt(req.params.id);
+                    altArtEmailService
+                        .sendGrantEmails(art, result.sent, expiresAt)
+                        .catch((err) => logger.error('Error sending alt art emails %s', err));
+                }
+
                 res.send({
                     success: true,
                     data: {
@@ -421,6 +437,117 @@ export const init = function (server) {
                 });
             } catch (err) {
                 fail(res, err, 'An error occurred revoking the art');
+            }
+        })
+    );
+
+    const requireOwner = (req, res, next) => {
+        if (req.user.username !== req.params.username) {
+            return res.status(403).send({ success: false, message: 'Forbidden' });
+        }
+
+        next();
+    };
+
+    const requireVerified = (req, res, next) => {
+        if (!req.user.verified) {
+            return res.status(403).send({
+                success: false,
+                message: 'Verify your email address to redeem alt arts'
+            });
+        }
+
+        next();
+    };
+
+    server.get(
+        '/api/account/:username/alt-arts',
+        authenticate,
+        requireOwner,
+        wrapAsync(async (req, res) => {
+            res.send({ success: true, data: await altArtService.getCollection(req.user._id) });
+        })
+    );
+
+    server.post(
+        '/api/account/:username/alt-arts/redeem-code',
+        authenticate,
+        requireOwner,
+        requireVerified,
+        altArtRedeemIpLimiter,
+        altArtRedeemUserLimiter,
+        wrapAsync(async (req, res) => {
+            const input =
+                typeof req.body.code === 'string' && req.body.code.length <= MaxCodeInputLength
+                    ? req.body.code
+                    : '';
+            const result = await altArtService.redeemCode(req.user._id, input);
+
+            if (!result.success) {
+                logger.warn(
+                    'Alt art code not redeemed for %s from %s: %s',
+                    req.user.username,
+                    req.ip,
+                    result.reason
+                );
+
+                return res.send({
+                    success: false,
+                    message: result.reason === 'already_owned' ? AlreadyOwned : RedeemFailure
+                });
+            }
+
+            res.locals.requestSucceeded = true;
+            res.send({ success: true, data: result.grant });
+        })
+    );
+
+    server.post(
+        '/api/account/:username/alt-arts/:id/redeem',
+        authenticate,
+        requireOwner,
+        requireVerified,
+        requireId,
+        wrapAsync(async (req, res) => {
+            const result = await altArtService.redeemGrant(req.user._id, req.params.id);
+
+            if (!result.success) {
+                logger.warn(
+                    'Alt art grant %s not redeemed for %s: %s',
+                    req.params.id,
+                    req.user.username,
+                    result.reason
+                );
+
+                return res.send({
+                    success: false,
+                    message:
+                        result.reason === 'expired'
+                            ? 'This art has expired'
+                            : 'This art can no longer be redeemed'
+                });
+            }
+
+            res.send({ success: true, data: result.grant });
+        })
+    );
+
+    server.put(
+        '/api/account/:username/alt-arts/in-use',
+        authenticate,
+        requireOwner,
+        wrapAsync(async (req, res) => {
+            const cardCode = typeof req.body.cardCode === 'string' ? req.body.cardCode : '';
+            const grantId = req.body.grantId ? String(req.body.grantId) : null;
+            if (!CardCodePattern.test(cardCode) || (grantId && !IdPattern.test(grantId))) {
+                return res.status(400).send({ success: false, message: 'Choose an art' });
+            }
+
+            try {
+                await altArtService.setInUse(req.user._id, cardCode, grantId);
+                res.send({ success: true, data: { cardCode, grantId } });
+            } catch (err) {
+                fail(res, err, 'An error occurred choosing the art');
             }
         })
     );

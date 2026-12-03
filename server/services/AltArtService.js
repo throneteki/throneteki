@@ -1,17 +1,25 @@
 import crypto from 'crypto';
+import EventEmitter from 'events';
 import defaultDb from '../db/index.js';
 import { codeHint, formatCode, generateCode, hashCode, normaliseCode } from '../altArtCodes.js';
 
-export const FactionCodes = [
-    'baratheon',
-    'greyjoy',
-    'lannister',
-    'martell',
-    'stark',
-    'targaryen',
-    'thenightswatch',
-    'tyrell'
-];
+const FactionNames = {
+    baratheon: 'House Baratheon',
+    greyjoy: 'House Greyjoy',
+    lannister: 'House Lannister',
+    martell: 'House Martell',
+    stark: 'House Stark',
+    targaryen: 'House Targaryen',
+    thenightswatch: "The Night's Watch",
+    tyrell: 'House Tyrell'
+};
+
+// Faction cards aren't in the cards table, so their names come from here
+const FactionJoin = `LEFT JOIN (VALUES ${Object.entries(FactionNames)
+    .map(([code, name]) => `('${code}', '${name.replace(/'/g, "''")}')`)
+    .join(', ')}) f (code, name)`;
+
+export const FactionCodes = Object.keys(FactionNames);
 
 export const MaxCodesPerRequest = 500;
 export const MaxRecipientsPerRequest = 200;
@@ -19,13 +27,14 @@ export const MaxRecipientsPerRequest = 200;
 export class AltArtError extends Error {}
 
 const ArtColumns = `a.id::text AS "_id", a.public_id AS "publicId", a.card_code AS "cardCode",
-    c.data->>'name' AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.name, a.artist,
+    COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.name, a.artist,
     a.source_url AS "sourceUrl", a.for_event_id::text AS "forEventId", COALESCE(e.name, a.for_text) AS "forLabel",
     a.for_text AS "forText", a.status, a.width, a.height, a.image_fetched_at AS "imageFetchedAt",
     a.created_at AS "createdAt", a.updated_at AS "updatedAt", a.retired_at AS "retiredAt"`;
 
 const ArtFrom = `alt_arts a
     LEFT JOIN cards c ON c.code = a.card_code
+    ${FactionJoin} ON f.code = a.card_code
     LEFT JOIN events e ON e.id = a.for_event_id`;
 
 const GrantColumns = `g.id::text AS "_id", g.alt_art_id::text AS "altArtId", g.card_code AS "cardCode",
@@ -41,18 +50,20 @@ const GrantFrom = `alt_art_grants g
 
 const PlayerArtColumns = `g.id::text AS "_id", g.card_code AS "cardCode", g.status, g.in_use AS "inUse",
     g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt", a.public_id AS "publicId",
-    a.name, a.artist, COALESCE(e.name, a.for_text) AS "forLabel", c.data->>'name' AS "cardName",
+    a.name, a.artist, COALESCE(e.name, a.for_text) AS "forLabel", COALESCE(c.data->>'name', f.name) AS "cardName",
     COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(c.data->>'faction', g.card_code) AS "faction"`;
 
 const PlayerArtFrom = `alt_art_grants g
     JOIN alt_arts a ON a.id = g.alt_art_id
     LEFT JOIN cards c ON c.code = g.card_code
+    ${FactionJoin} ON f.code = g.card_code
     LEFT JOIN events e ON e.id = a.for_event_id`;
 
 const LiveArtStatuses = "('active', 'retired')";
 
-class AltArtService {
+class AltArtService extends EventEmitter {
     constructor(configService, db = defaultDb) {
+        super();
         this.configService = configService;
         this.db = db;
     }
@@ -72,7 +83,7 @@ class AltArtService {
                 count(g.id) FILTER (WHERE g.status = 'pending' AND g.user_id IS NULL)::int AS "unusedCodes",
                 count(g.id) FILTER (WHERE g.status = 'revoked')::int AS "revoked"
             FROM ${ArtFrom} LEFT JOIN alt_art_grants g ON g.alt_art_id = a.id
-            GROUP BY a.id, c.code, e.id
+            GROUP BY a.id, c.code, e.id, f.name
             ORDER BY a.card_code, a.id`
         );
     }
@@ -246,7 +257,7 @@ class AltArtService {
     }
 
     async sendToUsers(artId, usernames, { expiresAt, note } = {}, actorId) {
-        return this.db.transaction(async (tx) => {
+        const result = await this.db.transaction(async (tx) => {
             const art = await this.lockSendableArt(artId, tx);
             const recipients = await this.findRecipients(artId, usernames, tx);
             const sent = [];
@@ -269,6 +280,15 @@ class AltArtService {
 
             return { sent, notFound: recipients.notFound, alreadyHave: recipients.alreadyHave };
         });
+
+        if (result.sent.length > 0) {
+            this.emit(
+                'altArtsSent',
+                result.sent.map((user) => user.username)
+            );
+        }
+
+        return result;
     }
 
     async generateCodes(artId, count, { expiresAt, note, lockedUsername } = {}, actorId) {

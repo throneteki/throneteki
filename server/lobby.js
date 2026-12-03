@@ -9,6 +9,8 @@ import ServiceFactory from './services/ServiceFactory.js';
 import User from './models/User.js';
 import { sortBy } from './Array.js';
 
+const AltArtExpiryIntervalMs = 10 * 60 * 1000;
+
 const MaxChatMessageLength = 512;
 
 class Lobby {
@@ -24,6 +26,8 @@ class Lobby {
         this.deckService = options.deckService || ServiceFactory.deckService();
         this.eventService = options.eventService || ServiceFactory.eventService();
         this.userService = options.userService || ServiceFactory.userService(this.configService);
+        this.altArtService =
+            options.altArtService || ServiceFactory.altArtService(this.configService);
         this.router = options.router || new GameRouter();
 
         this.router.on('onGameClosed', this.onGameClosed.bind(this));
@@ -34,6 +38,7 @@ class Lobby {
         this.router.on('onWorkerStarted', this.onWorkerStarted.bind(this));
 
         this.userService.on('onBlocklistChanged', this.onBlocklistChanged.bind(this));
+        this.altArtService.on('altArtsSent', this.onAltArtsSent.bind(this));
 
         this.io = options.io || new socketio(server, { perMessageDeflate: false });
         this.io.use(this.handshake.bind(this));
@@ -58,6 +63,7 @@ class Lobby {
         });
 
         setInterval(() => this.clearStalePendingGames(), 60 * 1000);
+        setInterval(() => this.expireAltArts(), AltArtExpiryIntervalMs);
     }
 
     async init() {
@@ -1108,6 +1114,24 @@ class Lobby {
                 socket.disconnect();
             }
         });
+    }
+
+    onAltArtsSent(usernames) {
+        const recipients = new Set(usernames);
+
+        for (let socket of Object.values(this.sockets)) {
+            if (socket.user && recipients.has(socket.user.username)) {
+                socket.send('altartspending');
+            }
+        }
+    }
+
+    async expireAltArts() {
+        try {
+            await this.altArtService.expirePendingGrants();
+        } catch (err) {
+            logger.error('Error expiring alt arts %s', err);
+        }
     }
 
     onBlocklistChanged(user) {

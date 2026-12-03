@@ -44,6 +44,7 @@ const NavDropdown = ({ title, items, trigger, triggerLabel, onNavigate }) => {
                     {items.map((item) => (
                         <Dropdown.Item key={item.path} id={item.path} textValue={item.title}>
                             <Label className='font-medium text-gold'>{item.title}</Label>
+                            {item.badge}
                         </Dropdown.Item>
                     ))}
                 </Dropdown.Menu>

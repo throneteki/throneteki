@@ -19,6 +19,7 @@ import NewsService from './NewsService.js';
 import ProblemReportService from './ProblemReportService.js';
 import BannerService from './BannerService.js';
 import AltArtService from './AltArtService.js';
+import AltArtEmailService from './AltArtEmailService.js';
 
 let services = {};
 
@@ -149,6 +150,17 @@ const factory = {
         }
 
         return services.altArtService;
+    },
+    altArtEmailService: (configService = factory.configService()) => {
+        if (!services.altArtEmailService) {
+            services.altArtEmailService = new AltArtEmailService(
+                configService,
+                factory.emailService(configService),
+                factory.altArtService(configService)
+            );
+        }
+
+        return services.altArtEmailService;
     },
     newsService: () => {
         if (!services.newsService) {

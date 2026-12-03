@@ -123,3 +123,14 @@
 [data-layout] [data-card-surface].ring-selected {
     scale: 1;
 }
+
+@keyframes vault-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

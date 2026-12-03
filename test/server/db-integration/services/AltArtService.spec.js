@@ -81,7 +81,7 @@ describe('Postgres AltArtService', function () {
 
         it('should accept faction cards and refuse titles and unknown cards', async function () {
             await expect(this.addArt({ cardCode: 'stark' })).resolves.toEqual(
-                expect.objectContaining({ cardType: 'faction' })
+                expect.objectContaining({ cardType: 'faction', cardName: 'House Stark' })
             );
             await expect(this.addArt({ cardCode: '01206' })).rejects.toThrow(AltArtError);
             await expect(this.addArt({ cardCode: '99999' })).rejects.toThrow(AltArtError);

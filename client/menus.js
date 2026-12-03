@@ -52,6 +52,7 @@ export const RightMenu = [
 
 export const ProfileMenu = [
     { title: 'Profile', path: '/profile' },
+    { title: 'Vault', path: '/vault' },
     { title: 'Stats', path: '/stats' },
     { title: 'Logout', path: '/logout' }
 ];

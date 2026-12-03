@@ -45,6 +45,7 @@ import { receiveNodeStatus } from '../reducers/admin';
 import { setAuthTokens } from '../reducers/auth';
 import { reconnectGameNow, startGameConnecting } from '../reducers/game';
 import { createSocketAuth } from '../refreshAuthToken';
+import { vaultChanged } from './api';
 
 const LobbyMessage = Object.freeze({
     ClearGameState: 'cleargamestate',
@@ -78,6 +79,7 @@ const LobbyMessage = Object.freeze({
     RestartNode: 'restartnode',
     NodeStatus: 'nodestatus',
     Motd: 'motd',
+    AltArtsPending: 'altartspending',
     WatchGame: 'watchgame',
     Authenticate: 'authenticate',
     Ping: 'ping'
@@ -201,6 +203,10 @@ const lobbyMiddleware = (store) => {
 
             socket.on(LobbyMessage.RemoveMessage, (messageId, deletedBy) => {
                 dispatch(receiveRemoveMessage(messageId, deletedBy));
+            });
+
+            socket.on(LobbyMessage.AltArtsPending, () => {
+                dispatch(vaultChanged());
             });
 
             socket.on(LobbyMessage.Banner, (message) => {

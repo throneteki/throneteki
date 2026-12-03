@@ -24,6 +24,7 @@ import NodesAdmin from './pages/NodesAdmin';
 import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
 import VaultAdmin from './pages/VaultAdmin';
+import Vault from './pages/Vault';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
 import Patreon from './pages/Patreon';
@@ -88,6 +89,7 @@ const routes = [
             )
     },
     { path: '/register', action: () => <Register key='register' /> },
+    { path: '/vault', action: () => <Vault key='vault' /> },
     {
         path: '/reset-password',
         action: (context) => (
