@@ -4,11 +4,11 @@ CREATE TABLE alt_arts (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id text NOT NULL UNIQUE,
     card_code text NOT NULL,
-    name text NOT NULL,
+    description text,
     artist text,
     source_url text NOT NULL,
-    for_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
-    for_text text,
+    occasion_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
+    occasion_text text,
     status text DEFAULT 'draft' NOT NULL,
     width integer,
     height integer,
@@ -20,8 +20,8 @@ CREATE TABLE alt_arts (
     retired_at timestamp with time zone,
     CONSTRAINT alt_arts_status_check CHECK (status IN ('draft', 'active', 'retired')),
     CONSTRAINT alt_arts_retired_check CHECK ((status = 'retired') = (retired_at IS NOT NULL)),
-    -- The event's name is copied into for_text, so the label survives the event being deleted
-    CONSTRAINT alt_arts_for_check CHECK (for_event_id IS NULL OR for_text IS NOT NULL),
+    -- The event's name is copied into occasion_text, so the label survives the event being deleted
+    CONSTRAINT alt_arts_occasion_check CHECK (occasion_event_id IS NULL OR occasion_text IS NOT NULL),
     CONSTRAINT alt_arts_id_card_code_key UNIQUE (id, card_code)
 );
 
