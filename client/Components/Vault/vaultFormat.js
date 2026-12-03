@@ -1,0 +1,66 @@
+import moment from 'moment';
+import { Constants } from '../../constants';
+
+export const ArtStatusLabels = { draft: 'Draft', active: 'Active', retired: 'Retired' };
+
+export const errorMessage = (err, fallback) =>
+    err?.data?.message || (typeof err === 'string' ? err : err?.message) || fallback;
+
+export const formatDay = (timestamp) => (timestamp ? moment(timestamp).format('D MMM YYYY') : '');
+
+// A date input's day, as the last moment of that day in UTC
+export const endOfDayIso = (dateInput) =>
+    dateInput ? moment.utc(dateInput, 'YYYY-MM-DD', true).endOf('day').toISOString() : null;
+
+export const grantStatus = (grant) => {
+    if (grant.status === 'pending') {
+        return grant.userId
+            ? { label: 'Waiting', tone: 'warning' }
+            : { label: 'Unused code', tone: undefined };
+    }
+
+    return {
+        redeemed: { label: 'Redeemed', tone: 'success' },
+        expired: { label: 'Expired', tone: undefined },
+        revoked: { label: 'Revoked', tone: 'danger' }
+    }[grant.status];
+};
+
+export const grantMethod = (grant) => {
+    if (!grant.viaCode) {
+        return 'Direct';
+    }
+
+    return grant.username && grant.status === 'pending'
+        ? `Code ··${grant.codeHint} · locked`
+        : `Code ··${grant.codeHint}`;
+};
+
+const factionName = (code) =>
+    Object.values(Constants.Factions).find((faction) => faction.value === code)?.name;
+
+// Every card that can have alt art, named as players know it: titles are left out
+export const artCardItems = (cards, packs) => {
+    if (!cards) {
+        return [];
+    }
+
+    const packNames = Object.fromEntries((packs || []).map((pack) => [pack.code, pack.name]));
+    const items = Object.values(cards)
+        .filter((card) => card.type !== 'title')
+        .map((card) => ({
+            id: card.code,
+            type: card.type,
+            label: `${card.name} (${packNames[card.packCode] || card.packCode})`
+        }));
+
+    for (const faction of Object.values(Constants.Factions)) {
+        items.push({ id: faction.value, type: 'faction', label: `${faction.name} (faction card)` });
+    }
+
+    return items.sort((a, b) => a.label.localeCompare(b.label));
+};
+
+export const cardTypeOf = (cards, code) => (factionName(code) ? 'faction' : cards?.[code]?.type);
+
+export const isLandscape = (cardType) => cardType === 'plot';

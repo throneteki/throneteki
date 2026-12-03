@@ -23,6 +23,7 @@ import Redirect from './Components/Site/Redirect';
 import NodesAdmin from './pages/NodesAdmin';
 import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
+import VaultAdmin from './pages/VaultAdmin';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
 import Patreon from './pages/Patreon';
@@ -121,6 +122,11 @@ const routes = [
         path: '/admin/motd',
         action: () => <MotdAdmin key='motdadmin' />,
         permission: 'canManageMotd'
+    },
+    {
+        path: '/admin/vault',
+        action: () => <VaultAdmin key='vaultadmin' />,
+        permission: ['canManageAltArts', 'canSendAltArts']
     },
     {
         path: '/admin/banners',

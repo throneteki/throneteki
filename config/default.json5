@@ -50,6 +50,8 @@
     refreshTokenRetentionDays: 30,
     sessionHistoryRetentionDays: 180,
     origin: 'http://localhost:4000',
+    // Where alt-art images are written; served at /img/alt-arts
+    altArts: { imageDir: 'public/img/alt-arts' },
     // Number of reverse proxy hops in front of the lobby whose X-Forwarded-For entries are trusted
     trustProxy: 1,
     minLobbyChatTime: 0, // The time (in seconds) an account has to be registered before it can chat in the lobby

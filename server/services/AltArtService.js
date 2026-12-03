@@ -106,7 +106,7 @@ class AltArtService {
                     width, height, image_fetched_at, created_by, updated_by)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING id`,
                 [
-                    crypto.randomBytes(16).toString('base64url'),
+                    art.publicId || crypto.randomBytes(16).toString('base64url'),
                     art.cardCode,
                     art.name,
                     art.artist || null,
@@ -151,7 +151,8 @@ class AltArtService {
             await tx.query(
                 `UPDATE alt_arts SET card_code = $2, name = $3, artist = $4, source_url = $5, for_event_id = $6,
                     for_text = $7, width = COALESCE($8, width), height = COALESCE($9, height),
-                    image_fetched_at = COALESCE($10, image_fetched_at), updated_by = $11, updated_at = now()
+                    image_fetched_at = COALESCE($10, image_fetched_at), updated_by = $11, updated_at = now(),
+                    public_id = COALESCE($12, public_id)
                 WHERE id = $1`,
                 [
                     id,
@@ -164,7 +165,8 @@ class AltArtService {
                     art.width ?? null,
                     art.height ?? null,
                     art.imageFetchedAt ?? null,
-                    actorId
+                    actorId,
+                    art.publicId ?? null
                 ]
             );
         });

@@ -1,0 +1,300 @@
+import React, { useMemo, useState } from 'react';
+import { Button } from '@heroui/react';
+import { toast } from 'react-toastify';
+
+import Dialog from '../../Components/Site/Dialog';
+import Field, { TextAreaField } from '../../Components/Site/Field';
+import Notice from '../../Components/Site/Notice';
+import PendingButton from '../../Components/Site/PendingButton';
+import RadioField from '../../Components/Site/RadioField';
+import SelectField from '../../Components/Site/SelectField';
+import { endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
+import {
+    useGenerateAltArtCodesMutation,
+    usePreviewAltArtRecipientsMutation,
+    useSendAltArtMutation
+} from '../../redux/middleware/api';
+
+const MaxCodes = 500;
+
+const splitUsernames = (text) =>
+    text
+        .split(/[\n,]/)
+        .map((name) => name.trim())
+        .filter(Boolean);
+
+const NameList = ({ title, names, tone }) =>
+    names.length > 0 && (
+        <div>
+            <p className={tone === 'danger' ? 'text-sm text-danger' : 'text-sm text-ink-dim'}>
+                {title} ({names.length})
+            </p>
+            <p className='text-sm text-ink'>{names.join(', ')}</p>
+        </div>
+    );
+
+const CodesResult = ({ codes, art, onClose }) => {
+    const csv = useMemo(
+        () =>
+            `code,card,art\n${codes.map((code) => `${code},"${art.cardName}","${art.name}"`).join('\n')}\n`,
+        [codes, art]
+    );
+    const csvUrl = useMemo(() => URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), [csv]);
+
+    const copyAll = async () => {
+        try {
+            await navigator.clipboard.writeText(codes.join('\n'));
+            toast.success('Codes copied');
+        } catch {
+            toast.error('The codes could not be copied. Download them instead.');
+        }
+    };
+
+    return (
+        <Dialog
+            isOpen
+            isDismissable={false}
+            onOpenChange={(open) => !open && onClose()}
+            title={`${codes.length} ${codes.length === 1 ? 'code' : 'codes'} for ${art.cardName}`}
+            footer={
+                <div className='flex w-full flex-wrap justify-end gap-2'>
+                    <Button variant='tertiary' onPress={copyAll}>
+                        Copy all
+                    </Button>
+                    <a
+                        href={csvUrl}
+                        download={`vault-codes-${art._id}.csv`}
+                        className='inline-flex h-10 items-center rounded border border-edge px-4 text-base text-ink hover:bg-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold'
+                    >
+                        Download CSV
+                    </a>
+                    <Button variant='primary' onPress={onClose}>
+                        I have saved them
+                    </Button>
+                </div>
+            }
+        >
+            <Notice kind='warning'>
+                These codes are shown once. Copy or download them now: after you close this, only
+                their last four characters can be seen.
+            </Notice>
+            <pre className='mt-3 max-h-72 overflow-auto rounded bg-well p-3 font-mono text-sm leading-7 text-ink'>
+                {codes.join('\n')}
+            </pre>
+        </Dialog>
+    );
+};
+
+const SendTab = ({ arts }) => {
+    const sendable = arts.filter((art) => art.status === 'active');
+    const [artId, setArtId] = useState(sendable[0]?._id ?? null);
+    const [method, setMethod] = useState('accounts');
+    const [usernames, setUsernames] = useState('');
+    const [expires, setExpires] = useState('');
+    const [note, setNote] = useState('');
+    const [count, setCount] = useState('1');
+    const [lockedUsername, setLockedUsername] = useState('');
+    const [review, setReview] = useState();
+    const [codes, setCodes] = useState();
+
+    const [previewRecipients, { isLoading: isChecking }] = usePreviewAltArtRecipientsMutation();
+    const [sendArt, { isLoading: isSending }] = useSendAltArtMutation();
+    const [generateCodes, { isLoading: isGenerating }] = useGenerateAltArtCodesMutation();
+
+    const art = sendable.find((item) => item._id === artId);
+    const codeCount = Number(count);
+    const countError =
+        method === 'codes' &&
+        (!Number.isInteger(codeCount) || codeCount < 1 || codeCount > MaxCodes)
+            ? `Between 1 and ${MaxCodes}`
+            : undefined;
+
+    if (sendable.length === 0) {
+        return (
+            <p className='py-6 text-center text-sm text-ink-dim'>
+                No active arts to send. Create an art and activate it on the Arts tab.
+            </p>
+        );
+    }
+
+    const onReview = async () => {
+        try {
+            const result = await previewRecipients({
+                id: artId,
+                usernames: splitUsernames(usernames)
+            }).unwrap();
+            setReview(result);
+        } catch (err) {
+            toast.error(errorMessage(err, 'The usernames could not be checked'));
+        }
+    };
+
+    const onSend = async () => {
+        try {
+            const result = await sendArt({
+                id: artId,
+                usernames: review.found.map((user) => user.username),
+                expiresAt: endOfDayIso(expires),
+                note: note.trim()
+            }).unwrap();
+            toast.success(
+                `Sent to ${result.sent.length} ${result.sent.length === 1 ? 'player' : 'players'}`
+            );
+            setReview(undefined);
+            setUsernames('');
+        } catch (err) {
+            toast.error(errorMessage(err, 'The art could not be sent'));
+        }
+    };
+
+    const onGenerate = async () => {
+        try {
+            const result = await generateCodes({
+                id: artId,
+                count: codeCount,
+                expiresAt: endOfDayIso(expires),
+                note: note.trim(),
+                lockedUsername: codeCount === 1 ? lockedUsername.trim() : ''
+            }).unwrap();
+            setCodes(result.codes);
+            setLockedUsername('');
+        } catch (err) {
+            toast.error(errorMessage(err, 'The codes could not be generated'));
+        }
+    };
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    return (
+        <div className='flex max-w-2xl flex-col gap-5'>
+            <SelectField
+                label='Art'
+                value={artId}
+                onChange={setArtId}
+                description='Only active arts can be sent'
+                items={sendable.map((item) => ({
+                    id: item._id,
+                    label: `${item.cardName || item.cardCode} · ${item.name}`
+                }))}
+            />
+            <RadioField
+                label='Method'
+                orientation='horizontal'
+                value={method}
+                onChange={setMethod}
+                options={[
+                    { value: 'accounts', label: 'Add to accounts' },
+                    { value: 'codes', label: 'Generate codes' }
+                ]}
+            />
+            {method === 'accounts' ? (
+                <TextAreaField
+                    label='Usernames'
+                    description='One per line. Each player is emailed and can redeem it from the Vault.'
+                    rows={5}
+                    value={usernames}
+                    onValueChange={setUsernames}
+                />
+            ) : (
+                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                    <Field
+                        label='How many'
+                        type='number'
+                        min={1}
+                        max={MaxCodes}
+                        value={count}
+                        onValueChange={setCount}
+                        errorMessage={countError}
+                    />
+                    <Field
+                        label='Lock to username'
+                        description={
+                            codeCount === 1
+                                ? 'Optional. Only this player can redeem it.'
+                                : 'Only for a single code'
+                        }
+                        value={codeCount === 1 ? lockedUsername : ''}
+                        onValueChange={setLockedUsername}
+                        isDisabled={codeCount !== 1}
+                    />
+                </div>
+            )}
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                <Field
+                    label='Expires'
+                    type='date'
+                    min={today}
+                    description='Optional. Unredeemed by the end of this day (UTC), it expires.'
+                    value={expires}
+                    onValueChange={setExpires}
+                />
+                <Field
+                    label='Note'
+                    description='Optional. Only admins see it.'
+                    maxLength={200}
+                    value={note}
+                    onValueChange={setNote}
+                />
+            </div>
+            <div className='flex justify-end border-t border-gold-hair pt-4'>
+                {method === 'accounts' ? (
+                    <PendingButton
+                        variant='primary'
+                        isDisabled={splitUsernames(usernames).length === 0}
+                        isPending={isChecking}
+                        onPress={onReview}
+                    >
+                        Review and send
+                    </PendingButton>
+                ) : (
+                    <PendingButton
+                        variant='primary'
+                        isDisabled={!!countError}
+                        isPending={isGenerating}
+                        onPress={onGenerate}
+                    >
+                        Generate
+                    </PendingButton>
+                )}
+            </div>
+            {review && (
+                <Dialog
+                    isOpen
+                    onOpenChange={(open) => !open && setReview(undefined)}
+                    title={`Send ${art?.name} for ${art?.cardName}?`}
+                    footer={
+                        <div className='flex w-full justify-end gap-2'>
+                            <Button variant='tertiary' onPress={() => setReview(undefined)}>
+                                Back
+                            </Button>
+                            <PendingButton
+                                variant='primary'
+                                isDisabled={review.found.length === 0}
+                                isPending={isSending}
+                                onPress={onSend}
+                            >
+                                Send to {review.found.length}
+                            </PendingButton>
+                        </div>
+                    }
+                >
+                    <div className='flex flex-col gap-3'>
+                        <NameList
+                            title='Will be sent'
+                            names={review.found.map((user) =>
+                                user.verified
+                                    ? user.username
+                                    : `${user.username} (email not verified)`
+                            )}
+                        />
+                        <NameList title='No account found' names={review.notFound} tone='danger' />
+                        <NameList title='Already have it' names={review.alreadyHave} />
+                    </div>
+                </Dialog>
+            )}
+            {codes && <CodesResult codes={codes} art={art} onClose={() => setCodes(undefined)} />}
+        </div>
+    );
+};
+
+export default SendTab;

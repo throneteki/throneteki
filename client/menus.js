@@ -1,3 +1,10 @@
+// A menu item's permission is one permission, or a list of which any one will do
+export const hasPermission = (permissions, required) =>
+    !required ||
+    (Array.isArray(required) ? required : [required]).some(
+        (permission) => permissions?.[permission]
+    );
+
 export const AdminSections = [
     { key: 'news', path: '/news', title: 'News', permission: 'canEditNews' },
     { key: 'users', path: '/users', title: 'Users', permission: 'canManageUsers' },
@@ -11,7 +18,13 @@ export const AdminSections = [
     { key: 'motd', path: '/admin/motd', title: 'MOTD', permission: 'canManageMotd' },
     { key: 'banners', path: '/admin/banners', title: 'Banners', permission: 'canManageBanners' },
     { key: 'banlist', path: '/banlist', title: 'Ban List', permission: 'canManageBanlist' },
-    { key: 'events', path: '/events', title: 'Events', permission: 'canManageEvents' }
+    { key: 'events', path: '/events', title: 'Events', permission: 'canManageEvents' },
+    {
+        key: 'vault',
+        path: '/admin/vault',
+        title: 'Vault',
+        permission: ['canManageAltArts', 'canSendAltArts']
+    }
 ];
 
 export const LeftMenu = [

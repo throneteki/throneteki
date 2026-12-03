@@ -7,9 +7,11 @@ const Tag = ({ tone, className, children }) => (
             'inline-flex items-center border px-1.5 py-px text-xs',
             tone === 'warning'
                 ? 'border-warning/40 text-warning'
-                : tone === 'danger'
-                  ? 'border-danger/40 text-danger'
-                  : 'border-gold-hair text-ink-faint',
+                : tone === 'success'
+                  ? 'border-success/40 text-success'
+                  : tone === 'danger'
+                    ? 'border-danger/40 text-danger'
+                    : 'border-gold-hair text-ink-faint',
             className
         )}
     >

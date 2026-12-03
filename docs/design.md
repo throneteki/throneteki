@@ -265,7 +265,7 @@ don't use them for site messages.
 
 `<Tag tone>` labels a row's state: Private, Melee, Ended, Has errors. It is `text-xs` with a thin
 border and no fill: `gold-hair` and `ink-faint` by default, or `warning` and `danger` tones for
-states that need attention. Use it in place of HeroUI `Chip`.
+states that need attention, and `success` for a state that is done (a redeemed alt art). Use it in place of HeroUI `Chip`.
 
 ### Save bar
 

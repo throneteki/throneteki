@@ -8,7 +8,7 @@ import ContextMenu from './ContextMenu';
 import ServerStatus from './ServerStatus';
 import SmallHeaderIcon from '../../assets/img/header_icon.png';
 import HeaderIcon from '../../assets/img/main_header_logo.png';
-import { LeftMenu, ProfileMenu, RightMenu } from '../../menus';
+import { LeftMenu, ProfileMenu, RightMenu, hasPermission } from '../../menus';
 import ProfileDropdown from './ProfileDropdown';
 import NavigationLink from '../Site/NavigationLink';
 import ConfirmDialog from '../Site/ConfirmDialog';
@@ -52,7 +52,7 @@ const NavBar = ({ overBoard = false }) => {
                 (menuItem) =>
                     !(user && menuItem.showOnlyWhenLoggedOut) &&
                     !(!user && menuItem.showOnlyWhenLoggedIn) &&
-                    (!menuItem.permission || user?.permissions?.[menuItem.permission])
+                    hasPermission(user?.permissions, menuItem.permission)
             ),
         [user]
     );

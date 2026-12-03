@@ -55,6 +55,13 @@ export const backgroundUploadLimiter = createLimiter({
     keyGenerator: usernameKey((req) => req.user?.username)
 });
 
+// Each request downloads and re-encodes an image
+export const altArtImageLimiter = createLimiter({
+    windowMs: OneHour,
+    limit: 120,
+    keyGenerator: usernameKey((req) => req.user?.username)
+});
+
 export const bannerUploadLimiter = createLimiter({
     windowMs: OneHour,
     limit: 30,

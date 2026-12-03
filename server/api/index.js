@@ -1,5 +1,6 @@
 import { init as AccountInit } from './account.js';
 import { init as BackgroundsInit } from './backgrounds.js';
+import { init as AltArtsInit } from './altArts.js';
 import { init as BannersInit } from './banners.js';
 import { init as EventsInit } from './events.js';
 import { init as DecksInit } from './decks.js';
@@ -19,6 +20,7 @@ export const init = async function (server, options) {
     AccountInit(server, options);
     BackgroundsInit(server, options);
     BannersInit(server, options);
+    AltArtsInit(server, options);
     await DecksInit(server, options);
     ThronesDbInit(server, options);
     DraftCubesInit(server, options);

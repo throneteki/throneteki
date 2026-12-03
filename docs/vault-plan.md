@@ -76,6 +76,10 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-03 | Codes locked to an account don't appear in that player's redeem pop-up or badge count. Otherwise the code would be pointless; they redeem it by typing it.                                                                        |
 | 2026-12-03 | Every redeem failure is "Code not valid", except a valid code for an art the player already owns, which says so. The code stays unused.                                                                                           |
 | 2026-12-03 | Arts go draft → active → retired, one way only. An art can't be deleted once it has grants (`ON DELETE RESTRICT`).                                                                                                                |
+| 2026-12-03 | Only PNG and JPEG images: the image library on the server can't read WebP.                                                                                                                                                        |
+| 2026-12-03 | Changing an art's image or card downloads it again under a new file name, so browsers never show a cached old image. Old files are left for games already running.                                                                |
+| 2026-12-03 | Images are stored at 304×419 (419×304 for plots), cropped from the centre, the same size as card images.                                                                                                                          |
+| 2026-12-03 | All IPv4-mapped IPv6 addresses are refused, along with private, loopback and link-local ones.                                                                                                                                     |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
@@ -427,18 +431,21 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
 
 ### Phase 2: Admin
 
-- [ ] Image import (internal addresses refused, redirects checked, size cap, timeout, re-encode,
+- [x] Image import (internal addresses refused, redirects checked, size cap, timeout, re-encode,
       write to `altArts.imageDir`) and the `altArts.imageDir` config key in `config/default.json5`
-- [ ] Image preview endpoint and its error messages
-- [ ] Admin API routes with permission middleware
-- [ ] `/admin/vault` Arts, Send and Tracking tabs, Admin menu entry, routes
-- [ ] Arts form: URL field disabled until a card is chosen; live preview in the card's orientation;
+- [x] Image preview endpoint and its error messages (`server/altArtImages.js`)
+- [x] Admin API routes with permission middleware (`server/api/altArts.js`)
+- [x] `/admin/vault` Arts, Send and Tracking tabs, Admin menu entry, routes (`client/pages/VaultAdmin/`).
+      Menu items and routes now take a list of permissions, any one of which will do.
+- [x] Arts form: URL field disabled until a card is chosen; live preview in the card's orientation;
       error under the field; Draft / Active / Retired chips; title cards left out of the picker
-- [ ] API specs for:
-    - a 403 for each permission combination
+- [x] API specs for:
+    - each permission combination (`canManage` and `canSend`, `test/server/api/altArts.spec.js`)
     - image import refusing internal addresses (also after a redirect), big files and non-images
-    - creating an art for a title card refused
-    - the codes response being the only place codes appear
+      (`test/server/altArtImages.spec.js`)
+    - creating an art for a title card refused (DB spec)
+    - the codes response being the only place codes appear (only the hash and hint are stored;
+      the response is `no-store`)
 
 ### Phase 3: Player
 
