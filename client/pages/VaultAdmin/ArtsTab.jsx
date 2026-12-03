@@ -1,16 +1,31 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import ConfirmDialog from '../../Components/Site/ConfirmDialog';
+import Field from '../../Components/Site/Field';
+import LoadingSpinner from '../../Components/Site/LoadingSpinner';
+import Notice from '../../Components/Site/Notice';
+import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
+import FilterChips from '../../Components/Vault/FilterChips';
 import { ArtStatusLabels, errorMessage, isLandscape } from '../../Components/Vault/vaultFormat';
-import { useSetAltArtStatusMutation } from '../../redux/middleware/api';
+import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
+import { useDebounced } from '../../useDebounced';
 import ArtEditor from './ArtEditor';
 
 const StatusTone = { draft: 'warning', active: 'success', retired: undefined };
+
+const StatusFilters = [
+    { id: 'current', label: 'Active and drafts' },
+    { id: 'draft', label: 'Drafts' },
+    { id: 'active', label: 'Active' },
+    { id: 'retired', label: 'Retired' }
+];
 
 export const ArtThumb = ({ art, className }) => (
     <img
@@ -78,11 +93,35 @@ const ArtRow = ({ art, isLocked, pendingAction, onEdit, onAction }) => (
     </li>
 );
 
-const ArtsTab = ({ arts }) => {
+const ArtsTab = () => {
+    const [status, setStatusFilter] = useState('current');
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
     const [editing, setEditing] = useState();
     const [retiring, setRetiring] = useState();
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
     const editorRef = useRef();
+    const searched = useDebounced(search.trim(), 300);
+    const {
+        data,
+        isLoading: isListLoading,
+        isFetching,
+        isError
+    } = useGetAltArtsQuery({
+        status,
+        search: searched,
+        page
+    });
+    const arts = data?.arts ?? [];
+    const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+    useEffect(() => setPage(1), [status, searched]);
+
+    useEffect(() => {
+        if (page > pageCount) {
+            setPage(pageCount);
+        }
+    }, [page, pageCount]);
 
     const startEditing = (art) => {
         setEditing(art);
@@ -97,7 +136,7 @@ const ArtsTab = ({ arts }) => {
             toast.success(
                 action === 'activate'
                     ? 'Art activated. It can now be sent.'
-                    : 'Art retired. Owners keep it.'
+                    : 'Art retired. Find it under Retired.'
             );
         } catch (err) {
             toast.error(errorMessage(err, 'The art could not be changed'));
@@ -124,12 +163,40 @@ const ArtsTab = ({ arts }) => {
                     />
                 </div>
             )}
-            {arts.length === 0 ? (
+            <div className='flex flex-col gap-2'>
+                <Field
+                    aria-label='Search arts'
+                    className='max-w-xs'
+                    placeholder='Search cards and occasions'
+                    startContent={<FontAwesomeIcon icon={faSearch} />}
+                    value={search}
+                    onValueChange={setSearch}
+                />
+                <FilterChips
+                    label='Status'
+                    className='flex-wrap'
+                    options={StatusFilters}
+                    value={status}
+                    onChange={setStatusFilter}
+                />
+            </div>
+            {isListLoading ? (
+                <LoadingSpinner className='py-10' />
+            ) : isError ? (
+                <Notice kind='error'>The alt arts couldn&apos;t be loaded.</Notice>
+            ) : arts.length === 0 ? (
                 <p className='py-6 text-center text-sm text-ink-dim'>
-                    No alt arts yet. Create one from an image URL, then activate it to send it.
+                    {searched || status !== 'current'
+                        ? 'No arts match.'
+                        : 'No alt arts yet. Create one from an image URL, then activate it to send it.'}
                 </p>
             ) : (
-                <ul className='border-t border-gold-hair'>
+                <ul
+                    className={classNames(
+                        'border-t border-gold-hair transition-opacity',
+                        isFetching && 'opacity-60'
+                    )}
+                >
                     {arts.map((art) => (
                         <ArtRow
                             key={art._id}
@@ -148,11 +215,14 @@ const ArtsTab = ({ arts }) => {
                     ))}
                 </ul>
             )}
+            {pageCount > 1 && (
+                <Pager className='self-center' page={page} total={pageCount} onChange={setPage} />
+            )}
             <ConfirmDialog
                 isOpen={!!retiring}
                 isDestructive
                 title='Retire this art?'
-                message="It can't be sent any more. Players who own it keep it and can still use it."
+                message="It can't be sent any more, and moves to the Retired filter. Players who own it keep it and can still use it."
                 okLabel='Retire'
                 cancelLabel='Keep it active'
                 onOpenChange={(open) => !open && setRetiring(undefined)}

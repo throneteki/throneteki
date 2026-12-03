@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { toast } from 'react-toastify';
@@ -9,6 +9,8 @@ import Dialog from '../Components/Site/Dialog';
 import Field from '../Components/Site/Field';
 import LoadingSpinner from '../Components/Site/LoadingSpinner';
 import Notice from '../Components/Site/Notice';
+import Pager from '../Components/Site/Pager';
+import FilterChips from '../Components/Vault/FilterChips';
 import PendingButton from '../Components/Site/PendingButton';
 import RedeemDialog from '../Components/Vault/RedeemDialog';
 import VaultBadge from '../Components/Vault/VaultBadge';
@@ -39,6 +41,8 @@ const groupByCard = (owned) => {
         a.cardCode.localeCompare(b.cardCode, undefined, { numeric: true })
     );
 };
+
+const TilesPerPage = 48;
 
 const FactionFilters = [
     { id: '', label: 'All factions' },
@@ -191,6 +195,7 @@ const Vault = () => {
     const { owned, pending, username, isLoading, isError } = useVault();
     const [faction, setFaction] = useState('');
     const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
     const [picking, setPicking] = useState();
     const [redeeming, setRedeeming] = useState();
 
@@ -206,6 +211,11 @@ const Vault = () => {
             (!search.trim() || group.cardName?.toLowerCase().includes(search.trim().toLowerCase()))
     );
     const pickingGroup = picking && groups.find((group) => group.cardCode === picking);
+    const pageCount = Math.max(1, Math.ceil(shown.length / TilesPerPage));
+    const shownPage = Math.min(page, pageCount);
+    const tiles = shown.slice((shownPage - 1) * TilesPerPage, shownPage * TilesPerPage);
+
+    useEffect(() => setPage(1), [shownFaction, search]);
 
     let content;
     if (!username) {
@@ -228,28 +238,13 @@ const Vault = () => {
             <div className='flex flex-col gap-4'>
                 <div className='flex flex-col gap-3 sm:flex-row sm:items-end'>
                     {factionFilters.length > 2 && (
-                        <div
-                            role='group'
-                            aria-label='Faction'
-                            className='-mx-5.5 flex gap-1.5 overflow-x-auto px-5.5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'
-                        >
-                            {factionFilters.map((option) => (
-                                <button
-                                    key={option.id}
-                                    type='button'
-                                    aria-pressed={shownFaction === option.id}
-                                    onClick={() => setFaction(option.id)}
-                                    className={classNames(
-                                        'shrink-0 rounded border px-3 py-1 text-sm whitespace-nowrap transition-colors',
-                                        shownFaction === option.id
-                                            ? 'border-gold bg-quiet text-ink'
-                                            : 'border-gold-hair text-ink-dim hover:bg-quiet'
-                                    )}
-                                >
-                                    {option.label}
-                                </button>
-                            ))}
-                        </div>
+                        <FilterChips
+                            label='Faction'
+                            options={factionFilters}
+                            value={shownFaction}
+                            onChange={setFaction}
+                            className='-mx-5.5 overflow-x-auto px-5.5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'
+                        />
                     )}
                     <Field
                         aria-label='Search cards'
@@ -263,7 +258,7 @@ const Vault = () => {
                     <p className='py-6 text-center text-sm text-ink-dim'>No arts match.</p>
                 ) : (
                     <ul className='grid grid-cols-3 gap-x-4 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'>
-                        {shown.map((group) => (
+                        {tiles.map((group) => (
                             <Tile
                                 key={group.cardCode}
                                 group={group}
@@ -271,6 +266,14 @@ const Vault = () => {
                             />
                         ))}
                     </ul>
+                )}
+                {pageCount > 1 && (
+                    <Pager
+                        className='self-center'
+                        page={shownPage}
+                        total={pageCount}
+                        onChange={setPage}
+                    />
                 )}
             </div>
         );

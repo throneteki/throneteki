@@ -10,7 +10,7 @@ import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import EventSelect from '../../Components/Games/EventSelect';
 import { ArtDetails } from '../../Components/Vault/RedeemDialog';
-import CardCodeField from './CardCodeField';
+import SearchPickerField from './SearchPickerField';
 import { cardImageSrc } from '../../cardImageSrc';
 import {
     ArtStatusLabels,
@@ -199,10 +199,11 @@ const ArtEditor = ({ art, onDone }) => {
                                 isReadOnly
                             />
                         ) : (
-                            <CardCodeField
+                            <SearchPickerField
                                 key={cardItems.length ? 'ready' : 'loading'}
                                 label='Card'
                                 items={cardItems}
+                                placeholder='Type a card name'
                                 selectedKey={fields.cardCode}
                                 onSelectionChange={setField('cardCode')}
                                 isRequired

@@ -381,6 +381,46 @@ describe('Postgres AltArtService', function () {
             );
         });
 
+        it('should filter arts by status, search them and page them', async function () {
+            const draft = await this.addArt({ occasionText: 'Winter Tour 2025', draft: true });
+            const active = await this.addArt({ cardCode: '01008', occasionText: 'Worlds 2026' });
+            const retired = await this.addArt({ occasionText: 'Patreon thank-you' });
+            await this.service.setArtStatus(retired._id, 'retired', this.admin);
+            await this.service.sendToUsers(active._id, ['ravenmaster'], {}, this.admin);
+
+            const current = { statuses: ['draft', 'active'] };
+            expect((await this.service.getArts(current)).map((art) => art._id)).toEqual([
+                active._id,
+                draft._id
+            ]);
+            expect(await this.service.countArts(current)).toBe(2);
+            expect(
+                (await this.service.getArts({ statuses: ['retired'] })).map((art) => art._id)
+            ).toEqual([retired._id]);
+
+            expect(
+                (await this.service.getArts({ search: 'wildfire' })).map((art) => art._id)
+            ).toEqual([active._id]);
+            expect(
+                (await this.service.getArts({ search: 'PATREON' })).map((art) => art._id)
+            ).toEqual([retired._id]);
+
+            expect(
+                (await this.service.getArts({}, { limit: 1, offset: 1 })).map((art) => art._id)
+            ).toEqual([draft._id]);
+            expect(await this.service.getArts({}, { limit: 1, offset: 3 })).toEqual([]);
+
+            const [withCounts] = await this.service.getArts({ id: active._id });
+            expect(withCounts).toEqual(expect.objectContaining({ sent: 1, waiting: 1 }));
+
+            expect(
+                (await this.service.getArtOptions({ statuses: ['active'] })).map((art) => [
+                    art._id,
+                    art.occasion
+                ])
+            ).toEqual([[active._id, 'Worlds 2026']]);
+        });
+
         it('should page grants, search them by username and count every match', async function () {
             const art = await this.addArt();
             await this.service.sendToUsers(art._id, ['ravenmaster', 'lady_of_lys'], {}, this.admin);

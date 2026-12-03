@@ -63,19 +63,21 @@ export const artCardItems = (cards, packs) => {
         .sort((a, b) => a.label.localeCompare(b.label));
 };
 
-export const CardMatchLimit = 50;
+export const MatchLimit = 50;
 
-export const matchCardItems = (items, query) => {
+// Short lists show whole; long ones wait for two letters, so only a page of options is drawn
+export const matchItems = (items, query) => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.join('').length < 2) {
+    if (items.length > MatchLimit && words.join('').length < 2) {
         return [];
     }
 
     const matches = [];
     for (const item of items) {
-        if (words.every((word) => item.search.includes(word))) {
+        const search = item.search ?? item.label.toLowerCase();
+        if (words.every((word) => search.includes(word))) {
             matches.push(item);
-            if (matches.length === CardMatchLimit) {
+            if (matches.length === MatchLimit) {
                 break;
             }
         }

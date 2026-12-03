@@ -1,4 +1,10 @@
-import { canManage, canSend, parseArt, readExpiry } from '../../../server/api/altArts.js';
+import {
+    canManage,
+    canSend,
+    parseArt,
+    readExpiry,
+    readSearch
+} from '../../../server/api/altArts.js';
 
 describe('alt art requests', function () {
     const valid = {
@@ -42,6 +48,13 @@ describe('alt art requests', function () {
             140
         );
         expect(parseArt({ ...valid, description: 'x'.repeat(141) }).error).toMatch(/description/);
+    });
+
+    it('reads a search as trimmed text of at most 30 characters', function () {
+        expect(readSearch('  jon ')).toBe('jon');
+        expect(readSearch('   ')).toBeUndefined();
+        expect(readSearch(['jon'])).toBeUndefined();
+        expect(readSearch('x'.repeat(40))).toHaveLength(30);
     });
 
     it('reads an expiry only when it is in the future', function () {

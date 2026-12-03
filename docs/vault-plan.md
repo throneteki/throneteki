@@ -87,6 +87,7 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-03 | Cards that are face up but facedown-placed (such as a facedown attachment seen by its owner) carry no art; the board shows a card back for them anyway.                                                                           |
 | 2026-12-04 | No art name. The **Occasion** (was For) names an art to players, with an optional description under it. Folded into the one Vault migration, so a live site runs a single migration.                                              |
 | 2026-12-04 | Choosing an art in the Vault picker needs Save; Cancel leaves the art in use unchanged.                                                                                                                                           |
+| 2026-12-04 | Retired arts are the archive: the Arts list hides them unless the Retired filter is chosen. There is no separate archive step.                                                                                                    |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
@@ -268,7 +269,9 @@ reply `{ success, data | message }`.
 
 | Method and path                                    | Who    | Does                                                     |
 | -------------------------------------------------- | ------ | -------------------------------------------------------- |
-| `GET /api/alt-arts`                                | send   | List arts with counts (sent, redeemed, waiting, unused)  |
+| `GET /api/alt-arts`                                | send   | A page of 20 arts with counts; status filter and search  |
+| `GET /api/alt-arts/options`                        | send   | Every art (or only active ones), for the art pickers     |
+| `GET /api/alt-arts/:id`                            | send   | One art with its counts                                  |
 | `POST /api/alt-arts/image-preview`                 | manage | Fetch and check an image URL; return the preview         |
 | `POST /api/alt-arts`                               | manage | Create a draft: card, URL, occasion, description, artist |
 | `PUT /api/alt-arts/:id`                            | manage | Edit details; re-fetch the image if the URL changed      |
@@ -356,7 +359,8 @@ Mock-ups are on the shared page.
 - **The grid:** owned arts in card-code order, showing card name only. The tile shows the art in use
   (or, if the original is chosen, the original with a quiet marker). A count badge shows when more
   than one art is owned for the card.
-- **Filters:** faction chips and a card name search.
+- **Filters:** chips for the factions the player has arts in (hidden when there's only one), and
+  a card name search. Pages of 48 tiles.
 - **Picker:** clicking a tile opens the original next to each owned art for that card. Picking one
   only selects it; Save applies it and closes the picker, Cancel closes it unchanged.
 - **Redeem pop-up:**
@@ -372,7 +376,9 @@ The Admin menu entry is shown with either permission. The page has three tabs, a
 its own input.
 
 - **Arts** (manage):
-    - A list with a status chip on each art (**Draft**, Active or Retired) and counts.
+    - A list with a status chip on each art (**Draft**, Active or Retired) and counts, 20 to a
+      page. It shows active arts and drafts; retired arts are archived behind a Retired filter.
+      A search matches card names and occasions.
     - The new and edit form has these fields:
         - Card (a search picker, without title cards). It lists the first 50 matches once two
           letters are typed, from the card data the client already caches.
@@ -390,7 +396,7 @@ its own input.
       and Save is disabled.
     - Buttons: Save draft, Activate and Retire.
 - **Send** (send):
-    - Pick the art (active arts only; drafts and retired arts aren't listed), then a method toggle: Add to accounts or Generate codes.
+    - Pick the art from a search picker (active arts only; drafts and retired arts aren't listed), then a method toggle: Add to accounts or Generate codes.
     - **Accounts:**
         - Fields: Usernames (one per line), Expires and Note.
         - "Review and send" shows found, not found and already has it.
@@ -399,7 +405,7 @@ its own input.
         - A result screen shows the codes once, with Copy and Download CSV, and a warning that they
           can't be shown again.
 - **Tracking** (send; Revoke for manage):
-    - Pick the art. Totals: sent, redeemed, waiting, unused codes, revoked.
+    - Pick the art from a search picker. Totals, loaded for that art only: sent, redeemed, waiting, unused codes, revoked.
     - A username search and filter chips by status and method. Pages of 50.
     - Rows: player (or "Not claimed"), a How chip (Direct / Code ··XXXX / locked), a Status chip,
       Sent, Redeemed, and Revoke.
@@ -531,6 +537,9 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 - **V4** (fixed): the Vault picker saved as soon as an art was clicked. It now has Save and Cancel.
 - **V5** (fixed): the art name is gone, replaced by an optional description, and For is renamed
   Occasion. The editor shows how players will see the art.
+- **V6** (fixed): every list pages. Arts (20) and Tracking (50) page on the server, the Vault grid
+  (48) in the browser; Send and Tracking pick an art from a light options list. Retired arts are
+  archived: hidden from the Arts list unless the Retired filter is chosen.
 
 ## Progress log
 
@@ -545,3 +554,4 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 | 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                 |
 | 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                      |
 | 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                    |
+| 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                 |

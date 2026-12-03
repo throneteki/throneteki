@@ -26,6 +26,8 @@ export const MaxRecipientsPerRequest = 200;
 
 export class AltArtError extends Error {}
 
+const likePattern = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
 const ArtColumns = `a.id::text AS "_id", a.public_id AS "publicId", a.card_code AS "cardCode",
     COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.description, a.artist,
     a.source_url AS "sourceUrl", a.occasion_event_id::text AS "occasionEventId", COALESCE(e.name, a.occasion_text) AS "occasion",
@@ -74,17 +76,71 @@ class AltArtService extends EventEmitter {
 
     // Arts
 
-    getArts() {
+    artFilter({ id, statuses, search } = {}) {
+        const conditions = ['true'];
+        const params = [];
+
+        if (id) {
+            params.push(id);
+            conditions.push(`a.id = $${params.length}`);
+        }
+
+        if (statuses?.length) {
+            params.push(statuses);
+            conditions.push(`a.status = ANY($${params.length}::text[])`);
+        }
+
+        if (search) {
+            params.push(likePattern(search));
+            conditions.push(`(COALESCE(c.data->>'name', f.name) ILIKE $${params.length}
+                OR COALESCE(e.name, a.occasion_text) ILIKE $${params.length})`);
+        }
+
+        return { where: conditions.join(' AND '), params };
+    }
+
+    // Counts are only worked out for the arts on the page
+    getArts(filters = {}, { limit = null, offset = 0 } = {}) {
+        const { where, params } = this.artFilter(filters);
+
         return this.db.query(
-            `SELECT ${ArtColumns},
+            `WITH page AS (
+                SELECT a.id FROM ${ArtFrom} WHERE ${where}
+                ORDER BY a.card_code, a.id LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+            )
+            SELECT ${ArtColumns},
                 count(g.id)::int AS "sent",
                 count(g.id) FILTER (WHERE g.status = 'redeemed')::int AS "redeemed",
                 count(g.id) FILTER (WHERE g.status = 'pending' AND g.user_id IS NOT NULL)::int AS "waiting",
                 count(g.id) FILTER (WHERE g.status = 'pending' AND g.user_id IS NULL)::int AS "unusedCodes",
                 count(g.id) FILTER (WHERE g.status = 'revoked')::int AS "revoked"
-            FROM ${ArtFrom} LEFT JOIN alt_art_grants g ON g.alt_art_id = a.id
+            FROM ${ArtFrom} JOIN page ON page.id = a.id
+                LEFT JOIN alt_art_grants g ON g.alt_art_id = a.id
             GROUP BY a.id, c.code, e.id, f.name
-            ORDER BY a.card_code, a.id`
+            ORDER BY a.card_code, a.id`,
+            [...params, limit, offset]
+        );
+    }
+
+    async countArts(filters = {}) {
+        const { where, params } = this.artFilter(filters);
+        const rows = await this.db.query(
+            `SELECT count(*)::int AS total FROM ${ArtFrom} WHERE ${where}`,
+            params
+        );
+
+        return rows[0].total;
+    }
+
+    getArtOptions(filters = {}) {
+        const { where, params } = this.artFilter(filters);
+
+        return this.db.query(
+            `SELECT a.id::text AS "_id", a.card_code AS "cardCode", a.status,
+                COALESCE(c.data->>'name', f.name) AS "cardName",
+                COALESCE(e.name, a.occasion_text) AS "occasion"
+            FROM ${ArtFrom} WHERE ${where} ORDER BY a.card_code, a.id`,
+            params
         );
     }
 
@@ -391,7 +447,7 @@ class AltArtService extends EventEmitter {
         }
 
         if (username) {
-            params.push(`%${username.replace(/[\\%_]/g, '\\$&')}%`);
+            params.push(likePattern(username));
             conditions.push(`u.username ILIKE $${params.length}`);
         }
 

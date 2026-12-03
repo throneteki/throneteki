@@ -464,7 +464,18 @@ export const apiSlice = createApi({
             })
         }),
         getAltArts: builder.query({
-            query: () => '/alt-arts',
+            query: ({ status, search, page }) => ({
+                url: '/alt-arts',
+                params: { status, search, page }
+            }),
+            providesTags: [TagTypes.AltArt]
+        }),
+        getAltArtOptions: builder.query({
+            query: (status) => ({ url: '/alt-arts/options', params: { status } }),
+            providesTags: [TagTypes.AltArt]
+        }),
+        getAltArt: builder.query({
+            query: (id) => `/alt-arts/${id}`,
             providesTags: [TagTypes.AltArt]
         }),
         previewAltArtImage: builder.mutation({
@@ -790,6 +801,8 @@ export const {
     useDeleteBannerMutation,
     useUploadBannerImageMutation,
     useGetAltArtsQuery,
+    useGetAltArtOptionsQuery,
+    useGetAltArtQuery,
     usePreviewAltArtImageMutation,
     useAddAltArtMutation,
     useSaveAltArtMutation,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -11,8 +11,8 @@ import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import Notice from '../../Components/Site/Notice';
 import Pager from '../../Components/Site/Pager';
 import PendingButton from '../../Components/Site/PendingButton';
-import SelectField from '../../Components/Site/SelectField';
 import Tag from '../../Components/Site/Tag';
+import FilterChips from '../../Components/Vault/FilterChips';
 import {
     ArtStatusLabels,
     artLabel,
@@ -21,8 +21,14 @@ import {
     grantMethod,
     grantStatus
 } from '../../Components/Vault/vaultFormat';
-import { useGetAltArtGrantsQuery, useRevokeAltArtGrantMutation } from '../../redux/middleware/api';
+import {
+    useGetAltArtGrantsQuery,
+    useGetAltArtOptionsQuery,
+    useGetAltArtQuery,
+    useRevokeAltArtGrantMutation
+} from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
+import SearchPickerField from './SearchPickerField';
 
 const StatusFilters = [
     { id: '', label: 'All' },
@@ -38,27 +44,6 @@ const MethodFilters = [
     { id: 'direct', label: 'Direct' },
     { id: 'code', label: 'Code' }
 ];
-
-const FilterChips = ({ label, options, value, onChange }) => (
-    <div role='group' aria-label={label} className='flex flex-wrap gap-1.5'>
-        {options.map((option) => (
-            <button
-                key={option.id}
-                type='button'
-                aria-pressed={value === option.id}
-                onClick={() => onChange(option.id)}
-                className={classNames(
-                    'rounded border px-3 py-1 text-sm transition-colors',
-                    value === option.id
-                        ? 'border-gold bg-quiet text-ink'
-                        : 'border-gold-hair text-ink-dim hover:bg-quiet'
-                )}
-            >
-                {option.label}
-            </button>
-        ))}
-    </div>
-);
 
 const RevokeDialog = ({ grant, art, onClose }) => {
     const [reason, setReason] = useState('');
@@ -168,15 +153,24 @@ const GrantRow = ({ grant, canRevoke, onRevoke }) => {
     );
 };
 
-const TrackingTab = ({ arts, canRevoke }) => {
-    const [artId, setArtId] = useState(arts[0]?._id ?? null);
+const TrackingTab = ({ canRevoke }) => {
+    const { data: arts = [], isLoading: isLoadingArts } = useGetAltArtOptionsQuery();
+    const artItems = useMemo(
+        () =>
+            arts.map((item) => ({
+                id: item._id,
+                label: `${artLabel(item)} (${ArtStatusLabels[item.status]})`
+            })),
+        [arts]
+    );
+    const [artId, setArtId] = useState(null);
     const [status, setStatus] = useState('');
     const [method, setMethod] = useState('');
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [revoking, setRevoking] = useState();
     const username = useDebounced(search.trim(), 300);
-    const art = arts.find((item) => item._id === artId);
+    const { currentData: art } = useGetAltArtQuery(artId, { skip: !artId });
     const { data, isLoading, isFetching, isError } = useGetAltArtGrantsQuery(
         { id: artId, status, method, username, page },
         { skip: !artId }
@@ -192,6 +186,10 @@ const TrackingTab = ({ arts, canRevoke }) => {
         }
     }, [page, pageCount]);
 
+    if (isLoadingArts) {
+        return <LoadingSpinner className='py-10' />;
+    }
+
     if (arts.length === 0) {
         return (
             <p className='py-6 text-center text-sm text-ink-dim'>
@@ -201,7 +199,13 @@ const TrackingTab = ({ arts, canRevoke }) => {
     }
 
     let content;
-    if (isLoading) {
+    if (!artId) {
+        content = (
+            <p className='py-6 text-center text-sm text-ink-dim'>
+                Choose an art to see who has it.
+            </p>
+        );
+    } else if (isLoading) {
         content = <LoadingSpinner className='py-10' />;
     } else if (isError) {
         content = <Notice kind='error'>The list couldn&apos;t be loaded.</Notice>;
@@ -245,15 +249,13 @@ const TrackingTab = ({ arts, canRevoke }) => {
 
     return (
         <div className='flex flex-col gap-4'>
-            <SelectField
+            <SearchPickerField
                 label='Art'
-                className='max-w-xl'
-                value={artId}
-                onChange={setArtId}
-                items={arts.map((item) => ({
-                    id: item._id,
-                    label: `${artLabel(item)} (${ArtStatusLabels[item.status]})`
-                }))}
+                className='flex max-w-xl flex-col gap-1'
+                placeholder='Search cards and occasions'
+                items={artItems}
+                selectedKey={artId}
+                onSelectionChange={setArtId}
             />
             {art && (
                 <dl className='flex flex-wrap gap-x-6 gap-y-2'>
@@ -281,12 +283,14 @@ const TrackingTab = ({ arts, canRevoke }) => {
                     onValueChange={setSearch}
                 />
                 <FilterChips
+                    className='flex-wrap'
                     label='Status'
                     options={StatusFilters}
                     value={status}
                     onChange={setStatus}
                 />
                 <FilterChips
+                    className='flex-wrap'
                     label='Method'
                     options={MethodFilters}
                     value={method}

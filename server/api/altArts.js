@@ -25,6 +25,14 @@ const MaxNoteLength = 200;
 const MaxReasonLength = 200;
 const MaxCodeInputLength = 40;
 const GrantPageSize = 50;
+const ArtPageSize = 20;
+
+const ArtStatusFilters = {
+    current: ['draft', 'active'],
+    draft: ['draft'],
+    active: ['active'],
+    retired: ['retired']
+};
 
 const RedeemFailure = 'Code not valid';
 const AlreadyOwned = 'You already have this art. The code is still unused.';
@@ -54,6 +62,10 @@ function requireId(req, res, next) {
     }
 
     next();
+}
+
+export function readSearch(value) {
+    return typeof value === 'string' && value.trim() ? value.trim().slice(0, 30) : undefined;
 }
 
 function readText(value, maxLength) {
@@ -186,7 +198,47 @@ export const init = function (server) {
         authenticate,
         requireSender,
         wrapAsync(async (req, res) => {
-            res.send({ success: true, data: await altArtService.getArts() });
+            const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+            const filters = {
+                statuses: ArtStatusFilters[req.query.status] ?? ArtStatusFilters.current,
+                search: readSearch(req.query.search)
+            };
+
+            const [arts, total] = await Promise.all([
+                altArtService.getArts(filters, {
+                    limit: ArtPageSize,
+                    offset: (page - 1) * ArtPageSize
+                }),
+                altArtService.countArts(filters)
+            ]);
+
+            res.send({ success: true, data: { arts, total, pageSize: ArtPageSize } });
+        })
+    );
+
+    server.get(
+        '/api/alt-arts/options',
+        authenticate,
+        requireSender,
+        wrapAsync(async (req, res) => {
+            const statuses = req.query.status === 'active' ? ['active'] : undefined;
+
+            res.send({ success: true, data: await altArtService.getArtOptions({ statuses }) });
+        })
+    );
+
+    server.get(
+        '/api/alt-arts/:id',
+        authenticate,
+        requireSender,
+        requireId,
+        wrapAsync(async (req, res) => {
+            const [art] = await altArtService.getArts({ id: req.params.id });
+            if (!art) {
+                return res.status(404).send({ success: false, message: 'That art does not exist' });
+            }
+
+            res.send({ success: true, data: art });
         })
     );
 
@@ -423,10 +475,7 @@ export const init = function (server) {
             const method = ['direct', 'code'].includes(req.query.method)
                 ? req.query.method
                 : undefined;
-            const username =
-                typeof req.query.username === 'string'
-                    ? req.query.username.trim().slice(0, 30)
-                    : undefined;
+            const username = readSearch(req.query.username);
             const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
             const filters = { status, method, username };
 

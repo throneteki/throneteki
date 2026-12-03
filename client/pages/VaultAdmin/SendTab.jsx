@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@heroui/react';
 import { toast } from 'react-toastify';
 
@@ -7,11 +7,13 @@ import Field, { TextAreaField } from '../../Components/Site/Field';
 import Notice from '../../Components/Site/Notice';
 import PendingButton from '../../Components/Site/PendingButton';
 import RadioField from '../../Components/Site/RadioField';
-import SelectField from '../../Components/Site/SelectField';
+import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import { artLabel, endOfDayIso, errorMessage } from '../../Components/Vault/vaultFormat';
 import { downloadBlob } from '../../util';
+import SearchPickerField from './SearchPickerField';
 import {
     useGenerateAltArtCodesMutation,
+    useGetAltArtOptionsQuery,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation
 } from '../../redux/middleware/api';
@@ -86,9 +88,13 @@ const CodesResult = ({ codes, art, onClose }) => {
     );
 };
 
-const SendTab = ({ arts }) => {
-    const sendable = arts.filter((art) => art.status === 'active');
-    const [artId, setArtId] = useState(sendable[0]?._id ?? null);
+const SendTab = () => {
+    const { data: sendable = [], isLoading: isLoadingArts } = useGetAltArtOptionsQuery('active');
+    const artItems = useMemo(
+        () => sendable.map((item) => ({ id: item._id, label: artLabel(item) })),
+        [sendable]
+    );
+    const [artId, setArtId] = useState(null);
     const [method, setMethod] = useState('accounts');
     const [usernames, setUsernames] = useState('');
     const [expires, setExpires] = useState('');
@@ -109,6 +115,10 @@ const SendTab = ({ arts }) => {
         (!Number.isInteger(codeCount) || codeCount < 1 || codeCount > MaxCodes)
             ? `Between 1 and ${MaxCodes}`
             : undefined;
+
+    if (isLoadingArts) {
+        return <LoadingSpinner className='py-10' />;
+    }
 
     if (sendable.length === 0) {
         return (
@@ -168,15 +178,13 @@ const SendTab = ({ arts }) => {
 
     return (
         <div className='flex max-w-2xl flex-col gap-5'>
-            <SelectField
-                label='Art'
-                value={artId}
-                onChange={setArtId}
-                description='Only active arts can be sent'
-                items={sendable.map((item) => ({
-                    id: item._id,
-                    label: artLabel(item)
-                }))}
+            <SearchPickerField
+                label='Art (only active arts can be sent)'
+                placeholder='Search cards and occasions'
+                items={artItems}
+                selectedKey={artId}
+                onSelectionChange={setArtId}
+                isRequired
             />
             <RadioField
                 label='Method'
@@ -241,7 +249,7 @@ const SendTab = ({ arts }) => {
                 {method === 'accounts' ? (
                     <PendingButton
                         variant='primary'
-                        isDisabled={splitUsernames(usernames).length === 0}
+                        isDisabled={!art || splitUsernames(usernames).length === 0}
                         isPending={isChecking}
                         onPress={onReview}
                     >
@@ -250,7 +258,7 @@ const SendTab = ({ arts }) => {
                 ) : (
                     <PendingButton
                         variant='primary'
-                        isDisabled={!!countError}
+                        isDisabled={!art || !!countError}
                         isPending={isGenerating}
                         onPress={onGenerate}
                     >

@@ -1,9 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { ComboBox, Description, Input, Label, ListBox } from '@heroui/react';
 
-import { matchCardItems } from '../../Components/Vault/vaultFormat';
+import { MatchLimit, matchItems } from '../../Components/Vault/vaultFormat';
 
-const CardCodeField = ({ label, items, selectedKey, onSelectionChange, isRequired }) => {
+const SearchPickerField = ({
+    label,
+    items,
+    selectedKey,
+    onSelectionChange,
+    placeholder,
+    isRequired,
+    className
+}) => {
     const selected = useMemo(
         () => items.find((item) => item.id === selectedKey),
         [items, selectedKey]
@@ -12,16 +20,17 @@ const CardCodeField = ({ label, items, selectedKey, onSelectionChange, isRequire
     const isBrowsing = !selected || inputValue !== selected.label;
 
     const matches = useMemo(() => {
-        const found = isBrowsing ? matchCardItems(items, inputValue) : [];
-        // The selected card stays in the list, or the combo box clears the input on blur
+        const found = matchItems(items, isBrowsing ? inputValue : '');
+        // The selected item stays in the list, or the combo box clears the input on blur
         return selected && !found.includes(selected) ? [selected, ...found] : found;
     }, [items, inputValue, isBrowsing, selected]);
 
     return (
         <ComboBox
-            className='flex flex-col gap-1'
+            className={className ?? 'flex flex-col gap-1'}
             items={matches}
             inputValue={inputValue}
+            menuTrigger='focus'
             onInputChange={(value) => {
                 setInputValue(value);
                 if (!value) {
@@ -38,11 +47,13 @@ const CardCodeField = ({ label, items, selectedKey, onSelectionChange, isRequire
         >
             <Label className='text-sm text-ink-dim'>{label}</Label>
             <ComboBox.InputGroup>
-                <Input placeholder='Type a card name' />
+                <Input placeholder={placeholder} />
             </ComboBox.InputGroup>
-            <Description className='text-sm text-ink-faint'>
-                Type at least two letters of the name
-            </Description>
+            {items.length > MatchLimit && (
+                <Description className='text-sm text-ink-faint'>
+                    Type at least two letters to search
+                </Description>
+            )}
             <ComboBox.Popover>
                 <ListBox>
                     {(item) => (
@@ -57,4 +68,4 @@ const CardCodeField = ({ label, items, selectedKey, onSelectionChange, isRequire
     );
 };
 
-export default CardCodeField;
+export default SearchPickerField;
