@@ -326,6 +326,12 @@ export const init = function (server) {
                 return res.status(404).send({ success: false, message: 'Not found' });
             }
 
+            if (existing.status !== 'draft') {
+                return res
+                    .status(400)
+                    .send({ success: false, message: 'Only draft arts can be edited' });
+            }
+
             try {
                 const imageChanged =
                     art.sourceUrl !== existing.sourceUrl || art.cardCode !== existing.cardCode;

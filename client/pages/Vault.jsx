@@ -216,13 +216,11 @@ const Vault = () => {
 
     let content;
     if (!username) {
-        content = <Notice kind='info'>Log in to see your Vault.</Notice>;
+        content = <Notice kind='info'>Log in to see My Vault.</Notice>;
     } else if (isLoading) {
         content = <LoadingSpinner className='py-10' />;
     } else if (isError) {
-        content = (
-            <Notice kind='error'>Your Vault couldn&apos;t be loaded. Try again later.</Notice>
-        );
+        content = <Notice kind='error'>My Vault couldn&apos;t be loaded. Try again later.</Notice>;
     } else if (groups.length === 0) {
         content = (
             <p className='py-10 text-center text-sm text-ink-dim'>
@@ -278,7 +276,7 @@ const Vault = () => {
     return (
         <Page size='wide'>
             <Frame
-                title='Vault'
+                title='My Vault'
                 description='Your alternate art cards. Choose the art each card shows; everyone at the table sees it, unless they turn alt arts off.'
                 actions={
                     username && (

@@ -22,7 +22,7 @@ export const AdminSections = [
     {
         key: 'vault',
         path: '/admin/vault',
-        title: 'Vault',
+        title: 'Vaults',
         permission: ['canManageAltArts', 'canSendAltArts']
     }
 ];
@@ -52,7 +52,7 @@ export const RightMenu = [
 
 export const ProfileMenu = [
     { title: 'Profile', path: '/profile' },
-    { title: 'Vault', path: '/vault' },
+    { title: 'My Vault', path: '/vault' },
     { title: 'Stats', path: '/stats' },
     { title: 'Logout', path: '/logout' }
 ];

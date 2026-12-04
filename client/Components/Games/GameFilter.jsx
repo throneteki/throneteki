@@ -4,22 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilter } from '@fortawesome/free-solid-svg-icons';
 import { Button } from '@heroui/react';
 import { GameFormats, GameTypes } from '../../constants';
-
-const FilterChip = ({ label, isOn, onToggle }) => (
-    <button
-        type='button'
-        aria-pressed={isOn}
-        onClick={onToggle}
-        className={classNames(
-            'rounded-full border px-3 py-0.5 text-sm transition-colors duration-150',
-            isOn
-                ? 'border-gold-line bg-gold/10 text-ink'
-                : 'border-edge text-ink-faint hover:text-ink-dim'
-        )}
-    >
-        {label}
-    </button>
-);
+import FilterChip from '../Site/FilterChip';
 
 const GameFilter = ({ filter, onFilterChanged }) => {
     const [isOpen, setIsOpen] = useState(false);

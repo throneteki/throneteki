@@ -245,7 +245,7 @@ const SendTab = ({ artId, onArtChange }) => {
                 {method === 'accounts' ? (
                     <TextAreaField
                         label='Usernames'
-                        description='One per line. Each player is emailed and can redeem it from the Vault.'
+                        description='One per line. Each player is emailed and can redeem it from My Vault.'
                         rows={5}
                         value={usernames}
                         onValueChange={setUsernames}

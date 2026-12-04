@@ -80,7 +80,7 @@ const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
     let footer;
 
     if (redeemed) {
-        title = 'Added to your Vault';
+        title = 'Added to My Vault';
         body = (
             <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left'>
                 <ArtCard
@@ -92,7 +92,7 @@ const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
                     <p className='mt-3 text-sm text-ink-dim'>
                         {redeemed.inUse
                             ? 'It’s in use now, in every deck, from your next game.'
-                            : 'You already use another art for this card. Switch in your Vault.'}
+                            : 'You already use another art for this card. Switch in My Vault.'}
                     </p>
                 </div>
             </div>

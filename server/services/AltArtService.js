@@ -215,21 +215,19 @@ class AltArtService extends EventEmitter {
     async updateArt(id, art, actorId) {
         await this.db.transaction(async (tx) => {
             const existing = (
-                await tx.query('SELECT card_code FROM alt_arts WHERE id = $1 FOR UPDATE', [id])
+                await tx.query('SELECT card_code, status FROM alt_arts WHERE id = $1 FOR UPDATE', [
+                    id
+                ])
             )[0];
             if (!existing) {
                 throw new AltArtError('That art does not exist');
             }
 
-            if (art.cardCode !== existing.card_code) {
-                const grants = await tx.query(
-                    'SELECT 1 FROM alt_art_grants WHERE alt_art_id = $1 LIMIT 1',
-                    [id]
-                );
-                if (grants.length > 0) {
-                    throw new AltArtError("The card can't change once the art has been sent");
-                }
+            if (existing.status !== 'draft') {
+                throw new AltArtError('Only draft arts can be edited');
+            }
 
+            if (art.cardCode !== existing.card_code) {
                 await this.checkCardCode(art.cardCode, tx);
             }
 

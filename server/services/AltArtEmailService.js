@@ -25,7 +25,7 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
         '.\n' +
         (art.description ? `${art.description}\n` : '') +
         '\n' +
-        `Redeem it in your Vault: ${vaultUrl}\n` +
+        `Redeem it in My Vault: ${vaultUrl}\n` +
         (expiry ? `It can be redeemed until ${expiry}.\n` : '') +
         `\n${appName} team\n\n` +
         `You're getting this because an alternate art was sent to your ${appName} account.\n`;
@@ -61,7 +61,7 @@ ${art.description ? `<p style="font-size:15px;line-height:21px;margin:8px 0 0;">
 ${expiry ? `<p style="font-size:14px;line-height:20px;margin:12px 0 0;">Redeem it by ${escapeHtml(expiry)}.</p>` : ''}
 </td></tr>
 <tr><td align="center" style="padding:24px 28px 36px;">
-<a href="${escapeHtml(vaultUrl)}" style="display:inline-block;background:${ink};color:${parchment};font-size:17px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:999px;">Open your Vault</a>
+<a href="${escapeHtml(vaultUrl)}" style="display:inline-block;background:${ink};color:${parchment};font-size:17px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:999px;">Open My Vault</a>
 </td></tr>
 </table>
 <p style="max-width:520px;font-size:12px;line-height:18px;color:#a8987a;margin:20px auto 0;">You're getting this because an alternate art was sent to your ${escapeHtml(appName)} account.</p>
@@ -81,7 +81,7 @@ class AltArtEmailService {
         this.altArtService = altArtService;
     }
 
-    // Emails are a courtesy: the grant stands, and shows in the Vault, whether or not one is sent
+    // Emails are a courtesy: the grant stands, and shows in My Vault, whether or not one is sent
     async sendGrantEmails(art, recipients, expiresAt) {
         const appName = this.configService.getValue('appName') || 'The Iron Throne';
         const publicUrl = (this.configService.getValue('origin') || '').replace(/\/+$/, '');

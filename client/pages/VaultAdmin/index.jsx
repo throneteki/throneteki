@@ -36,7 +36,7 @@ const VaultAdmin = () => {
     return (
         <AdminPage
             section='vault'
-            title='Vault'
+            title='Vaults'
             description='Premium alternate art for single cards. Create an art, activate it, then send it to accounts or as single-use codes.'
             actions={
                 tab === 'arts' && (
@@ -52,7 +52,7 @@ const VaultAdmin = () => {
         >
             <Tabs selectedKey={tab} onSelectionChange={setTab}>
                 <Tabs.ListContainer>
-                    <Tabs.List aria-label='Vault'>
+                    <Tabs.List aria-label='Vaults'>
                         {tabs.map((tab) => (
                             <Tabs.Tab key={tab.id} id={tab.id}>
                                 {tab.label}

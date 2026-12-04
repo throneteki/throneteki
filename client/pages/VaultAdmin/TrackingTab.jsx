@@ -9,7 +9,7 @@ import Field, { TextAreaField } from '../../Components/Site/Field';
 import ReactTable from '../../Components/Table/ReactTable';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
-import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
+import { FilterChipGroup } from '../../Components/Site/FilterChip';
 import {
     ArtStatusLabels,
     artLabel,
@@ -326,7 +326,7 @@ const TrackingTab = ({ canRevoke }) => {
                     </dl>
                 )}
             </div>
-            <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
+            <div className='flex flex-wrap items-center gap-x-8 gap-y-3'>
                 <Field
                     aria-label='Search usernames'
                     className='w-full sm:w-64'
@@ -335,18 +335,21 @@ const TrackingTab = ({ canRevoke }) => {
                     value={search}
                     onValueChange={setSearch}
                 />
-                <CheckboxGroupField
-                    label='Status'
-                    options={StatusOptions}
-                    value={statuses}
-                    onChange={setStatuses}
-                />
-                <CheckboxGroupField
-                    label='Method'
-                    options={MethodOptions}
-                    value={methods}
-                    onChange={setMethods}
-                />
+                <div className='flex flex-wrap items-center gap-1.5'>
+                    <FilterChipGroup
+                        label='Status'
+                        options={StatusOptions}
+                        value={statuses}
+                        onChange={setStatuses}
+                    />
+                    <span aria-hidden className='mx-1.5 h-4 w-px bg-gold-hair' />
+                    <FilterChipGroup
+                        label='Method'
+                        options={MethodOptions}
+                        value={methods}
+                        onChange={setMethods}
+                    />
+                </div>
             </div>
             <ReactTable
                 remote

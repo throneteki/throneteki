@@ -90,17 +90,23 @@ describe('Postgres AltArtService', function () {
             await expect(this.addArt({ cardCode: '99999' })).rejects.toThrow(AltArtError);
         });
 
-        it('should not change the card once the art has been sent', async function () {
-            const art = await this.addArt();
-            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
-
-            await expect(
+        it('should only edit draft arts', async function () {
+            const draft = await this.addArt({ draft: true });
+            const active = await this.addArt();
+            const edit = (art) =>
                 this.service.updateArt(
                     art._id,
-                    { ...art, cardCode: '01008', occasionText: art.occasion },
+                    { ...art, cardCode: '01008', occasionText: 'Edited' },
                     this.admin
-                )
-            ).rejects.toThrow("The card can't change once the art has been sent");
+                );
+
+            await expect(edit(draft)).resolves.toEqual(
+                expect.objectContaining({ cardCode: '01008', occasion: 'Edited' })
+            );
+            await expect(edit(active)).rejects.toThrow('Only draft arts can be edited');
+
+            await this.service.setArtStatus(active._id, 'retired', this.admin);
+            await expect(edit(active)).rejects.toThrow('Only draft arts can be edited');
         });
 
         it('should only send active arts', async function () {

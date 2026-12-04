@@ -11,9 +11,10 @@ import Field from '../../Components/Site/Field';
 import ReactTable from '../../Components/Table/ReactTable';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
-import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
+import { FilterChipGroup } from '../../Components/Site/FilterChip';
 import {
     ArtStatusLabels,
+    artLabel,
     failureMessage,
     formatDay,
     isLandscape
@@ -70,9 +71,11 @@ const ArtActions = ({ art, isLocked, pendingAction, onEdit, onAction, onSend }) 
         className='relative z-10 flex flex-wrap gap-1 sm:justify-end'
         onPointerDown={(event) => event.stopPropagation()}
     >
-        <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
-            Edit
-        </Button>
+        {art.status === 'draft' && (
+            <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
+                Edit
+            </Button>
+        )}
         {art.status === 'draft' && (
             <PendingButton
                 size='sm'
@@ -117,6 +120,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
     const [statuses, setStatuses] = useState(DefaultStatuses);
     const [search, setSearch] = useState('');
     const [retiring, setRetiring] = useState();
+    const [activating, setActivating] = useState();
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
     const editorRef = useRef();
     const searched = useDebounced(search.trim(), 300);
@@ -134,7 +138,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
             toast.success(
                 action === 'activate'
                     ? 'Art activated. It can now be sent.'
-                    : 'Art retired. Owners keep it; tick Retired to find it.'
+                    : 'Art retired. Owners keep it; turn on Retired to find it.'
             );
         } catch (err) {
             toast.error(
@@ -151,9 +155,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
                 isLoading && originalArgs?.id === art._id ? originalArgs.action : undefined
             }
             onEdit={() => onEdit(art)}
-            onAction={(action) =>
-                action === 'retire' ? setRetiring(art) : changeStatus(art, action)
-            }
+            onAction={(action) => (action === 'retire' ? setRetiring(art) : setActivating(art))}
             onSend={() => onSend(art)}
         />
     );
@@ -230,7 +232,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
 
     return (
         <div className='flex flex-col gap-6'>
-            <div className='flex flex-wrap items-end gap-x-6 gap-y-3'>
+            <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
                 <Field
                     aria-label='Search arts'
                     className='w-full sm:w-64'
@@ -239,7 +241,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
                     value={search}
                     onValueChange={setSearch}
                 />
-                <CheckboxGroupField
+                <FilterChipGroup
                     label='Status'
                     options={StatusOptions}
                     value={statuses}
@@ -267,10 +269,23 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
                 renderCard={renderCard}
             />
             <ConfirmDialog
+                isOpen={!!activating}
+                title={activating && `Activate ${artLabel(activating)}?`}
+                message='Once active, it can be sent to players, and it can no longer be edited: the card, image, occasion, description and artist stay as they are now. If something needs changing later, retire it and create a new one.'
+                okLabel='Activate'
+                cancelLabel='Not yet'
+                onOpenChange={(open) => !open && setActivating(undefined)}
+                onCancel={() => setActivating(undefined)}
+                onOk={() => {
+                    changeStatus(activating, 'activate');
+                    setActivating(undefined);
+                }}
+            />
+            <ConfirmDialog
                 isOpen={!!retiring}
                 isDestructive
                 title='Retire this art?'
-                message="It can't be sent any more, and it's hidden from this list until you tick Retired. Players who own it keep it and can still use it."
+                message="It can't be sent any more, and it's hidden from this list until you turn on Retired. Players who own it keep it and can still use it."
                 okLabel='Retire'
                 cancelLabel='Keep it active'
                 onOpenChange={(open) => !open && setRetiring(undefined)}

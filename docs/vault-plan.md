@@ -191,7 +191,8 @@ How each kind of row looks:
 
 - An art can be sent only while `active`. Drafts are invisible to players.
 - An art can't be created for a title card.
-- `card_code` can't change once any grant exists for the art. The image can be fetched again.
+- Only `draft` arts can be edited. Activating locks the art (card, image and text); a fix means
+  retiring it and creating a new one. The admin confirms this in a dialog before activating.
 - Sending directly skips usernames that already hold a live grant for that art, and reports them.
 - Redeeming a code, in one transaction, with the grant row locked (`SELECT … FOR UPDATE`):
     1. find the row by `code_hash`;

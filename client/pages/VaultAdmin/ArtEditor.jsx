@@ -72,7 +72,6 @@ const ArtEditor = ({ art, onDone }) => {
     const cardItems = useMemo(() => artCardItems(cards), [cards]);
     const cardType = cardTypeOf(cards, fields.cardCode);
     const landscape = isLandscape(cardType);
-    const isLocked = art && (art.sent ?? 0) > 0;
 
     const setField = (name) => (value) => setFields((current) => ({ ...current, [name]: value }));
 
@@ -188,27 +187,15 @@ const ArtEditor = ({ art, onDone }) => {
             >
                 <div className='grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_auto]'>
                     <div className='flex flex-col gap-4'>
-                        {isLocked ? (
-                            <Field
-                                label='Card'
-                                description="The card can't change once the art has been sent"
-                                value={
-                                    cardItems.find((item) => item.id === fields.cardCode)?.label ??
-                                    ''
-                                }
-                                isReadOnly
-                            />
-                        ) : (
-                            <SearchPickerField
-                                key={cardItems.length ? 'ready' : 'loading'}
-                                label='Card'
-                                items={cardItems}
-                                placeholder='Type a card name'
-                                selectedKey={fields.cardCode}
-                                onSelectionChange={setField('cardCode')}
-                                isRequired
-                            />
-                        )}
+                        <SearchPickerField
+                            key={cardItems.length ? 'ready' : 'loading'}
+                            label='Card'
+                            items={cardItems}
+                            placeholder='Type a card name'
+                            selectedKey={fields.cardCode}
+                            onSelectionChange={setField('cardCode')}
+                            isRequired
+                        />
                         <Field
                             label='Image URL'
                             type='url'
