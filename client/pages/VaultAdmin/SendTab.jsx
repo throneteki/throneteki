@@ -10,10 +10,12 @@ import RadioField from '../../Components/Site/RadioField';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import { artLabel, endOfDayIso, failureMessage } from '../../Components/Vault/vaultFormat';
 import { downloadBlob } from '../../util';
+import { ArtCard, ArtDetails } from '../../Components/Vault/RedeemDialog';
 import SearchPickerField from './SearchPickerField';
 import {
     useGenerateAltArtCodesMutation,
     useGetAltArtOptionsQuery,
+    useGetAltArtQuery,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation
 } from '../../redux/middleware/api';
@@ -114,13 +116,20 @@ const CodesResult = ({ codes, art, onClose }) => {
     );
 };
 
-const SendTab = () => {
+const ArtPreview = ({ art, className }) => (
+    <figure className={className}>
+        <ArtCard art={art} className='max-lg:w-24' />
+        <ArtDetails art={art} />
+    </figure>
+);
+
+const SendTab = ({ artId, onArtChange }) => {
     const { data: sendable = [], isLoading: isLoadingArts } = useGetAltArtOptionsQuery('active');
     const artItems = useMemo(
         () => sendable.map((item) => ({ id: item._id, label: artLabel(item) })),
         [sendable]
     );
-    const [artId, setArtId] = useState(null);
+    const { currentData: preview } = useGetAltArtQuery(artId, { skip: !artId });
     const [method, setMethod] = useState('accounts');
     const [usernames, setUsernames] = useState('');
     const [expires, setExpires] = useState('');
@@ -207,131 +216,148 @@ const SendTab = () => {
     const today = new Date().toISOString().slice(0, 10);
 
     return (
-        <div className='flex max-w-2xl flex-col gap-5'>
-            <SearchPickerField
-                label='Art (only active arts can be sent)'
-                placeholder='Search cards and occasions'
-                items={artItems}
-                selectedKey={artId}
-                onSelectionChange={setArtId}
-                isRequired
-            />
-            <RadioField
-                label='Method'
-                orientation='horizontal'
-                value={method}
-                onChange={setMethod}
-                options={[
-                    { value: 'accounts', label: 'Add to accounts' },
-                    { value: 'codes', label: 'Generate codes' }
-                ]}
-            />
-            {method === 'accounts' ? (
-                <TextAreaField
-                    label='Usernames'
-                    description='One per line. Each player is emailed and can redeem it from the Vault.'
-                    rows={5}
-                    value={usernames}
-                    onValueChange={setUsernames}
+        <div className='grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,42rem)_auto]'>
+            <div className='flex min-w-0 flex-col gap-5'>
+                <SearchPickerField
+                    label='Art (only active arts can be sent)'
+                    placeholder='Search cards and occasions'
+                    items={artItems}
+                    selectedKey={art ? artId : null}
+                    onSelectionChange={onArtChange}
+                    isRequired
                 />
-            ) : (
+                {art && preview && (
+                    <ArtPreview art={preview} className='flex items-start gap-4 lg:hidden' />
+                )}
+                <RadioField
+                    label='Method'
+                    orientation='horizontal'
+                    value={method}
+                    onChange={setMethod}
+                    options={[
+                        { value: 'accounts', label: 'Add to accounts' },
+                        { value: 'codes', label: 'Generate codes' }
+                    ]}
+                />
+                {method === 'accounts' ? (
+                    <TextAreaField
+                        label='Usernames'
+                        description='One per line. Each player is emailed and can redeem it from the Vault.'
+                        rows={5}
+                        value={usernames}
+                        onValueChange={setUsernames}
+                    />
+                ) : (
+                    <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                        <Field
+                            label='How many'
+                            type='number'
+                            min={1}
+                            max={MaxCodes}
+                            value={count}
+                            onValueChange={setCount}
+                            errorMessage={countError}
+                        />
+                        <Field
+                            label='Lock to username'
+                            description={
+                                codeCount === 1
+                                    ? 'Optional. Only this player can redeem it.'
+                                    : 'Only for a single code'
+                            }
+                            value={codeCount === 1 ? lockedUsername : ''}
+                            onValueChange={setLockedUsername}
+                            isDisabled={codeCount !== 1}
+                        />
+                    </div>
+                )}
                 <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                     <Field
-                        label='How many'
-                        type='number'
-                        min={1}
-                        max={MaxCodes}
-                        value={count}
-                        onValueChange={setCount}
-                        errorMessage={countError}
+                        label='Expires'
+                        type='date'
+                        min={today}
+                        description='Optional. Unredeemed by the end of this day (UTC), it expires.'
+                        value={expires}
+                        onValueChange={setExpires}
                     />
                     <Field
-                        label='Lock to username'
-                        description={
-                            codeCount === 1
-                                ? 'Optional. Only this player can redeem it.'
-                                : 'Only for a single code'
-                        }
-                        value={codeCount === 1 ? lockedUsername : ''}
-                        onValueChange={setLockedUsername}
-                        isDisabled={codeCount !== 1}
+                        label='Note'
+                        description='Optional. Only admins see it.'
+                        maxLength={200}
+                        value={note}
+                        onValueChange={setNote}
                     />
                 </div>
-            )}
-            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-                <Field
-                    label='Expires'
-                    type='date'
-                    min={today}
-                    description='Optional. Unredeemed by the end of this day (UTC), it expires.'
-                    value={expires}
-                    onValueChange={setExpires}
-                />
-                <Field
-                    label='Note'
-                    description='Optional. Only admins see it.'
-                    maxLength={200}
-                    value={note}
-                    onValueChange={setNote}
-                />
-            </div>
-            <div className='flex justify-end border-t border-gold-hair pt-4'>
-                {method === 'accounts' ? (
-                    <PendingButton
-                        variant='primary'
-                        isDisabled={!art || splitUsernames(usernames).length === 0}
-                        isPending={isChecking}
-                        onPress={onReview}
+                <div className='flex justify-end border-t border-gold-hair pt-4'>
+                    {method === 'accounts' ? (
+                        <PendingButton
+                            variant='primary'
+                            isDisabled={!art || splitUsernames(usernames).length === 0}
+                            isPending={isChecking}
+                            onPress={onReview}
+                        >
+                            Review and send
+                        </PendingButton>
+                    ) : (
+                        <PendingButton
+                            variant='primary'
+                            isDisabled={!art || !!countError}
+                            isPending={isGenerating}
+                            onPress={onGenerate}
+                        >
+                            Generate
+                        </PendingButton>
+                    )}
+                </div>
+                {review && (
+                    <Dialog
+                        isOpen
+                        onOpenChange={(open) => !open && setReview(undefined)}
+                        title={`Send ${art?.cardName} · ${art?.occasion}?`}
+                        footer={
+                            <div className='flex w-full justify-end gap-2'>
+                                <Button variant='tertiary' onPress={() => setReview(undefined)}>
+                                    Back
+                                </Button>
+                                <PendingButton
+                                    variant='primary'
+                                    isDisabled={review.found.length === 0}
+                                    isPending={isSending}
+                                    onPress={onSend}
+                                >
+                                    Send to {review.found.length}
+                                </PendingButton>
+                            </div>
+                        }
                     >
-                        Review and send
-                    </PendingButton>
-                ) : (
-                    <PendingButton
-                        variant='primary'
-                        isDisabled={!art || !!countError}
-                        isPending={isGenerating}
-                        onPress={onGenerate}
-                    >
-                        Generate
-                    </PendingButton>
+                        <div className='flex flex-col gap-3'>
+                            <NameList
+                                title='Will be sent'
+                                names={review.found.map((user) =>
+                                    user.verified
+                                        ? user.username
+                                        : `${user.username} (email not verified)`
+                                )}
+                            />
+                            <NameList
+                                title='No account found'
+                                names={review.notFound}
+                                tone='danger'
+                            />
+                            <NameList title='Already have it' names={review.alreadyHave} />
+                        </div>
+                    </Dialog>
+                )}
+                {codes && (
+                    <CodesResult codes={codes} art={art} onClose={() => setCodes(undefined)} />
                 )}
             </div>
-            {review && (
-                <Dialog
-                    isOpen
-                    onOpenChange={(open) => !open && setReview(undefined)}
-                    title={`Send ${art?.cardName} · ${art?.occasion}?`}
-                    footer={
-                        <div className='flex w-full justify-end gap-2'>
-                            <Button variant='tertiary' onPress={() => setReview(undefined)}>
-                                Back
-                            </Button>
-                            <PendingButton
-                                variant='primary'
-                                isDisabled={review.found.length === 0}
-                                isPending={isSending}
-                                onPress={onSend}
-                            >
-                                Send to {review.found.length}
-                            </PendingButton>
-                        </div>
-                    }
-                >
-                    <div className='flex flex-col gap-3'>
-                        <NameList
-                            title='Will be sent'
-                            names={review.found.map((user) =>
-                                user.verified
-                                    ? user.username
-                                    : `${user.username} (email not verified)`
-                            )}
-                        />
-                        <NameList title='No account found' names={review.notFound} tone='danger' />
-                        <NameList title='Already have it' names={review.alreadyHave} />
-                    </div>
-                </Dialog>
+            {art && preview && (
+                <ArtPreview
+                    art={preview}
+                    className='sticky top-4 flex w-56 flex-col gap-3 self-start max-lg:hidden'
+                />
             )}
-            {codes && <CodesResult codes={codes} art={art} onClose={() => setCodes(undefined)} />}
         </div>
     );
 };

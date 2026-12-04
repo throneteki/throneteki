@@ -24,8 +24,8 @@ const MaxDescriptionLength = 140;
 const MaxNoteLength = 200;
 const MaxReasonLength = 200;
 const MaxCodeInputLength = 40;
-const GrantPageSize = 50;
-const ArtPageSize = 20;
+const MaxPageSize = 50;
+const DefaultPageSize = 10;
 
 const ArtStatuses = ['draft', 'active', 'retired'];
 const GrantStatuses = ['waiting', 'unused', 'redeemed', 'expired', 'revoked'];
@@ -70,6 +70,16 @@ export function readList(value, allowed) {
     const list = [...new Set(value.split(','))].filter((item) => allowed.includes(item));
 
     return list.length > 0 && list.length < allowed.length ? list : undefined;
+}
+
+export function readPaging(query) {
+    const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+    const pageSize = Math.min(
+        MaxPageSize,
+        Math.max(1, Number.parseInt(query.pageSize, 10) || DefaultPageSize)
+    );
+
+    return { page, pageSize, limit: pageSize, offset: (page - 1) * pageSize };
 }
 
 export function readSearch(value) {
@@ -206,21 +216,18 @@ export const init = function (server) {
         authenticate,
         requireSender,
         wrapAsync(async (req, res) => {
-            const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+            const { pageSize, limit, offset } = readPaging(req.query);
             const filters = {
                 statuses: readList(req.query.statuses, ArtStatuses),
                 search: readSearch(req.query.search)
             };
 
             const [arts, total] = await Promise.all([
-                altArtService.getArts(filters, {
-                    limit: ArtPageSize,
-                    offset: (page - 1) * ArtPageSize
-                }),
+                altArtService.getArts(filters, { limit, offset }),
                 altArtService.countArts(filters)
             ]);
 
-            res.send({ success: true, data: { arts, total, pageSize: ArtPageSize } });
+            res.send({ success: true, data: { arts, total, pageSize } });
         })
     );
 
@@ -470,28 +477,24 @@ export const init = function (server) {
     );
 
     server.get(
-        '/api/alt-arts/:id/grants',
+        '/api/alt-art-grants',
         authenticate,
         requireSender,
-        requireId,
         wrapAsync(async (req, res) => {
-            const username = readSearch(req.query.username);
-            const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+            const artId = IdPattern.test(req.query.art ?? '') ? req.query.art : null;
+            const { pageSize, limit, offset } = readPaging(req.query);
             const filters = {
                 statuses: readList(req.query.statuses, GrantStatuses),
                 methods: readList(req.query.methods, GrantMethods),
-                username
+                username: readSearch(req.query.username)
             };
 
             const [grants, total] = await Promise.all([
-                altArtService.getGrants(req.params.id, filters, {
-                    limit: GrantPageSize,
-                    offset: (page - 1) * GrantPageSize
-                }),
-                altArtService.countGrants(req.params.id, filters)
+                altArtService.getGrants(artId, filters, { limit, offset }),
+                altArtService.countGrants(artId, filters)
             ]);
 
-            res.send({ success: true, data: { grants, total, pageSize: GrantPageSize } });
+            res.send({ success: true, data: { grants, total, pageSize } });
         })
     );
 

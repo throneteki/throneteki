@@ -4,6 +4,7 @@ import {
     parseArt,
     readExpiry,
     readList,
+    readPaging,
     readSearch
 } from '../../../server/api/altArts.js';
 
@@ -66,6 +67,22 @@ describe('alt art requests', function () {
         expect(readSearch('   ')).toBeUndefined();
         expect(readSearch(['jon'])).toBeUndefined();
         expect(readSearch('x'.repeat(40))).toHaveLength(30);
+    });
+
+    it('reads a page and a page size of at most 50, with 10 by default', function () {
+        expect(readPaging({})).toEqual({ page: 1, pageSize: 10, limit: 10, offset: 0 });
+        expect(readPaging({ page: '3', pageSize: '25' })).toEqual({
+            page: 3,
+            pageSize: 25,
+            limit: 25,
+            offset: 50
+        });
+        expect(readPaging({ page: '-2', pageSize: '500' })).toEqual({
+            page: 1,
+            pageSize: 50,
+            limit: 50,
+            offset: 0
+        });
     });
 
     it('reads an expiry only when it is in the future', function () {

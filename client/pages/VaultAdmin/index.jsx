@@ -12,14 +12,24 @@ const VaultAdmin = () => {
     const canManage = !!permissions?.canManageAltArts;
     const [tab, setTab] = useState(canManage ? 'arts' : 'send');
     const [editing, setEditing] = useState();
+    const [sendArtId, setSendArtId] = useState(null);
+
+    const sendArt = (art) => {
+        setSendArtId(art._id);
+        setTab('send');
+    };
 
     const tabs = [
         canManage && {
             id: 'arts',
             label: 'Arts',
-            panel: <ArtsTab editing={editing} onEdit={setEditing} />
+            panel: <ArtsTab editing={editing} onEdit={setEditing} onSend={sendArt} />
         },
-        { id: 'send', label: 'Send', panel: <SendTab /> },
+        {
+            id: 'send',
+            label: 'Send',
+            panel: <SendTab artId={sendArtId} onArtChange={setSendArtId} />
+        },
         { id: 'tracking', label: 'Tracking', panel: <TrackingTab canRevoke={canManage} /> }
     ].filter(Boolean);
 

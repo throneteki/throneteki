@@ -383,8 +383,9 @@ The Admin menu entry is shown with either permission. The page has three tabs, a
 its own input.
 
 - **Arts** (manage):
-    - A list with a status chip on each art (**Draft**, Active or Retired) and counts, 20 to a
-      page. Above it, one row: a search across card names and occasions, and Draft, Active and
+    - A table, newest first, with the art, a status chip (**Draft**, Active or Retired), counts,
+      the created date and Edit, Activate, Send and Retire. Send opens the Send tab with the art
+      chosen. Phones get one card per art, as the deck list does. 10, 25 or 50 to a page. Above it, one row: a search across card names and occasions, and Draft, Active and
       Retired checkboxes, with Draft and Active ticked. Retired arts are archived: hidden until
       Retired is ticked. New art is in the page's actions, beside the title, on this tab.
     - The new and edit form has these fields:
@@ -406,6 +407,8 @@ its own input.
     - Buttons: Save draft, Activate and Retire.
 - **Send** (send):
     - Pick the art from a search picker (active arts only; drafts and retired arts aren't listed), then a method toggle: Add to accounts or Generate codes.
+    - Once an art is chosen, its card and how players see it show on the right (under the picker
+      on phones).
     - **Accounts:**
         - Fields: Usernames (one per line), Expires and Note.
         - "Review and send" shows found, not found and already has it.
@@ -414,10 +417,12 @@ its own input.
         - A result screen shows the codes once, with Copy and Download CSV, and a warning that they
           can't be shown again.
 - **Tracking** (send; Revoke for manage):
-    - Pick the art from a search picker. Totals, loaded for that art only: sent, redeemed, waiting, unused codes, revoked.
-    - A username search and filter chips by status and method. Pages of 50.
-    - Rows: player (or "Not claimed"), a How chip (Direct / Code ··XXXX / locked), a Status chip,
-      Sent, Redeemed, and Revoke.
+    - Every art's grants by default, newest first. The art picker narrows it to one art, and then
+      shows that art's totals: sent, redeemed, waiting, unused codes, revoked.
+    - A username search and status and method checkboxes. 10, 25 or 50 to a page.
+    - Table rows: the art (thumbnail, card and occasion), player (or "Not claimed"), a How chip
+      (Direct / Code ··XXXX / locked), a Status chip, Sent, Redeemed, and Revoke. Phones get one
+      card per grant.
     - Revoke opens a dialog with a required reason.
 
 Routes in [routes.jsx](../client/routes.jsx) with `permission`. RTK Query endpoints in
@@ -546,6 +551,11 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 - **V4** (fixed): the Vault picker saved as soon as an art was clicked. It now has Save and Cancel.
 - **V5** (fixed): the art name is gone, replaced by an optional description, and For is renamed
   Occasion. The editor shows how players will see the art.
+- **V9** (fixed): Tracking lists every art's grants, with the art on each row; Arts and Tracking
+  are `ReactTable`s with phone cards and the site's page footer (page, total, rows per page), both
+  newest first; Send from an art's row; an art preview on the Send tab. Each list keeps one empty
+  message whatever the filters. The Vault admin lists are tables, not the ruled rows the design
+  guide asks of admin lists, because they have many columns and page on the server.
 - **V8** (fixed): image downloads were refused by hosts that need a User-Agent, and every refusal
   read as "No image at that address". A generic User-Agent is sent; errors say what the site
   answered and spot web pages; limits relaxed to 5 redirects, 20 s, 15 MB and any 2xx status.
@@ -572,3 +582,4 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 | 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                 |
 | 2026-12-04 | Review V7: checkbox filters on one row, New art in the page actions, faction icons on the Vault page.                                                                                      |
 | 2026-12-04 | Review V8: User-Agent on image downloads, clearer download errors, relaxed limits.                                                                                                         |
+| 2026-12-04 | Review V9: Tracking across all arts, tables with phone cards, newest first, Send from the Arts list, Send preview. Local alt-art data cleared.                                             |

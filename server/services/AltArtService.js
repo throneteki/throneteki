@@ -56,9 +56,15 @@ const GrantColumns = `g.id::text AS "_id", g.alt_art_id::text AS "altArtId", g.c
     g.user_id::text AS "userId", u.username, (g.code_hash IS NOT NULL) AS "viaCode",
     g.code_hint AS "codeHint", g.status, g.in_use AS "inUse", s.username AS "sentBy", g.sent_at AS "sentAt",
     g.email_sent_at AS "emailSentAt", g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt",
-    r.username AS "revokedBy", g.revoked_at AS "revokedAt", g.revoke_reason AS "revokeReason", g.note`;
+    r.username AS "revokedBy", g.revoked_at AS "revokedAt", g.revoke_reason AS "revokeReason", g.note,
+    a.public_id AS "publicId", a.status AS "artStatus", COALESCE(c.data->>'name', f.name) AS "cardName",
+    COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(e.name, a.occasion_text) AS "occasion"`;
 
 const GrantFrom = `alt_art_grants g
+    JOIN alt_arts a ON a.id = g.alt_art_id
+    LEFT JOIN cards c ON c.code = g.card_code
+    ${FactionJoin} ON f.code = g.card_code
+    LEFT JOIN events e ON e.id = a.occasion_event_id
     LEFT JOIN users u ON u.id = g.user_id
     LEFT JOIN users s ON s.id = g.sent_by
     LEFT JOIN users r ON r.id = g.revoked_by`;
@@ -119,7 +125,7 @@ class AltArtService extends EventEmitter {
         return this.db.query(
             `WITH page AS (
                 SELECT a.id FROM ${ArtFrom} WHERE ${where}
-                ORDER BY a.card_code, a.id LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+                ORDER BY a.created_at DESC, a.id DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}
             )
             SELECT ${ArtColumns},
                 count(g.id)::int AS "sent",
@@ -130,7 +136,7 @@ class AltArtService extends EventEmitter {
             FROM ${ArtFrom} JOIN page ON page.id = a.id
                 LEFT JOIN alt_art_grants g ON g.alt_art_id = a.id
             GROUP BY a.id, c.code, e.id, f.name
-            ORDER BY a.card_code, a.id`,
+            ORDER BY a.created_at DESC, a.id DESC`,
             [...params, limit, offset]
         );
     }
@@ -440,9 +446,15 @@ class AltArtService extends EventEmitter {
 
     // Tracking
 
+    // A null artId lists the grants of every art
     grantFilter(artId, { status, statuses, method, methods, username } = {}) {
-        const conditions = ['g.alt_art_id = $1'];
-        const params = [artId];
+        const conditions = ['true'];
+        const params = [];
+        if (artId) {
+            params.push(artId);
+            conditions.push(`g.alt_art_id = $${params.length}`);
+        }
+
         const any = (sql, keys) => {
             const parts = keys.map((key) => sql[key]).filter(Boolean);
             if (parts.length > 0) {

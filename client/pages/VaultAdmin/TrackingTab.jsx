@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import classNames from 'classnames';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSearch } from '@fortawesome/free-solid-svg-icons';
@@ -7,9 +6,7 @@ import { toast } from 'react-toastify';
 
 import Dialog from '../../Components/Site/Dialog';
 import Field, { TextAreaField } from '../../Components/Site/Field';
-import LoadingSpinner from '../../Components/Site/LoadingSpinner';
-import Notice from '../../Components/Site/Notice';
-import Pager from '../../Components/Site/Pager';
+import ReactTable from '../../Components/Table/ReactTable';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
@@ -29,6 +26,7 @@ import {
 } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
 import SearchPickerField from './SearchPickerField';
+import { ArtThumb } from './ArtsTab';
 
 const StatusOptions = [
     { value: 'redeemed', label: 'Redeemed' },
@@ -43,7 +41,7 @@ const MethodOptions = [
     { value: 'code', label: 'Code' }
 ];
 
-const RevokeDialog = ({ grant, art, onClose }) => {
+const RevokeDialog = ({ grant, onClose }) => {
     const [reason, setReason] = useState('');
     const [revoke, { isLoading }] = useRevokeAltArtGrantMutation();
 
@@ -91,7 +89,7 @@ const RevokeDialog = ({ grant, art, onClose }) => {
             }
         >
             <p className='text-sm text-ink-dim'>
-                <b className='font-medium text-ink'>{artLabel(art)}</b> {who}.{' '}
+                <b className='font-medium text-ink'>{artLabel(grant)}</b> {who}.{' '}
                 {grant.status === 'redeemed'
                     ? 'They stop using it from their next game.'
                     : 'It can no longer be redeemed.'}
@@ -110,7 +108,13 @@ const RevokeDialog = ({ grant, art, onClose }) => {
     );
 };
 
-const GrantRow = ({ grant, canRevoke, onRevoke }) => {
+const grantArt = (grant) => ({
+    publicId: grant.publicId,
+    cardType: grant.cardType,
+    status: grant.artStatus
+});
+
+const GrantTags = ({ grant }) => {
     const status = grantStatus(grant);
     const waitingUntil =
         grant.status === 'pending' && grant.expiresAt
@@ -118,45 +122,55 @@ const GrantRow = ({ grant, canRevoke, onRevoke }) => {
             : '';
 
     return (
-        <li className='flex flex-col gap-2 border-b border-gold-hair py-2.5 sm:flex-row sm:items-center sm:gap-4'>
-            <div className='min-w-0 sm:w-44'>
-                {grant.username ? (
-                    <span className='text-ink'>{grant.username}</span>
-                ) : (
-                    <span className='text-ink-faint'>Not claimed</span>
-                )}
-            </div>
-            <div className='flex flex-1 flex-wrap items-center gap-1.5'>
-                <Tag>{grantMethod(grant)}</Tag>
-                <Tag tone={status.tone}>
-                    {status.label}
-                    {grant.status === 'revoked' && grant.revokeReason && ` · ${grant.revokeReason}`}
-                    {waitingUntil}
-                </Tag>
-            </div>
-            <div className='text-xs tabular-nums text-ink-faint sm:w-56 sm:text-right'>
-                Sent {formatDay(grant.sentAt)}
-                {grant.sentBy && ` by ${grant.sentBy}`}
-                {grant.redeemedAt && (
-                    <>
-                        <br />
-                        Redeemed {formatDay(grant.redeemedAt)}
-                    </>
-                )}
-            </div>
-            <div className='sm:w-20 sm:text-right'>
-                {canRevoke && ['pending', 'redeemed'].includes(grant.status) && (
-                    <Button size='sm' variant='ghost' className='text-danger' onPress={onRevoke}>
-                        Revoke
-                    </Button>
-                )}
-            </div>
-        </li>
+        <span className='flex flex-wrap items-center gap-1.5'>
+            <Tag>{grantMethod(grant)}</Tag>
+            <Tag tone={status.tone}>
+                {status.label}
+                {grant.status === 'revoked' && grant.revokeReason && ` · ${grant.revokeReason}`}
+                {waitingUntil}
+            </Tag>
+        </span>
     );
 };
 
+const GrantPlayer = ({ grant }) =>
+    grant.username ? (
+        <span className='text-ink'>{grant.username}</span>
+    ) : (
+        <span className='text-ink-faint'>Not claimed</span>
+    );
+
+const GrantDates = ({ grant }) => (
+    <>
+        Sent {formatDay(grant.sentAt)}
+        {grant.sentBy && ` by ${grant.sentBy}`}
+        {grant.redeemedAt && (
+            <>
+                <br />
+                Redeemed {formatDay(grant.redeemedAt)}
+            </>
+        )}
+    </>
+);
+
+const useGrantRows = ({ pageIndex, pageSize, artId, statuses, methods, username }) => {
+    const result = useGetAltArtGrantsQuery({
+        artId,
+        statuses,
+        methods,
+        username,
+        page: pageIndex,
+        pageSize
+    });
+
+    return {
+        ...result,
+        data: result.data && { data: result.data.grants, totalCount: result.data.total }
+    };
+};
+
 const TrackingTab = ({ canRevoke }) => {
-    const { data: arts = [], isLoading: isLoadingArts } = useGetAltArtOptionsQuery();
+    const { data: arts = [] } = useGetAltArtOptionsQuery();
     const artItems = useMemo(
         () =>
             arts.map((item) => ({
@@ -169,85 +183,100 @@ const TrackingTab = ({ canRevoke }) => {
     const [statuses, setStatuses] = useState([]);
     const [methods, setMethods] = useState([]);
     const [search, setSearch] = useState('');
-    const [page, setPage] = useState(1);
     const [revoking, setRevoking] = useState();
     const username = useDebounced(search.trim(), 300);
     const { currentData: art } = useGetAltArtQuery(artId, { skip: !artId });
-    const { data, isLoading, isFetching, isError } = useGetAltArtGrantsQuery(
-        { id: artId, statuses, methods, username, page },
-        { skip: !artId }
+    const filters = useMemo(
+        () => ({ artId, statuses, methods, username }),
+        [artId, statuses, methods, username]
     );
-    const grants = data?.grants;
-    const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-    useEffect(() => setPage(1), [artId, statuses, methods, username]);
-
-    useEffect(() => {
-        if (page > pageCount) {
-            setPage(pageCount);
-        }
-    }, [page, pageCount]);
-
-    if (isLoadingArts) {
-        return <LoadingSpinner className='py-10' />;
-    }
-
-    if (arts.length === 0) {
-        return (
-            <p className='py-6 text-center text-sm text-ink-dim'>
-                No alt arts yet, so there is nothing to track.
-            </p>
-        );
-    }
-
-    let content;
-    if (!artId) {
-        content = (
-            <p className='py-6 text-center text-sm text-ink-dim'>
-                Choose an art to see who has it.
-            </p>
-        );
-    } else if (isLoading) {
-        content = <LoadingSpinner className='py-10' />;
-    } else if (isError) {
-        content = <Notice kind='error'>The list couldn&apos;t be loaded.</Notice>;
-    } else if (!grants?.length) {
-        content = (
-            <p className='py-6 text-center text-sm text-ink-dim'>
-                {statuses.length || methods.length || username
-                    ? 'Nothing matches these filters.'
-                    : 'This art hasn’t been sent yet. Send it from the Send tab.'}
-            </p>
-        );
-    } else {
-        content = (
-            <>
-                <ul
-                    className={classNames(
-                        'border-t border-gold-hair transition-opacity',
-                        isFetching && 'opacity-60'
-                    )}
+    const revokeButton = (grant) =>
+        canRevoke &&
+        ['pending', 'redeemed'].includes(grant.status) && (
+            <div className='relative z-10' onPointerDown={(event) => event.stopPropagation()}>
+                <Button
+                    size='sm'
+                    variant='ghost'
+                    className='text-danger'
+                    onPress={() => setRevoking(grant)}
                 >
-                    {grants.map((grant) => (
-                        <GrantRow
-                            key={grant._id}
-                            grant={grant}
-                            canRevoke={canRevoke}
-                            onRevoke={() => setRevoking(grant)}
-                        />
-                    ))}
-                </ul>
-                {pageCount > 1 && (
-                    <Pager
-                        className='self-center'
-                        page={page}
-                        total={pageCount}
-                        onChange={setPage}
-                    />
-                )}
-            </>
+                    Revoke
+                </Button>
+            </div>
         );
-    }
+
+    const columns = [
+        {
+            id: 'art',
+            header: 'Art',
+            cell: ({ row }) => (
+                <div className='flex min-w-48 items-center gap-3 whitespace-normal'>
+                    <ArtThumb art={grantArt(row.original)} className='w-10' />
+                    <span>
+                        <span className='block text-ink'>{row.original.cardName}</span>
+                        <span className='block text-xs text-ink-dim'>{row.original.occasion}</span>
+                    </span>
+                </div>
+            ),
+            meta: { colWidth: '30%' }
+        },
+        {
+            id: 'player',
+            header: 'Player',
+            cell: ({ row }) => <GrantPlayer grant={row.original} />,
+            meta: { colWidth: '16%' }
+        },
+        {
+            id: 'status',
+            header: 'Status',
+            cell: ({ row }) => (
+                <div className='whitespace-normal'>
+                    <GrantTags grant={row.original} />
+                </div>
+            ),
+            meta: { colWidth: '24%' }
+        },
+        {
+            id: 'sent',
+            header: 'Sent',
+            cell: ({ row }) => (
+                <span className='text-xs tabular-nums text-ink-faint'>
+                    <GrantDates grant={row.original} />
+                </span>
+            ),
+            meta: { colWidth: '20%', className: 'max-lg:hidden' }
+        },
+        {
+            id: 'actions',
+            header: '',
+            cell: ({ row }) => <div className='flex justify-end'>{revokeButton(row.original)}</div>,
+            meta: { colWidth: '10%' }
+        }
+    ];
+
+    const renderCard = (row) => {
+        const grant = row.original;
+
+        return (
+            <div className='flex items-start gap-3 py-3'>
+                <ArtThumb art={grantArt(grant)} />
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                    <div>
+                        <GrantPlayer grant={grant} />
+                        <p className='text-sm text-ink-dim'>
+                            {grant.cardName} · {grant.occasion}
+                        </p>
+                    </div>
+                    <GrantTags grant={grant} />
+                    <span className='text-xs tabular-nums text-ink-faint'>
+                        <GrantDates grant={grant} />
+                    </span>
+                </div>
+                {revokeButton(grant)}
+            </div>
+        );
+    };
 
     return (
         <div className='flex flex-col gap-4'>
@@ -255,7 +284,7 @@ const TrackingTab = ({ canRevoke }) => {
                 <SearchPickerField
                     label='Art'
                     className='flex w-full max-w-xl flex-col gap-1'
-                    placeholder='Search cards and occasions'
+                    placeholder='All arts. Search cards and occasions'
                     items={artItems}
                     selectedKey={artId}
                     onSelectionChange={setArtId}
@@ -277,34 +306,39 @@ const TrackingTab = ({ canRevoke }) => {
                     </dl>
                 )}
             </div>
-            {artId && (
-                <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
-                    <Field
-                        aria-label='Search usernames'
-                        className='w-full sm:w-64'
-                        placeholder='Search usernames'
-                        startContent={<FontAwesomeIcon icon={faSearch} />}
-                        value={search}
-                        onValueChange={setSearch}
-                    />
-                    <CheckboxGroupField
-                        label='Status'
-                        options={StatusOptions}
-                        value={statuses}
-                        onChange={setStatuses}
-                    />
-                    <CheckboxGroupField
-                        label='Method'
-                        options={MethodOptions}
-                        value={methods}
-                        onChange={setMethods}
-                    />
-                </div>
-            )}
-            {content}
-            {revoking && (
-                <RevokeDialog grant={revoking} art={art} onClose={() => setRevoking(undefined)} />
-            )}
+            <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
+                <Field
+                    aria-label='Search usernames'
+                    className='w-full sm:w-64'
+                    placeholder='Search usernames'
+                    startContent={<FontAwesomeIcon icon={faSearch} />}
+                    value={search}
+                    onValueChange={setSearch}
+                />
+                <CheckboxGroupField
+                    label='Status'
+                    options={StatusOptions}
+                    value={statuses}
+                    onChange={setStatuses}
+                />
+                <CheckboxGroupField
+                    label='Method'
+                    options={MethodOptions}
+                    value={methods}
+                    onChange={setMethods}
+                />
+            </div>
+            <ReactTable
+                remote
+                disableSelection
+                columns={columns}
+                dataLoadFn={useGrantRows}
+                dataLoadArg={filters}
+                pageResetKey={JSON.stringify(filters)}
+                emptyContent='No art has been sent yet. Send one from the Send tab.'
+                renderCard={renderCard}
+            />
+            {revoking && <RevokeDialog grant={revoking} onClose={() => setRevoking(undefined)} />}
         </div>
     );
 };

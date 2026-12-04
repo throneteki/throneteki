@@ -407,7 +407,12 @@ describe('Postgres AltArtService', function () {
 
             expect(
                 (await this.service.getArts({}, { limit: 1, offset: 1 })).map((art) => art._id)
-            ).toEqual([draft._id]);
+            ).toEqual([active._id]);
+            expect((await this.service.getArts()).map((art) => art._id)).toEqual([
+                retired._id,
+                active._id,
+                draft._id
+            ]);
             expect(await this.service.getArts({}, { limit: 1, offset: 3 })).toEqual([]);
 
             const [withCounts] = await this.service.getArts({ id: active._id });
@@ -449,6 +454,30 @@ describe('Postgres AltArtService', function () {
                     methods: ['code']
                 })
             ).toBe(3);
+        });
+
+        it('should list the grants of every art, newest first, with the art they are for', async function () {
+            const first = await this.addArt({ occasionText: 'Worlds 2026' });
+            const second = await this.addArt({ cardCode: '01008', occasionText: 'Patreon' });
+            await this.service.sendToUsers(first._id, ['ravenmaster'], {}, this.admin);
+            await this.service.sendToUsers(second._id, ['lady_of_lys'], {}, this.admin);
+
+            const grants = await this.service.getGrants(null);
+            expect(grants.map((grant) => [grant.username, grant.altArtId])).toEqual([
+                ['lady_of_lys', second._id],
+                ['ravenmaster', first._id]
+            ]);
+            expect(grants[1]).toEqual(
+                expect.objectContaining({
+                    publicId: first.publicId,
+                    cardName: first.cardName,
+                    cardType: first.cardType,
+                    occasion: 'Worlds 2026',
+                    artStatus: 'active'
+                })
+            );
+            expect(await this.service.countGrants(null)).toBe(2);
+            expect(await this.service.countGrants(null, { username: 'raven' })).toBe(1);
         });
 
         it('should need a reason to revoke, and expire waiting grants', async function () {

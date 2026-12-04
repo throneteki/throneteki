@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -7,13 +7,16 @@ import { toast } from 'react-toastify';
 
 import ConfirmDialog from '../../Components/Site/ConfirmDialog';
 import Field from '../../Components/Site/Field';
-import LoadingSpinner from '../../Components/Site/LoadingSpinner';
-import Notice from '../../Components/Site/Notice';
-import Pager from '../../Components/Site/Pager';
+import ReactTable from '../../Components/Table/ReactTable';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import CheckboxGroupField from '../../Components/Site/CheckboxGroupField';
-import { ArtStatusLabels, failureMessage, isLandscape } from '../../Components/Vault/vaultFormat';
+import {
+    ArtStatusLabels,
+    failureMessage,
+    formatDay,
+    isLandscape
+} from '../../Components/Vault/vaultFormat';
 import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
 import ArtEditor from './ArtEditor';
@@ -42,48 +45,47 @@ export const ArtThumb = ({ art, className }) => (
     />
 );
 
-const ArtRow = ({ art, isEditing, isLocked, pendingAction, onEdit, onAction }) => (
-    <li
-        className={classNames(
-            'flex flex-col gap-3 border-b border-gold-hair py-3 sm:flex-row sm:items-center sm:gap-5',
-            isEditing && '-mx-3 bg-gold/6 px-3'
+const ArtTitle = ({ art }) => (
+    <>
+        <p className='text-ink'>{art.cardName || art.cardCode}</p>
+        <p className='text-sm text-ink-dim'>{art.occasion}</p>
+        {(art.description || art.artist) && (
+            <p className='text-xs text-ink-faint'>
+                {[art.description, art.artist && `Art by ${art.artist}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </p>
         )}
+    </>
+);
+
+const artCounts = (art) =>
+    `${art.sent} sent · ${art.redeemed} redeemed · ${art.waiting} waiting · ${art.unusedCodes} unused codes · ${art.revoked} revoked`;
+
+const ArtActions = ({ art, isLocked, pendingAction, onEdit, onAction, onSend }) => (
+    <div
+        className='relative z-10 flex flex-wrap gap-1 sm:justify-end'
+        onPointerDown={(event) => event.stopPropagation()}
     >
-        <ArtThumb art={art} />
-        <div className='min-w-0 flex-1'>
-            <p className='flex flex-wrap items-center gap-2 text-ink'>
-                {art.cardName || art.cardCode}
-                <span className='text-ink-dim'>· {art.occasion}</span>
-                <Tag tone={StatusTone[art.status]}>{ArtStatusLabels[art.status]}</Tag>
-            </p>
-            {(art.description || art.artist) && (
-                <p className='text-sm text-ink-dim'>
-                    {[art.description, art.artist && `Art by ${art.artist}`]
-                        .filter(Boolean)
-                        .join(' · ')}
-                </p>
-            )}
-            <p className='mt-1 text-xs tabular-nums text-ink-faint'>
-                {art.sent} sent · {art.redeemed} redeemed · {art.waiting} waiting ·{' '}
-                {art.unusedCodes} unused codes · {art.revoked} revoked
-            </p>
-        </div>
-        <div className='flex shrink-0 flex-wrap gap-1'>
-            <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
-                Edit
-            </Button>
-            {art.status === 'draft' && (
-                <PendingButton
-                    size='sm'
-                    variant='primary'
-                    isDisabled={isLocked}
-                    isPending={pendingAction === 'activate'}
-                    onPress={() => onAction('activate')}
-                >
-                    Activate
-                </PendingButton>
-            )}
-            {art.status === 'active' && (
+        <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
+            Edit
+        </Button>
+        {art.status === 'draft' && (
+            <PendingButton
+                size='sm'
+                variant='primary'
+                isDisabled={isLocked}
+                isPending={pendingAction === 'activate'}
+                onPress={() => onAction('activate')}
+            >
+                Activate
+            </PendingButton>
+        )}
+        {art.status === 'active' && (
+            <>
+                <Button size='sm' variant='primary' isDisabled={isLocked} onPress={onSend}>
+                    Send
+                </Button>
                 <PendingButton
                     size='sm'
                     variant='ghost'
@@ -94,37 +96,28 @@ const ArtRow = ({ art, isEditing, isLocked, pendingAction, onEdit, onAction }) =
                 >
                     Retire
                 </PendingButton>
-            )}
-        </div>
-    </li>
+            </>
+        )}
+    </div>
 );
 
-const ArtsTab = ({ editing, onEdit }) => {
+const useArtRows = ({ pageIndex, pageSize, statuses, search }) => {
+    const result = useGetAltArtsQuery({ statuses, search, page: pageIndex, pageSize });
+
+    return {
+        ...result,
+        data: result.data && { data: result.data.arts, totalCount: result.data.total }
+    };
+};
+
+const ArtsTab = ({ editing, onEdit, onSend }) => {
     const [statuses, setStatuses] = useState(DefaultStatuses);
     const [search, setSearch] = useState('');
-    const [page, setPage] = useState(1);
     const [retiring, setRetiring] = useState();
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
     const editorRef = useRef();
     const searched = useDebounced(search.trim(), 300);
-    const {
-        data,
-        isLoading: isListLoading,
-        isFetching,
-        isError
-    } = useGetAltArtsQuery({ statuses, search: searched, page });
-    const arts = data?.arts ?? [];
-    const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-
-    useEffect(() => setPage(1), [statuses, searched]);
-
-    useEffect(() => {
-        if (page > pageCount) {
-            setPage(pageCount);
-        }
-    }, [page, pageCount]);
-
-    const startEditing = (art) => onEdit(art);
+    const filters = useMemo(() => ({ statuses, search: searched }), [statuses, searched]);
 
     useEffect(() => {
         if (editing) {
@@ -145,6 +138,91 @@ const ArtsTab = ({ editing, onEdit }) => {
                 failureMessage(action === 'activate' ? 'activate the art' : 'retire the art', err)
             );
         }
+    };
+
+    const actionsFor = (art) => (
+        <ArtActions
+            art={art}
+            isLocked={!!editing}
+            pendingAction={
+                isLoading && originalArgs?.id === art._id ? originalArgs.action : undefined
+            }
+            onEdit={() => onEdit(art)}
+            onAction={(action) =>
+                action === 'retire' ? setRetiring(art) : changeStatus(art, action)
+            }
+            onSend={() => onSend(art)}
+        />
+    );
+
+    const columns = [
+        {
+            id: 'art',
+            header: 'Art',
+            cell: ({ row }) => <ArtThumb art={row.original} />,
+            meta: { colWidth: '10%' }
+        },
+        {
+            id: 'card',
+            header: 'Card',
+            cell: ({ row }) => (
+                <div className='min-w-48 whitespace-normal'>
+                    <ArtTitle art={row.original} />
+                </div>
+            )
+        },
+        {
+            id: 'status',
+            header: 'Status',
+            cell: ({ row }) => (
+                <div className='flex flex-col items-start gap-1 whitespace-normal'>
+                    <Tag tone={StatusTone[row.original.status]}>
+                        {ArtStatusLabels[row.original.status]}
+                    </Tag>
+                    <span className='text-xs tabular-nums text-ink-faint'>
+                        {artCounts(row.original)}
+                    </span>
+                </div>
+            ),
+            meta: { colWidth: '24%' }
+        },
+        {
+            id: 'created',
+            header: 'Created',
+            cell: ({ row }) => (
+                <span className='tabular-nums text-ink-dim'>
+                    {formatDay(row.original.createdAt)}
+                </span>
+            ),
+            meta: { colWidth: '12%', className: 'max-lg:hidden' }
+        },
+        {
+            id: 'actions',
+            header: '',
+            cell: ({ row }) => actionsFor(row.original),
+            meta: { colWidth: '22%' }
+        }
+    ];
+
+    const renderCard = (row) => {
+        const art = row.original;
+
+        return (
+            <div className='flex gap-3 py-3'>
+                <ArtThumb art={art} />
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                    <div>
+                        <ArtTitle art={art} />
+                    </div>
+                    <span className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint'>
+                        <Tag tone={StatusTone[art.status]}>{ArtStatusLabels[art.status]}</Tag>
+                        <span>Created {formatDay(art.createdAt)}</span>
+                    </span>
+                    <span className='text-xs tabular-nums text-ink-faint'>{artCounts(art)}</span>
+                    {actionsFor(art)}
+                </div>
+            </div>
+        );
     };
 
     return (
@@ -174,45 +252,17 @@ const ArtsTab = ({ editing, onEdit }) => {
                     />
                 </div>
             )}
-            {isListLoading ? (
-                <LoadingSpinner className='py-10' />
-            ) : isError ? (
-                <Notice kind='error'>The alt arts couldn&apos;t be loaded.</Notice>
-            ) : arts.length === 0 ? (
-                <p className='py-6 text-center text-sm text-ink-dim'>
-                    {searched || statuses.join() !== DefaultStatuses.join()
-                        ? 'No arts match.'
-                        : 'No alt arts yet. Create one from an image URL, then activate it to send it.'}
-                </p>
-            ) : (
-                <ul
-                    className={classNames(
-                        'border-t border-gold-hair transition-opacity',
-                        isFetching && 'opacity-60'
-                    )}
-                >
-                    {arts.map((art) => (
-                        <ArtRow
-                            key={art._id}
-                            art={art}
-                            isEditing={editing?._id === art._id}
-                            isLocked={!!editing}
-                            pendingAction={
-                                isLoading && originalArgs?.id === art._id
-                                    ? originalArgs.action
-                                    : undefined
-                            }
-                            onEdit={() => startEditing(art)}
-                            onAction={(action) =>
-                                action === 'retire' ? setRetiring(art) : changeStatus(art, action)
-                            }
-                        />
-                    ))}
-                </ul>
-            )}
-            {pageCount > 1 && (
-                <Pager className='self-center' page={page} total={pageCount} onChange={setPage} />
-            )}
+            <ReactTable
+                remote
+                disableSelection
+                columns={columns}
+                dataLoadFn={useArtRows}
+                dataLoadArg={filters}
+                pageResetKey={`${statuses.join()}|${searched}`}
+                emptyContent='No alt arts yet. Create one from an image URL, then activate it to send it.'
+                rowClassName={(row) => editing?._id === row.original._id && 'bg-gold/6'}
+                renderCard={renderCard}
+            />
             <ConfirmDialog
                 isOpen={!!retiring}
                 isDestructive

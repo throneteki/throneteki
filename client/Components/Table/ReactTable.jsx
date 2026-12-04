@@ -49,6 +49,8 @@ function ReactTable({
     selectedRows,
     remote = false,
     renderCard,
+    rowClassName,
+    pageResetKey,
     classNames: tableClasses
 }) {
     const tableRef = useRef(null);
@@ -64,6 +66,14 @@ function ReactTable({
     useEffect(() => {
         setRowSelection(selectedRows || new Set([]));
     }, [selectedRows]);
+
+    const lastResetKey = useRef(pageResetKey);
+    useEffect(() => {
+        if (lastResetKey.current !== pageResetKey) {
+            lastResetKey.current = pageResetKey;
+            setPagination((current) => ({ ...current, pageIndex: 0 }));
+        }
+    }, [pageResetKey]);
 
     const fetchDataOptions = {
         columnFilters,
@@ -322,7 +332,10 @@ function ReactTable({
             ) : (
                 <ul className='min-h-0 overflow-y-auto border-t border-gold-hair'>
                     {table.getRowModel().rows.map((row) => (
-                        <li key={row.id} className='border-b border-gold-hair'>
+                        <li
+                            key={row.id}
+                            className={classNames('border-b border-gold-hair', rowClassName?.(row))}
+                        >
                             {renderCard(row, {
                                 isSelected: rowSelection.has(row.id),
                                 toggleSelected: () => toggleRowSelected(row.id)
@@ -421,7 +434,7 @@ function ReactTable({
                             )}
                         >
                             {table.getRowModel().rows.map((row) => (
-                                <Table.Row key={row.id} id={row.id}>
+                                <Table.Row key={row.id} id={row.id} className={rowClassName?.(row)}>
                                     {!disableSelection && (
                                         <Table.Cell className='pe-0'>
                                             {selectionCheckbox('Select row')}

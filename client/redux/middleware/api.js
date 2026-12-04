@@ -464,9 +464,9 @@ export const apiSlice = createApi({
             })
         }),
         getAltArts: builder.query({
-            query: ({ statuses, search, page }) => ({
+            query: ({ statuses, search, page, pageSize }) => ({
                 url: '/alt-arts',
-                params: { statuses: statuses.join(','), search, page }
+                params: { statuses: statuses.join(','), search, page, pageSize }
             }),
             providesTags: [TagTypes.AltArt]
         }),
@@ -513,9 +513,16 @@ export const apiSlice = createApi({
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
         getAltArtGrants: builder.query({
-            query: ({ id, statuses, methods, username, page }) => ({
-                url: `/alt-arts/${id}/grants`,
-                params: { statuses: statuses.join(','), methods: methods.join(','), username, page }
+            query: ({ artId, statuses, methods, username, page, pageSize }) => ({
+                url: '/alt-art-grants',
+                params: {
+                    art: artId,
+                    statuses: statuses.join(','),
+                    methods: methods.join(','),
+                    username,
+                    page,
+                    pageSize
+                }
             }),
             providesTags: [TagTypes.AltArtGrant]
         }),
