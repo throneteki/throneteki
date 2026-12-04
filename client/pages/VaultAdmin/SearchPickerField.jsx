@@ -10,6 +10,7 @@ const SearchPickerField = ({
     onSelectionChange,
     placeholder,
     isRequired,
+    isDisabled,
     className
 }) => {
     const selected = useMemo(
@@ -44,6 +45,7 @@ const SearchPickerField = ({
                 onSelectionChange(key ?? null);
             }}
             isRequired={isRequired}
+            isDisabled={isDisabled}
         >
             <Label className='text-sm text-ink-dim'>{label}</Label>
             <ComboBox.InputGroup>

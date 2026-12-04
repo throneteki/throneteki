@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faClone, faSearch } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faClone, faRotateLeft, faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
+import { useDispatch, useSelector } from 'react-redux';
 
 import Page from './Page';
 import Frame from '../Components/Site/Frame';
@@ -21,8 +22,19 @@ import CardHoverable from '../Components/Images/CardHoverable';
 import { cardLabelOf, failureMessage, isLandscape } from '../Components/Vault/vaultFormat';
 import { cardImageSrc } from '../cardImageSrc';
 import { Constants } from '../constants';
+import { createMockVault, isMockMode } from '../dev/mockData';
+import { navigate } from '../redux/reducers/navigation';
 import { useGetCardsQuery, useSetAltArtInUseMutation } from '../redux/middleware/api';
-import { useModalState } from '../useModalState';
+
+const Legend = ({ items }) => (
+    <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint'>
+        {items.map((item) => (
+            <span key={item.label} className='flex items-center gap-1.5'>
+                {item.mark} {item.label}
+            </span>
+        ))}
+    </p>
+);
 
 // Owned arts grouped by card, in card code order (the order cards are printed in)
 const groupByCard = (owned) => {
@@ -51,7 +63,7 @@ const TilesPerPage = 48;
 const FactionOptions = [...Constants.Factions, { name: 'Neutral', value: 'neutral' }];
 
 const markClassName =
-    'flex h-6 items-center justify-center gap-1 rounded-full bg-panel/90 text-xs text-gold shadow-md ring-1 ring-gold-line';
+    'flex h-6 items-center justify-center rounded-full bg-panel/90 text-xs text-gold shadow-md ring-1 ring-gold-line';
 
 const InUseMark = ({ className = 'absolute left-1.5 top-1.5' }) => (
     <span
@@ -64,15 +76,25 @@ const InUseMark = ({ className = 'absolute left-1.5 top-1.5' }) => (
     </span>
 );
 
+const OriginalMark = ({ className = 'absolute left-1.5 top-1.5' }) => (
+    <span
+        role='img'
+        aria-label='Original in use'
+        title='Original in use'
+        className={classNames(markClassName, 'w-6', className)}
+    >
+        <FontAwesomeIcon icon={faRotateLeft} />
+    </span>
+);
+
 const CountMark = ({ count, className = 'absolute right-1.5 top-1.5' }) => (
     <span
         role='img'
         aria-label={`${count} alt arts`}
         title={`${count} alt arts`}
-        className={classNames(markClassName, 'px-2 tabular-nums', className)}
+        className={classNames(markClassName, 'w-6', className)}
     >
         <FontAwesomeIcon icon={faClone} />
-        {count}
     </span>
 );
 
@@ -101,7 +123,7 @@ const Tile = ({ group, onOpen }) => {
                                 : 'border-gold-hair opacity-55 group-hover:opacity-80'
                         )}
                     />
-                    {inUse && <InUseMark />}
+                    {inUse ? <InUseMark /> : <OriginalMark />}
                     {group.arts.length > 1 && <CountMark count={group.arts.length} />}
                 </span>
                 <span className='truncate text-sm text-ink'>{group.cardLabel}</span>
@@ -113,19 +135,30 @@ const Tile = ({ group, onOpen }) => {
     );
 };
 
-const Picker = ({ group, username, isOpen, onClose }) => {
-    const [setInUse, { isLoading }] = useSetAltArtInUseMutation();
+const Picker = ({ group, isOpen, onSetInUse, onClose }) => {
+    const [isLoading, setIsLoading] = useState(false);
     const inUseId = group.arts.find((art) => art.inUse)?._id ?? null;
     const [choice, setChoice] = useState(inUseId);
+    const [wasOpen, setWasOpen] = useState(isOpen);
     const landscape = isLandscape(group.cardType);
 
+    if (isOpen !== wasOpen) {
+        setWasOpen(isOpen);
+        if (isOpen) {
+            setChoice(inUseId);
+        }
+    }
+
     const save = async () => {
+        setIsLoading(true);
         try {
-            await setInUse({ username, cardCode: group.cardCode, grantId: choice }).unwrap();
-            toast.success('Art changed. It shows from your next game.');
+            await onSetInUse(group.cardCode, choice);
+            toast.success('Art changed');
             onClose();
         } catch (err) {
             toast.error(failureMessage('change the art', err));
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -229,12 +262,30 @@ const Picker = ({ group, username, isOpen, onClose }) => {
 };
 
 const Vault = () => {
-    const { owned, pending, username, isLoading, isError } = useVault();
+    const dispatch = useDispatch();
+    const live = useVault();
+    const [mock, setMock] = useState(() =>
+        import.meta.env.DEV && isMockMode() ? createMockVault() : null
+    );
+    const { owned, pending } = mock ?? live;
+    const username = mock ? 'designreview' : live.username;
+    const { isLoading, isError } = mock ? {} : live;
+    const [setInUse] = useSetAltArtInUseMutation();
+    const requestedCard = new URLSearchParams(useSelector((state) => state.navigation.search)).get(
+        'card'
+    );
     const [factions, setFactions] = useState([]);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [picking, setPicking] = useState();
+    const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [redeeming, setRedeeming] = useState();
+    const [isRedeemOpen, setIsRedeemOpen] = useState(false);
+
+    const openRedeem = (mode) => {
+        setRedeeming(mode);
+        setIsRedeemOpen(true);
+    };
 
     const { data: cards } = useGetCardsQuery({});
     const groups = useMemo(
@@ -245,8 +296,35 @@ const Vault = () => {
             })),
         [owned, cards]
     );
-    const picker = useModalState(picking);
-    const redeem = useModalState(redeeming);
+    const setArtInUse = async (cardCode, grantId) => {
+        if (!mock) {
+            await setInUse({ username, cardCode, grantId }).unwrap();
+            return;
+        }
+
+        setMock((current) => ({
+            ...current,
+            owned: current.owned.map((art) =>
+                art.cardCode === cardCode ? { ...art, inUse: art._id === grantId } : art
+            )
+        }));
+    };
+
+    const redeemMock = async (grantId) => {
+        const art = mock.pending.find((item) => item._id === grantId);
+        const redeemed = {
+            ...art,
+            status: 'redeemed',
+            inUse: !mock.owned.some((item) => item.cardCode === art.cardCode && item.inUse)
+        };
+        setMock((current) => ({
+            owned: [...current.owned, redeemed],
+            pending: current.pending.filter((item) => item._id !== grantId)
+        }));
+
+        return redeemed;
+    };
+
     const factionOptions = useMemo(() => {
         const owned = new Set(groups.map((group) => group.faction));
         return FactionOptions.filter((option) => owned.has(option.value));
@@ -260,12 +338,35 @@ const Vault = () => {
             (shownFactions.length === 0 || shownFactions.includes(group.faction)) &&
             (!searchText || group.cardLabel?.toLowerCase().includes(searchText))
     );
-    const pickingGroup = picker.value && groups.find((group) => group.cardCode === picker.value);
+    const pickingGroup = picking && groups.find((group) => group.cardCode === picking);
     const pageCount = Math.max(1, Math.ceil(shown.length / TilesPerPage));
     const shownPage = Math.min(page, pageCount);
     const tiles = shown.slice((shownPage - 1) * TilesPerPage, shownPage * TilesPerPage);
 
     useEffect(() => setPage(1), [factions, search]);
+
+    useEffect(() => {
+        if (requestedCard && groups.some((group) => group.cardCode === requestedCard)) {
+            setPicking(requestedCard);
+            setIsPickerOpen(true);
+            dispatch(navigate('/vault', '', true));
+        }
+    }, [requestedCard, groups, dispatch]);
+
+    const legend = [
+        groups.some((group) => group.arts.some((art) => art.inUse)) && {
+            label: 'Alt art in use',
+            mark: <InUseMark className='' />
+        },
+        groups.some((group) => !group.arts.some((art) => art.inUse)) && {
+            label: 'Original in use',
+            mark: <OriginalMark className='' />
+        },
+        groups.some((group) => group.arts.length > 1) && {
+            label: 'More than one alt art',
+            mark: <CountMark count={2} className='' />
+        }
+    ].filter(Boolean);
 
     let content;
     if (!username) {
@@ -300,15 +401,10 @@ const Vault = () => {
                             setFilter={setFactions}
                         />
                     )}
+                    <div className='sm:ms-auto'>
+                        <Legend items={legend} />
+                    </div>
                 </div>
-                <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint'>
-                    <span className='flex items-center gap-1.5'>
-                        <InUseMark className='' /> In use
-                    </span>
-                    <span className='flex items-center gap-1.5'>
-                        <CountMark count={2} className='' /> Alt arts for the card
-                    </span>
-                </p>
                 {shown.length === 0 ? (
                     <p className='py-6 text-center text-sm text-ink-dim'>No arts match.</p>
                 ) : (
@@ -317,7 +413,10 @@ const Vault = () => {
                             <Tile
                                 key={group.cardCode}
                                 group={group}
-                                onOpen={() => setPicking(group.cardCode)}
+                                onOpen={() => {
+                                    setPicking(group.cardCode);
+                                    setIsPickerOpen(true);
+                                }}
                             />
                         ))}
                     </ul>
@@ -343,17 +442,16 @@ const Vault = () => {
                     username && (
                         <div className='flex flex-wrap gap-2'>
                             {pending.length > 0 && (
-                                <Button variant='primary' onPress={() => setRedeeming('pending')}>
+                                <Button variant='primary' onPress={() => openRedeem('pending')}>
                                     Redeem
-                                    <VaultBadge
-                                        count={pending.length}
-                                        className='bg-accent-foreground text-accent'
-                                    />
+                                    <VaultBadge count={pending.length} isInverted />
                                 </Button>
                             )}
-                            <Button variant='tertiary' onPress={() => setRedeeming('code')}>
-                                Redeem a code
-                            </Button>
+                            {!mock && (
+                                <Button variant='tertiary' onPress={() => openRedeem('code')}>
+                                    Redeem a code
+                                </Button>
+                            )}
                         </div>
                     )
                 }
@@ -362,22 +460,23 @@ const Vault = () => {
             </Frame>
             {pickingGroup && (
                 <Picker
-                    key={picker.key}
-                    isOpen={picker.isOpen}
+                    isOpen={isPickerOpen}
                     group={pickingGroup}
-                    username={username}
-                    onClose={() => setPicking(undefined)}
+                    onSetInUse={setArtInUse}
+                    onClose={() => setIsPickerOpen(false)}
                 />
             )}
-            {redeem.value && (
+            {redeeming && (
                 <RedeemDialog
-                    key={redeem.key}
-                    isOpen={redeem.isOpen}
-                    mode={redeem.value}
+                    isOpen={isRedeemOpen}
+                    mode={redeeming}
                     pending={pending}
+                    owned={owned}
                     username={username}
-                    onLater={() => setRedeeming(undefined)}
-                    onClose={() => setRedeeming(undefined)}
+                    redeemGrant={mock ? redeemMock : undefined}
+                    setArtInUse={mock ? setArtInUse : undefined}
+                    onLater={() => setIsRedeemOpen(false)}
+                    onClose={() => setIsRedeemOpen(false)}
                 />
             )}
         </Page>

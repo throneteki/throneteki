@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilter, faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
+import ConfirmDialog from '../../Components/Site/ConfirmDialog';
 import Dialog from '../../Components/Site/Dialog';
 import Field, { TextAreaField } from '../../Components/Site/Field';
 import ReactTable from '../../Components/Table/ReactTable';
@@ -21,11 +22,11 @@ import {
 import {
     useGetAltArtGrantTotalsQuery,
     useGetAltArtGrantsQuery,
+    useDeleteAltArtCodeMutation,
     useGetAltArtOptionsQuery,
     useRevokeAltArtGrantMutation
 } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
-import { useModalState } from '../../useModalState';
 import SearchPickerField from './SearchPickerField';
 import { ArtThumb } from './ArtsTab';
 
@@ -92,7 +93,7 @@ const RevokeDialog = ({ grant, isOpen, onClose }) => {
             <p className='text-sm text-ink-dim'>
                 <b className='font-medium text-ink'>{artLabel(grant)}</b> {who}.{' '}
                 {grant.status === 'redeemed'
-                    ? 'They stop using it from their next game.'
+                    ? 'It is removed from their My Vault.'
                     : 'It can no longer be redeemed.'}
             </p>
             <TextAreaField
@@ -189,7 +190,10 @@ const useGrantRows = ({ pageIndex, pageSize, artId, statuses, methods, username 
     };
 };
 
-const TrackingTab = ({ canRevoke }) => {
+const isUnusedCode = (grant) =>
+    grant.viaCode && !grant.userId && ['pending', 'expired'].includes(grant.status);
+
+const TrackingTab = ({ canManage, artId, onArtChange }) => {
     const { data: arts = [] } = useGetAltArtOptionsQuery();
     const artItems = useMemo(
         () =>
@@ -199,12 +203,14 @@ const TrackingTab = ({ canRevoke }) => {
             })),
         [arts]
     );
-    const [artId, setArtId] = useState(null);
     const [statuses, setStatuses] = useState([]);
     const [methods, setMethods] = useState([]);
     const [search, setSearch] = useState('');
     const [revoking, setRevoking] = useState();
-    const revokeModal = useModalState(revoking);
+    const [isRevokeOpen, setIsRevokeOpen] = useState(false);
+    const [deleting, setDeleting] = useState();
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [deleteCode] = useDeleteAltArtCodeMutation();
     const username = useDebounced(search.trim(), 300);
     const { currentData: totals } = useGetAltArtGrantTotalsQuery(artId ?? undefined);
     const filters = useMemo(
@@ -212,20 +218,46 @@ const TrackingTab = ({ canRevoke }) => {
         [artId, statuses, methods, username]
     );
 
-    const revokeButton = (grant) =>
-        canRevoke &&
-        ['pending', 'redeemed'].includes(grant.status) && (
+    const onDeleteCode = async () => {
+        try {
+            await deleteCode(deleting._id).unwrap();
+            toast.success(`Code ··${deleting.codeHint} deleted`);
+        } catch (err) {
+            toast.error(failureMessage('delete the code', err));
+        }
+    };
+
+    const revokeButton = (grant) => {
+        if (!canManage) {
+            return null;
+        }
+
+        const unused = isUnusedCode(grant);
+        if (!unused && !['pending', 'redeemed'].includes(grant.status)) {
+            return null;
+        }
+
+        return (
             <div className='relative z-10' onPointerDown={(event) => event.stopPropagation()}>
                 <Button
                     size='sm'
                     variant='ghost'
                     className='text-danger'
-                    onPress={() => setRevoking(grant)}
+                    onPress={() => {
+                        if (unused) {
+                            setDeleting(grant);
+                            setIsDeleteOpen(true);
+                        } else {
+                            setRevoking(grant);
+                            setIsRevokeOpen(true);
+                        }
+                    }}
                 >
-                    Revoke
+                    {unused ? 'Delete' : 'Revoke'}
                 </Button>
             </div>
         );
+    };
 
     const columns = [
         {
@@ -308,7 +340,7 @@ const TrackingTab = ({ canRevoke }) => {
                     placeholder='All arts. Search cards and occasions'
                     items={artItems}
                     selectedKey={artId}
-                    onSelectionChange={setArtId}
+                    onSelectionChange={onArtChange}
                 />
                 {totals && (
                     <dl className='flex flex-wrap gap-x-6 gap-y-2'>
@@ -363,12 +395,29 @@ const TrackingTab = ({ canRevoke }) => {
                 emptyContent='No art has been sent yet. Send one from the Send tab.'
                 renderCard={renderCard}
             />
-            {revokeModal.value && (
+            <ConfirmDialog
+                isOpen={isDeleteOpen}
+                isDestructive
+                title='Delete this code?'
+                message={
+                    deleting &&
+                    `Code ··${deleting.codeHint} for ${artLabel(deleting)} was never used. Deleting it removes it for good, and anyone holding it can no longer redeem it.`
+                }
+                okLabel='Delete'
+                cancelLabel='Keep it'
+                onOpenChange={setIsDeleteOpen}
+                onCancel={() => setIsDeleteOpen(false)}
+                onOk={() => {
+                    setIsDeleteOpen(false);
+                    onDeleteCode();
+                }}
+            />
+            {revoking && (
                 <RevokeDialog
-                    key={revokeModal.key}
-                    grant={revokeModal.value}
-                    isOpen={revokeModal.isOpen}
-                    onClose={() => setRevoking(undefined)}
+                    key={revoking._id}
+                    grant={revoking}
+                    isOpen={isRevokeOpen}
+                    onClose={() => setIsRevokeOpen(false)}
                 />
             )}
         </div>

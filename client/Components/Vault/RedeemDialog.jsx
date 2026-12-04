@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { toast } from 'react-toastify';
@@ -10,7 +10,8 @@ import { errorMessage, failureMessage, formatDay, isLandscape } from './vaultFor
 import { altArtImageSrc } from './useVault';
 import {
     useRedeemAltArtCodeMutation,
-    useRedeemAltArtGrantMutation
+    useRedeemAltArtGrantMutation,
+    useSetAltArtInUseMutation
 } from '../../redux/middleware/api';
 
 export const ArtCard = ({ art, className }) => (
@@ -37,19 +38,78 @@ export const ArtDetails = ({ art, className }) => (
     </div>
 );
 
-// mode 'pending' walks through waiting arts one at a time; mode 'code' asks for a code
-const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }) => {
+// mode 'pending' walks through waiting arts one at a time; mode 'code' asks for a code. The mock
+// page passes redeemGrant and setArtInUse to work without a server.
+const RedeemDialog = ({
+    mode,
+    isOpen,
+    pending = [],
+    owned = [],
+    username,
+    redeemGrant: redeemGrantOverride,
+    setArtInUse,
+    onLater,
+    onClose
+}) => {
+    const [isChoosing, setIsChoosing] = useState(false);
+    const [setInUse] = useSetAltArtInUseMutation();
+    const [queue, setQueue] = useState(pending);
+    const [position, setPosition] = useState(0);
     const [code, setCode] = useState('');
     const [redeemed, setRedeemed] = useState();
     const [redeemGrant, { isLoading: isRedeemingGrant }] = useRedeemAltArtGrantMutation();
     const [redeemCode, { isLoading: isRedeemingCode, error: codeError, reset }] =
         useRedeemAltArtCodeMutation();
 
-    const current = mode === 'pending' && !redeemed ? pending[0] : undefined;
+    const [wasOpen, setWasOpen] = useState(isOpen);
+
+    // reset changes with every request, so the effect has to follow isOpen alone or it would
+    // clear a code's error as soon as it appears
+    const resetRef = useRef(reset);
+    useEffect(() => {
+        resetRef.current = reset;
+    });
+    useEffect(() => {
+        if (isOpen) {
+            resetRef.current();
+        }
+    }, [isOpen]);
+
+    if (isOpen !== wasOpen) {
+        setWasOpen(isOpen);
+        if (isOpen) {
+            setCode('');
+            setRedeemed(undefined);
+            setQueue(pending);
+            setPosition(0);
+        }
+    }
+
+    const current = mode === 'pending' && !redeemed ? queue[position] : undefined;
+    const hasMore = mode === 'pending' && position + 1 < queue.length;
+    const counter = mode === 'pending' && queue.length > 1 && (
+        <span className='text-ink-faint'>
+            {' '}
+            ({position + 1}/{queue.length})
+        </span>
+    );
+
+    const advance = () => {
+        if (hasMore) {
+            setPosition(position + 1);
+            setRedeemed(undefined);
+        } else {
+            onClose();
+        }
+    };
 
     const onRedeemGrant = async () => {
         try {
-            setRedeemed(await redeemGrant({ username, id: current._id }).unwrap());
+            setRedeemed(
+                redeemGrantOverride
+                    ? await redeemGrantOverride(current._id)
+                    : await redeemGrant({ username, id: current._id }).unwrap()
+            );
         } catch (err) {
             toast.error(failureMessage('redeem the art', err));
         }
@@ -64,13 +124,33 @@ const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }
         }
     };
 
-    const onNext = () => {
-        if (mode !== 'pending' || pending.length === 0) {
-            onClose();
-        } else {
-            setRedeemed(undefined);
+    const hadOtherArt =
+        redeemed &&
+        owned.some((art) => art.cardCode === redeemed.cardCode && art._id !== redeemed._id);
+
+    // A first redeem puts the art in use, so keeping the original means turning it off again
+    const choose = async (useArt) => {
+        if (useArt === !redeemed.inUse) {
+            setIsChoosing(true);
+            try {
+                const grantId = useArt ? redeemed._id : null;
+                if (setArtInUse) {
+                    await setArtInUse(redeemed.cardCode, grantId);
+                } else {
+                    await setInUse({ username, cardCode: redeemed.cardCode, grantId }).unwrap();
+                }
+            } catch (err) {
+                toast.error(failureMessage('change the art', err));
+                return;
+            } finally {
+                setIsChoosing(false);
+            }
         }
+
+        advance();
     };
+
+    const dismiss = () => (mode === 'pending' && (!redeemed || hasMore) ? onLater() : onClose());
 
     if (mode === 'pending' && !redeemed && !current) {
         return null;
@@ -81,7 +161,7 @@ const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }
     let footer;
 
     if (redeemed) {
-        title = 'Added to My Vault';
+        title = <>Added to My Vault{counter}</>;
         body = (
             <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left'>
                 <ArtCard
@@ -91,23 +171,29 @@ const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }
                 <div>
                     <ArtDetails art={redeemed} />
                     <p className='mt-3 text-sm text-ink-dim'>
-                        {redeemed.inUse
-                            ? 'It’s in use now, in every deck, from your next game.'
-                            : 'You already use another art for this card. Switch in My Vault.'}
+                        {hadOtherArt
+                            ? 'Keep what you use for this card now, or switch to this art.'
+                            : 'Keep the original card, or use this art in every deck.'}
                     </p>
                 </div>
             </div>
         );
         footer = (
-            <Button variant='primary' onPress={onNext}>
-                {mode === 'pending' && pending.length > 0 ? 'Next' : 'Done'}
-            </Button>
+            <>
+                <Button variant='tertiary' isDisabled={isChoosing} onPress={() => choose(false)}>
+                    {hadOtherArt ? 'Keep current' : 'Keep original'}
+                </Button>
+                <PendingButton
+                    variant='primary'
+                    isPending={isChoosing}
+                    onPress={() => choose(true)}
+                >
+                    Use this art
+                </PendingButton>
+            </>
         );
     } else if (mode === 'pending') {
-        title =
-            pending.length > 1
-                ? `You've received ${pending.length} alt arts`
-                : "You've received an alt art";
+        title = <>You&apos;ve received an alt art{counter}</>;
         body = (
             <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left'>
                 <ArtCard art={current} />
@@ -116,7 +202,7 @@ const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }
         );
         footer = (
             <>
-                <Button variant='tertiary' onPress={onLater}>
+                <Button variant='tertiary' onPress={hasMore ? advance : onLater}>
                     Later
                 </Button>
                 <PendingButton
@@ -176,11 +262,9 @@ const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }
     return (
         <Dialog
             isOpen={isOpen}
-            onOpenChange={(open) =>
-                !open && (mode === 'pending' && !redeemed ? onLater() : onClose())
-            }
+            onOpenChange={(open) => !open && dismiss()}
             title={title}
-            footer={<div className='flex w-full justify-end gap-2'>{footer}</div>}
+            footer={<div className='flex w-full flex-wrap justify-end gap-2'>{footer}</div>}
         >
             {body}
         </Dialog>

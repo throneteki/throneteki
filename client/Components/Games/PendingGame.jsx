@@ -25,13 +25,12 @@ import ChatArea from '../Site/ChatArea';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCopy } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
-import { useModalState } from '../../useModalState';
 
 const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const dispatch = useDispatch();
     const [showDecksModal, setShowDecksModal] = useState(false);
     const [confirmingDeck, setConfirmingDeck] = useState();
-    const deckModal = useModalState(confirmingDeck);
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
     const { connecting, host } = useSelector((state) => state.game);
     const lobby = useSelector((state) => state.lobby);
@@ -228,6 +227,7 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                 onDeckSelected={(deck) => {
                     if (currentGame.event?.lockDecks) {
                         setConfirmingDeck(deck);
+                        setIsConfirmOpen(true);
                     } else {
                         setShowDecksModal(false);
                         dispatch(sendSelectDeckMessage(deck._id));
@@ -236,18 +236,18 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                 game={currentGame}
             />
             <Dialog
-                isOpen={!!confirmingDeck}
-                onOpenChange={(open) => !open && setConfirmingDeck(undefined)}
+                isOpen={isConfirmOpen}
+                onOpenChange={setIsConfirmOpen}
                 title='Lock in this deck?'
                 footer={
                     <div className='flex justify-end gap-2'>
-                        <Button onPress={() => setConfirmingDeck(undefined)} variant='tertiary'>
+                        <Button onPress={() => setIsConfirmOpen(false)} variant='tertiary'>
                             Back
                         </Button>
                         <Button
                             onPress={() => {
                                 dispatch(sendSelectDeckMessage(confirmingDeck._id));
-                                setConfirmingDeck(undefined);
+                                setIsConfirmOpen(false);
                                 setShowDecksModal(false);
                             }}
                             variant='primary'
@@ -259,7 +259,7 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
             >
                 <div className='flex flex-col gap-3 text-sm text-ink-dim'>
                     <p>
-                        <span className='text-ink'>{deckModal.value?.name}</span> for{' '}
+                        <span className='text-ink'>{confirmingDeck?.name}</span> for{' '}
                         <span className='text-gold'>{currentGame.event?.name}</span>
                     </p>
                     <p>

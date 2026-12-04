@@ -1,120 +1,64 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Button } from '@heroui/react';
+import React, { useMemo, useState } from 'react';
+import classNames from 'classnames';
+import { RadioGroup, Tooltip } from '@heroui/react';
 import { toast } from 'react-toastify';
 
-import Dialog from '../../Components/Site/Dialog';
-import Field, { TextAreaField } from '../../Components/Site/Field';
-import Notice from '../../Components/Site/Notice';
+import ConfirmDialog from '../../Components/Site/ConfirmDialog';
+import Field from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
-import RadioField from '../../Components/Site/RadioField';
+import { RadioOption } from '../../Components/Site/RadioField';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import { artLabel, endOfDayIso, failureMessage } from '../../Components/Vault/vaultFormat';
-import { downloadBlob } from '../../util';
 import CardHoverable from '../../Components/Images/CardHoverable';
 import { ArtCard, ArtDetails } from '../../Components/Vault/RedeemDialog';
+import AccountList from './AccountList';
 import SearchPickerField from './SearchPickerField';
-import { useModalState } from '../../useModalState';
 import {
     useGenerateAltArtCodesMutation,
     useGetAltArtOptionsQuery,
     useGetAltArtQuery,
-    usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation
 } from '../../redux/middleware/api';
 
 const MaxCodes = 500;
 
-const splitUsernames = (text) =>
-    text
-        .split(/[\n,]/)
-        .map((name) => name.trim())
-        .filter(Boolean);
+const MethodTile = ({ value, title, description, isDisabled, disabledReason, isSelected }) => {
+    const [isOpen, setIsOpen] = useState(false);
 
-const NameList = ({ title, names, tone }) =>
-    names.length > 0 && (
-        <div>
-            <p className={tone === 'danger' ? 'text-sm text-danger' : 'text-sm text-ink-dim'}>
-                {title} ({names.length})
-            </p>
-            <p className='text-sm wrap-break-word text-ink'>{names.join(', ')}</p>
-        </div>
+    const tile = (
+        <RadioOption
+            value={value}
+            isDisabled={isDisabled}
+            className={classNames(
+                'w-full border px-3.5 py-3 transition-colors duration-150',
+                isDisabled && 'cursor-not-allowed',
+                isSelected ? 'border-gold-line bg-accent/8' : 'border-gold-hair',
+                !isDisabled && !isSelected && 'hover:border-gold-line'
+            )}
+            contentClassName={isDisabled ? 'items-start gap-3' : 'items-start gap-3 cursor-pointer'}
+        >
+            <span className='flex flex-col gap-0.5'>
+                <span className='text-ink'>{title}</span>
+                <span className='text-sm text-ink-faint'>{description}</span>
+            </span>
+        </RadioOption>
     );
 
-const CodesResult = ({ codes, art, isOpen, onClose }) => {
-    const downloadCsv = () => {
-        const csvText = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-        const rows = codes.map((code) =>
-            [code, csvText(art.cardName), csvText(art.occasion)].join(',')
-        );
-        downloadBlob(
-            new Blob([`code,card,occasion\n${rows.join('\n')}\n`], { type: 'text/csv' }),
-            `vault-codes-${art._id}.csv`
-        );
-    };
-
-    const codesRef = useRef();
-
-    // The clipboard API only exists on HTTPS pages and localhost. Without it, copy the codes
-    // selected in place: the dialog keeps focus inside itself, so they can't be copied from a
-    // field added elsewhere.
-    const copyBySelecting = () => {
-        window.getSelection().selectAllChildren(codesRef.current);
-        try {
-            return document.execCommand('copy');
-        } catch {
-            return false;
-        }
-    };
-
-    const copyAll = async () => {
-        let copied;
-        try {
-            await navigator.clipboard.writeText(codes.join('\n'));
-            copied = true;
-        } catch {
-            copied = copyBySelecting();
-        }
-
-        if (copied) {
-            toast.success(codes.length === 1 ? 'Code copied' : `${codes.length} codes copied`);
-        } else {
-            toast.error(
-                'Couldn’t copy the codes. They’re selected: press Ctrl+C, or download them.'
-            );
-        }
-    };
+    if (!isDisabled) {
+        return tile;
+    }
 
     return (
-        <Dialog
-            isOpen={isOpen}
-            isDismissable={false}
-            onOpenChange={(open) => !open && onClose()}
-            title={`${codes.length} ${codes.length === 1 ? 'code' : 'codes'} for ${art.cardName}`}
-            footer={
-                <div className='flex w-full flex-wrap justify-end gap-2'>
-                    <Button variant='tertiary' onPress={copyAll}>
-                        Copy all
-                    </Button>
-                    <Button variant='tertiary' onPress={downloadCsv}>
-                        Download CSV
-                    </Button>
-                    <Button variant='primary' onPress={onClose}>
-                        I have saved them
-                    </Button>
-                </div>
-            }
-        >
-            <Notice kind='warning'>
-                These codes are shown once. Copy or download them now: after you close this, only
-                their last four characters can be seen.
-            </Notice>
-            <pre
-                ref={codesRef}
-                className='mt-3 max-h-72 overflow-auto rounded bg-well p-3 font-mono text-sm leading-7 text-ink'
+        <Tooltip delay={0} closeDelay={100} isOpen={isOpen} onOpenChange={setIsOpen}>
+            <Tooltip.Trigger
+                className='block cursor-not-allowed'
+                onPointerEnter={() => setIsOpen(true)}
+                onPointerLeave={() => setIsOpen(false)}
             >
-                {codes.join('\n')}
-            </pre>
-        </Dialog>
+                {tile}
+            </Tooltip.Trigger>
+            <Tooltip.Content showArrow>{disabledReason}</Tooltip.Content>
+        </Tooltip>
     );
 };
 
@@ -127,25 +71,21 @@ const ArtPreview = ({ art, className }) => (
     </figure>
 );
 
-const SendTab = ({ artId, onArtChange }) => {
+const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes }) => {
     const { data: sendable = [], isLoading: isLoadingArts } = useGetAltArtOptionsQuery('active');
     const artItems = useMemo(
         () => sendable.map((item) => ({ id: item._id, label: artLabel(item) })),
         [sendable]
     );
     const { currentData: preview } = useGetAltArtQuery(artId, { skip: !artId });
-    const [method, setMethod] = useState('accounts');
-    const [usernames, setUsernames] = useState('');
+    const [method, setMethod] = useState(canAddAccounts ? 'accounts' : 'codes');
+    const [accounts, setAccounts] = useState([]);
     const [expires, setExpires] = useState('');
     const [note, setNote] = useState('');
     const [count, setCount] = useState('1');
     const [lockedUsername, setLockedUsername] = useState('');
-    const [review, setReview] = useState();
-    const [codes, setCodes] = useState();
-    const reviewModal = useModalState(review);
-    const codesModal = useModalState(codes);
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-    const [previewRecipients, { isLoading: isChecking }] = usePreviewAltArtRecipientsMutation();
     const [sendArt, { isLoading: isSending }] = useSendAltArtMutation();
     const [generateCodes, { isLoading: isGenerating }] = useGenerateAltArtCodesMutation();
 
@@ -169,35 +109,22 @@ const SendTab = ({ artId, onArtChange }) => {
         );
     }
 
-    const onReview = async () => {
-        try {
-            const result = await previewRecipients({
-                id: artId,
-                usernames: splitUsernames(usernames)
-            }).unwrap();
-            setReview(result);
-        } catch (err) {
-            toast.error(failureMessage('check the usernames', err));
-        }
-    };
-
     const onSend = async () => {
         try {
             const result = await sendArt({
                 id: artId,
-                usernames: review.found.map((user) => user.username),
+                usernames: accounts.map((account) => account.username),
                 expiresAt: endOfDayIso(expires),
                 note: note.trim()
             }).unwrap();
-            const players = (count) => (count === 1 ? '1 player' : `${count} players`);
+            const players = (total) => (total === 1 ? '1 player' : `${total} players`);
             const skipped = result.alreadyHave.length;
             toast.success(
                 skipped > 0
                     ? `Art sent to ${players(result.sent.length)}. ${players(skipped)} already had it.`
                     : `Art sent to ${players(result.sent.length)}`
             );
-            setReview(undefined);
-            setUsernames('');
+            setAccounts([]);
         } catch (err) {
             toast.error(failureMessage('send the art', err));
         }
@@ -212,8 +139,8 @@ const SendTab = ({ artId, onArtChange }) => {
                 note: note.trim(),
                 lockedUsername: codeCount === 1 ? lockedUsername.trim() : ''
             }).unwrap();
-            setCodes(result.codes);
             setLockedUsername('');
+            onCodes({ codes: result.codes, art });
         } catch (err) {
             toast.error(failureMessage('generate the codes', err));
         }
@@ -235,24 +162,29 @@ const SendTab = ({ artId, onArtChange }) => {
                 {art && preview && (
                     <ArtPreview art={preview} className='flex items-start gap-4 lg:hidden' />
                 )}
-                <RadioField
-                    label='Method'
-                    orientation='horizontal'
+                <RadioGroup
+                    aria-label='Method'
                     value={method}
                     onChange={setMethod}
-                    options={[
-                        { value: 'accounts', label: 'Add to accounts' },
-                        { value: 'codes', label: 'Generate codes' }
-                    ]}
-                />
-                {method === 'accounts' ? (
-                    <TextAreaField
-                        label='Usernames'
-                        description='One per line. Each player is emailed and can redeem it from My Vault.'
-                        rows={5}
-                        value={usernames}
-                        onValueChange={setUsernames}
+                    className='grid grid-cols-1 gap-2 sm:grid-cols-2'
+                >
+                    <MethodTile
+                        value='accounts'
+                        title='Add to accounts'
+                        description='Each player is emailed and redeems it in My Vault.'
+                        isDisabled={!canAddAccounts}
+                        disabledReason='You need permission to manage users to look up accounts. Generate codes instead.'
+                        isSelected={method === 'accounts'}
                     />
+                    <MethodTile
+                        value='codes'
+                        title='Generate codes'
+                        description='Single-use codes to hand out yourself.'
+                        isSelected={method === 'codes'}
+                    />
+                </RadioGroup>
+                {method === 'accounts' ? (
+                    <AccountList artId={artId} accounts={accounts} onChange={setAccounts} />
                 ) : (
                     <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                         <Field
@@ -298,11 +230,12 @@ const SendTab = ({ artId, onArtChange }) => {
                     {method === 'accounts' ? (
                         <PendingButton
                             variant='primary'
-                            isDisabled={!art || splitUsernames(usernames).length === 0}
-                            isPending={isChecking}
-                            onPress={onReview}
+                            isDisabled={!art || accounts.length === 0}
+                            isPending={isSending}
+                            onPress={() => setIsConfirmOpen(true)}
                         >
-                            Review and send
+                            Send to {accounts.length || ''}{' '}
+                            {accounts.length === 1 ? 'account' : 'accounts'}
                         </PendingButton>
                     ) : (
                         <PendingButton
@@ -315,57 +248,6 @@ const SendTab = ({ artId, onArtChange }) => {
                         </PendingButton>
                     )}
                 </div>
-                {reviewModal.value && (
-                    <Dialog
-                        isOpen={reviewModal.isOpen}
-                        onOpenChange={(open) => !open && setReview(undefined)}
-                        title={`Send ${art?.cardName} · ${art?.occasion}?`}
-                        footer={
-                            <div className='flex w-full justify-end gap-2'>
-                                <Button variant='tertiary' onPress={() => setReview(undefined)}>
-                                    Back
-                                </Button>
-                                <PendingButton
-                                    variant='primary'
-                                    isDisabled={!review || review.found.length === 0}
-                                    isPending={isSending}
-                                    onPress={onSend}
-                                >
-                                    Send to {reviewModal.value.found.length}
-                                </PendingButton>
-                            </div>
-                        }
-                    >
-                        <div className='flex flex-col gap-3'>
-                            <NameList
-                                title='Will be sent'
-                                names={reviewModal.value.found.map((user) =>
-                                    user.verified
-                                        ? user.username
-                                        : `${user.username} (email not verified)`
-                                )}
-                            />
-                            <NameList
-                                title='No account found'
-                                names={reviewModal.value.notFound}
-                                tone='danger'
-                            />
-                            <NameList
-                                title='Already have it'
-                                names={reviewModal.value.alreadyHave}
-                            />
-                        </div>
-                    </Dialog>
-                )}
-                {codesModal.value && (
-                    <CodesResult
-                        key={codesModal.key}
-                        codes={codesModal.value}
-                        art={art}
-                        isOpen={codesModal.isOpen}
-                        onClose={() => setCodes(undefined)}
-                    />
-                )}
             </div>
             {art && preview && (
                 <ArtPreview
@@ -373,6 +255,19 @@ const SendTab = ({ artId, onArtChange }) => {
                     className='sticky top-4 flex w-56 flex-col gap-3 self-start max-lg:hidden'
                 />
             )}
+            <ConfirmDialog
+                isOpen={isConfirmOpen}
+                title={`Send ${art?.cardName} · ${art?.occasion}?`}
+                message={`${accounts.length} ${accounts.length === 1 ? 'player is' : 'players are'} emailed and can redeem it in My Vault.`}
+                okLabel='Send'
+                cancelLabel='Back'
+                onOpenChange={setIsConfirmOpen}
+                onCancel={() => setIsConfirmOpen(false)}
+                onOk={() => {
+                    setIsConfirmOpen(false);
+                    onSend();
+                }}
+            />
         </div>
     );
 };

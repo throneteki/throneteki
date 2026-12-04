@@ -22,7 +22,6 @@ import { useDebounced } from '../useDebounced';
 import { MaxDeleteCount } from '../../shared/problemReportLimits';
 import AdminPage from './AdminPage';
 import ProblemReportDetails from './ProblemReportDetails';
-import { useModalState } from '../useModalState';
 
 const PageSize = 20;
 
@@ -96,7 +95,7 @@ const ProblemReportsAdmin = () => {
     const [selectedId, setSelectedId] = useState(null);
     const [checked, setChecked] = useState(new Map());
     const [reportsToDelete, setReportsToDelete] = useState([]);
-    const deleteModal = useModalState(reportsToDelete, reportsToDelete.length > 0);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const debouncedSearch = useDebounced(search.trim(), 300);
     const page = pageState.search === debouncedSearch ? pageState.page : 1;
     const setPage = useCallback(
@@ -196,7 +195,7 @@ const ProblemReportsAdmin = () => {
                 }
                 return next;
             });
-            setReportsToDelete([]);
+            setIsDeleteOpen(false);
         }
     }, [deleteProblemReports, reportsToDelete, selectedId]);
 
@@ -218,7 +217,10 @@ const ProblemReportsAdmin = () => {
             <ProblemReportDetails
                 report={report}
                 onDownload={onDownload}
-                onDelete={() => setReportsToDelete([report])}
+                onDelete={() => {
+                    setReportsToDelete([report]);
+                    setIsDeleteOpen(true);
+                }}
             />
         );
     }
@@ -281,7 +283,10 @@ const ProblemReportsAdmin = () => {
                                 variant='ghost'
                                 className='text-danger'
                                 isPending={isDeleting}
-                                onPress={() => setReportsToDelete([...checked.values()])}
+                                onPress={() => {
+                                    setReportsToDelete([...checked.values()]);
+                                    setIsDeleteOpen(true);
+                                }}
                             >
                                 {isDeleting && <Spinner color='current' size='sm' />}
                                 Delete {checked.size}
@@ -346,20 +351,20 @@ const ProblemReportsAdmin = () => {
             </div>
 
             <ConfirmDialog
-                isOpen={reportsToDelete.length > 0}
+                isOpen={isDeleteOpen}
                 isDestructive
                 okLabel='Delete'
                 cancelLabel='Keep'
-                onOpenChange={(open) => !open && setReportsToDelete([])}
+                onOpenChange={setIsDeleteOpen}
                 title={
-                    deleteModal.value.length === 1
+                    reportsToDelete.length === 1
                         ? 'Delete this problem report?'
-                        : `Delete these ${deleteModal.value.length} problem reports?`
+                        : `Delete these ${reportsToDelete.length} problem reports?`
                 }
                 message={
                     <div className='flex flex-col gap-2'>
                         <ul className='flex max-h-64 flex-col gap-1 overflow-y-auto text-sm'>
-                            {deleteModal.value.map((toDelete) => (
+                            {reportsToDelete.map((toDelete) => (
                                 <li key={toDelete.id}>
                                     <span className='text-ink'>{toDelete.reporter}</span>,{' '}
                                     {moment(toDelete.createdAt).local().format('D MMM, H:mm')}

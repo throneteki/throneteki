@@ -521,11 +521,30 @@ class AltArtService extends EventEmitter {
             throw new AltArtError('Only waiting or redeemed arts can be revoked');
         }
 
-        return (
+        const grant = (
             await this.db.query(`SELECT ${GrantColumns} FROM ${GrantFrom} WHERE g.id = $1`, [
                 grantId
             ])
         )[0];
+
+        if (grant.username) {
+            this.emit('altArtsChanged', [grant.username]);
+        }
+
+        return grant;
+    }
+
+    // An unused code was never given to anyone, so it can simply go
+    async deleteUnusedCode(grantId) {
+        const rows = await this.db.query(
+            `DELETE FROM alt_art_grants
+            WHERE id = $1 AND code_hash IS NOT NULL AND user_id IS NULL AND status IN ('pending', 'expired')
+            RETURNING id`,
+            [grantId]
+        );
+        if (rows.length === 0) {
+            throw new AltArtError('Only unused codes can be deleted');
+        }
     }
 
     async expirePendingGrants(now = new Date()) {

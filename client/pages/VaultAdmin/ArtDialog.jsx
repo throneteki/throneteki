@@ -5,7 +5,7 @@ import { toast } from 'react-toastify';
 
 import CardHoverable from '../../Components/Images/CardHoverable';
 import Field, { TextAreaField } from '../../Components/Site/Field';
-import Group from '../../Components/Site/Group';
+import Dialog from '../../Components/Site/Dialog';
 import RadioField from '../../Components/Site/RadioField';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
@@ -31,6 +31,7 @@ import {
 } from '../../redux/middleware/api';
 
 const PreviewDelayMs = 600;
+const FormId = 'art-form';
 
 const initialFields = (art) => ({
     cardCode: art?.cardCode ?? null,
@@ -40,6 +41,11 @@ const initialFields = (art) => ({
     occasionKind: art?.occasionEventId ? 'event' : 'text',
     occasionEventId: art?.occasionEventId ?? null,
     occasionText: art?.occasionEventId ? '' : (art?.occasionText ?? '')
+});
+
+const initialPreview = (art) => ({
+    state: art ? 'ready' : 'empty',
+    image: art ? `/img/alt-arts/${art.publicId}.png` : undefined
 });
 
 const CardFrame = ({ landscape, label, children }) => (
@@ -56,12 +62,11 @@ const CardFrame = ({ landscape, label, children }) => (
     </figure>
 );
 
-const ArtEditor = ({ art, onDone }) => {
+const ArtDialog = ({ art, isOpen, onClose }) => {
     const [fields, setFields] = useState(() => initialFields(art));
-    const [preview, setPreview] = useState({
-        state: art ? 'ready' : 'empty',
-        image: art ? `/img/alt-arts/${art.publicId}.png` : undefined
-    });
+    const [preview, setPreview] = useState(() => initialPreview(art));
+    const [wasOpen, setWasOpen] = useState(isOpen);
+    const isReadOnly = !!art && art.status !== 'draft';
     const { data: cards } = useGetCardsQuery({});
     const { data: events } = useGetEventsQuery();
     const [previewImage] = usePreviewAltArtImageMutation();
@@ -72,6 +77,14 @@ const ArtEditor = ({ art, onDone }) => {
     const cardItems = useMemo(() => artCardItems(cards), [cards]);
     const cardType = cardTypeOf(cards, fields.cardCode);
     const landscape = isLandscape(cardType);
+
+    if (isOpen !== wasOpen) {
+        setWasOpen(isOpen);
+        if (isOpen) {
+            setFields(initialFields(art));
+            setPreview(initialPreview(art));
+        }
+    }
 
     const setField = (name) => (value) => setFields((current) => ({ ...current, [name]: value }));
 
@@ -160,27 +173,60 @@ const ArtEditor = ({ art, onDone }) => {
             }
 
             toast.success(art ? 'Art saved' : 'Art saved as a draft. Activate it to send it.');
-            onDone();
+            onClose();
         } catch (err) {
             toast.error(failureMessage('save the art', err));
         }
     };
 
     return (
-        <Group
+        <Dialog
+            isOpen={isOpen}
+            size='lg'
+            className='sm:max-w-4xl'
+            isDismissable={!isSubmitting}
+            onOpenChange={(open) => !open && !isSubmitting && onClose()}
             title={
                 <span className='inline-flex flex-wrap items-center gap-2'>
-                    {art ? 'Edit art' : 'New art'}
+                    {!art ? 'New art' : isReadOnly ? 'View art' : 'Edit art'}
                     <Tag>{ArtStatusLabels[art?.status ?? 'draft']}</Tag>
                 </span>
             }
-            description='The image is downloaded when you save, and cropped from the centre to card size.'
+            footer={
+                <div className='flex w-full flex-wrap items-center justify-end gap-2'>
+                    {!isReadOnly && validationError && (
+                        <span className='w-full text-sm text-ink-faint sm:me-auto sm:w-auto'>
+                            {validationError}
+                        </span>
+                    )}
+                    <Button variant='tertiary' isDisabled={isSubmitting} onPress={onClose}>
+                        {isReadOnly ? 'Close' : 'Cancel'}
+                    </Button>
+                    {!isReadOnly && (
+                        <PendingButton
+                            type='submit'
+                            form={FormId}
+                            variant='primary'
+                            isDisabled={!!validationError}
+                            isPending={isSubmitting}
+                        >
+                            {art ? 'Save changes' : 'Save draft'}
+                        </PendingButton>
+                    )}
+                </div>
+            }
         >
+            <p className='mb-4 text-sm text-ink-dim'>
+                {isReadOnly
+                    ? 'This art is locked. Retire it and create a new one to change anything.'
+                    : 'The image is downloaded when you save, and cropped from the centre to card size.'}
+            </p>
             <form
-                className='flex flex-col gap-5 border border-gold-line bg-well px-4 py-4 sm:px-5'
+                id={FormId}
+                className='flex flex-col gap-5'
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (!validationError && !isSubmitting) {
+                    if (!isReadOnly && !validationError && !isSubmitting) {
                         onSave();
                     }
                 }}
@@ -194,6 +240,7 @@ const ArtEditor = ({ art, onDone }) => {
                             placeholder='Type a card name'
                             selectedKey={fields.cardCode}
                             onSelectionChange={setField('cardCode')}
+                            isDisabled={isReadOnly}
                             isRequired
                         />
                         <Field
@@ -207,7 +254,7 @@ const ArtEditor = ({ art, onDone }) => {
                             }
                             value={fields.sourceUrl}
                             onValueChange={setField('sourceUrl')}
-                            isDisabled={!fields.cardCode}
+                            isDisabled={isReadOnly || !fields.cardCode}
                             errorMessage={preview.state === 'error' ? preview.error : undefined}
                             isRequired
                         />
@@ -215,6 +262,7 @@ const ArtEditor = ({ art, onDone }) => {
                             label='Occasion'
                             orientation='horizontal'
                             value={fields.occasionKind}
+                            isDisabled={isReadOnly}
                             isRequired
                             onChange={setField('occasionKind')}
                             options={[
@@ -231,6 +279,7 @@ const ArtEditor = ({ art, onDone }) => {
                                 onSelected={(event) =>
                                     setField('occasionEventId')(event?._id ?? null)
                                 }
+                                isDisabled={isReadOnly}
                                 isRequired
                             />
                         ) : (
@@ -241,6 +290,7 @@ const ArtEditor = ({ art, onDone }) => {
                                 maxLength={80}
                                 value={fields.occasionText}
                                 onValueChange={setField('occasionText')}
+                                isDisabled={isReadOnly}
                                 isRequired
                             />
                         )}
@@ -251,6 +301,7 @@ const ArtEditor = ({ art, onDone }) => {
                             maxLength={140}
                             value={fields.description}
                             onValueChange={setField('description')}
+                            isDisabled={isReadOnly}
                         />
                         <Field
                             label='Artist'
@@ -258,6 +309,7 @@ const ArtEditor = ({ art, onDone }) => {
                             maxLength={60}
                             value={fields.artist}
                             onValueChange={setField('artist')}
+                            isDisabled={isReadOnly}
                         />
                     </div>
                     <div className='flex flex-col items-center gap-5'>
@@ -326,27 +378,9 @@ const ArtEditor = ({ art, onDone }) => {
                         </figure>
                     </div>
                 </div>
-                <div className='flex flex-wrap items-center justify-end gap-2 border-t border-gold-hair pt-4'>
-                    {validationError && (
-                        <span className='w-full text-sm text-ink-faint sm:me-auto sm:w-auto'>
-                            {validationError}
-                        </span>
-                    )}
-                    <Button variant='tertiary' isDisabled={isSubmitting} onPress={onDone}>
-                        Cancel
-                    </Button>
-                    <PendingButton
-                        type='submit'
-                        variant='primary'
-                        isDisabled={!!validationError}
-                        isPending={isSubmitting}
-                    >
-                        {art ? 'Save changes' : 'Save draft'}
-                    </PendingButton>
-                </div>
             </form>
-        </Group>
+        </Dialog>
     );
 };
 
-export default ArtEditor;
+export default ArtDialog;

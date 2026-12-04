@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import RedeemDialog from './RedeemDialog';
 import { useVault } from './useVault';
-import { useModalState } from '../../useModalState';
 
 const DismissedKey = 'vaultDismissed';
 
@@ -25,12 +24,11 @@ const writeDismissed = (ids) => {
 // Offers waiting alt arts once per session, and again when a new one arrives. Never during a
 // game: the badge on the avatar is enough there.
 const VaultPrompt = () => {
-    const { pending, username } = useVault();
+    const { pending, owned, username } = useVault();
     const inGame = useSelector((state) => !!state.lobby.currentGame?.started);
     const [dismissed, setDismissed] = useState(readDismissed);
     const [isOpen, setIsOpen] = useState(false);
     const freshCount = pending.filter((grant) => !dismissed.has(grant._id)).length;
-    const { key } = useModalState(isOpen, isOpen);
 
     useEffect(() => {
         if (freshCount > 0 && !inGame) {
@@ -51,10 +49,10 @@ const VaultPrompt = () => {
 
     return (
         <RedeemDialog
-            key={key}
             isOpen={isOpen}
             mode='pending'
             pending={pending}
+            owned={owned}
             username={username}
             onLater={later}
             onClose={() => setIsOpen(false)}

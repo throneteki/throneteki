@@ -17,7 +17,6 @@ import {
 } from '../redux/middleware/api';
 import { getMessageWithLinks } from '../util';
 import AdminPage from './AdminPage';
-import { useModalState } from '../useModalState';
 
 const errorMessage = (err, fallback) => err?.data?.message || err?.message || fallback;
 
@@ -31,7 +30,7 @@ const NewsAdmin = () => {
     const [text, setText] = useState('');
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
-    const deleteModal = useModalState(deleting);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const editorRef = useRef();
 
     const stopEditing = () => {
@@ -116,7 +115,10 @@ const NewsAdmin = () => {
                                 variant='ghost'
                                 className='text-danger'
                                 isPending={isDeleting && deletingId === item._id}
-                                onPress={() => setDeleting(item)}
+                                onPress={() => {
+                                    setDeleting(item);
+                                    setIsDeleteOpen(true);
+                                }}
                             >
                                 Delete
                             </PendingButton>
@@ -185,17 +187,17 @@ const NewsAdmin = () => {
             </div>
             <Group title='Published'>{list}</Group>
             <ConfirmDialog
-                isOpen={!!deleting}
+                isOpen={isDeleteOpen}
                 isDestructive
                 title='Delete this news item?'
-                message={deleteModal.value?.text}
+                message={deleting?.text}
                 okLabel='Delete'
                 cancelLabel='Keep it'
-                onOpenChange={(open) => !open && setDeleting(null)}
-                onCancel={() => setDeleting(null)}
+                onOpenChange={setIsDeleteOpen}
+                onCancel={() => setIsDeleteOpen(false)}
                 onOk={() => {
                     onDelete();
-                    setDeleting(null);
+                    setIsDeleteOpen(false);
                 }}
             />
         </AdminPage>

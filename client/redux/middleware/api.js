@@ -536,6 +536,10 @@ export const apiSlice = createApi({
                 method: 'POST',
                 body: { reason }
             }),
+            invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant, TagTypes.Vault]
+        }),
+        deleteAltArtCode: builder.mutation({
+            query: (id) => ({ url: `/alt-art-grants/${id}`, method: 'DELETE' }),
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
         getVault: builder.query({
@@ -824,6 +828,7 @@ export const {
     useGetAltArtGrantsQuery,
     useGetAltArtGrantTotalsQuery,
     useRevokeAltArtGrantMutation,
+    useDeleteAltArtCodeMutation,
     useGetVaultQuery,
     useRedeemAltArtGrantMutation,
     useRedeemAltArtCodeMutation,

@@ -260,3 +260,114 @@ export const createMockNodes = () => [
 export const isMockMode = (mode = '1') =>
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('mock') === mode;
+
+const placeholderArt = (title, hue, isLandscape) => {
+    const [width, height] = isLandscape ? [419, 304] : [304, 419];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 38%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360} 60% 16%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><rect x="10" y="10" width="${width - 20}" height="${height - 20}" fill="none" stroke="#e8c872" stroke-width="3" opacity=".6"/><text x="50%" y="46%" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#f3e6bf">${title}</text><text x="50%" y="56%" text-anchor="middle" font-family="Georgia,serif" font-size="14" fill="#f3e6bf" opacity=".7">placeholder art</text></svg>`;
+
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+};
+
+const mockArt = (id, card, hue, occasion, details = {}) => ({
+    _id: `mock-${id}`,
+    status: 'redeemed',
+    inUse: false,
+    redeemedAt: '2026-10-01T12:00:00.000Z',
+    publicId: placeholderArt(occasion, hue, card.cardType === 'plot'),
+    occasion,
+    ...card,
+    ...details
+});
+
+const MockCards = {
+    doran: {
+        cardCode: '23007',
+        cardName: 'Doran Martell',
+        cardType: 'character',
+        faction: 'martell'
+    },
+    axe: {
+        cardCode: '01077',
+        cardName: 'Throwing Axe',
+        cardType: 'attachment',
+        faction: 'greyjoy'
+    },
+    stormsEnd: {
+        cardCode: '06008',
+        cardName: "Storm's End",
+        cardType: 'location',
+        faction: 'baratheon'
+    },
+    fools: {
+        cardCode: '06004',
+        cardName: 'All Men Are Fools',
+        cardType: 'event',
+        faction: 'tyrell'
+    },
+    wardens: {
+        cardCode: '02062',
+        cardName: 'Wardens of the North',
+        cardType: 'plot',
+        faction: 'stark'
+    },
+    alliance: { cardCode: '06018', cardName: 'Alliance', cardType: 'agenda', faction: 'neutral' },
+    elite: {
+        cardCode: '06013',
+        cardName: 'Ghiscari Elite',
+        cardType: 'character',
+        faction: 'targaryen'
+    },
+    carpenter: {
+        cardCode: '06005',
+        cardName: 'Eastwatch Carpenter',
+        cardType: 'character',
+        faction: 'thenightswatch'
+    },
+    castamere: {
+        cardCode: '25006',
+        cardName: 'Castamere',
+        cardType: 'location',
+        faction: 'lannister'
+    },
+    stark: { cardCode: 'stark', cardName: 'House Stark', cardType: 'faction', faction: 'stark' }
+};
+
+export const createMockVault = () => ({
+    owned: [
+        mockArt('doran-1', MockCards.doran, 20, 'Worlds 2026', {
+            inUse: true,
+            description: 'Painted for the finals table',
+            artist: 'A. Painter'
+        }),
+        mockArt('doran-2', MockCards.doran, 200, 'Patreon thank-you, 2026'),
+        mockArt('axe-1', MockCards.axe, 160, 'Winter Tour 2026', { inUse: true }),
+        mockArt('storms-1', MockCards.stormsEnd, 45, 'Regional champion, 2026', {
+            description: 'Awarded to regional winners',
+            artist: 'B. Illustrator'
+        }),
+        mockArt('fools-1', MockCards.fools, 320, 'Community art contest', {
+            inUse: true,
+            artist: 'C. Sketch'
+        }),
+        mockArt('wardens-1', MockCards.wardens, 215, 'Worlds 2026', { inUse: true }),
+        mockArt('wardens-2', MockCards.wardens, 95, 'Winter Tour 2026'),
+        mockArt('wardens-3', MockCards.wardens, 280, 'Patreon thank-you, 2026', {
+            description:
+                'A long description that wraps onto a second line, so the picker can be checked with real text'
+        }),
+        mockArt('alliance-1', MockCards.alliance, 350, 'Bug hunter', {
+            description: 'For reporting a rules bug'
+        }),
+        mockArt('elite-1', MockCards.elite, 5, 'Worlds 2026'),
+        mockArt('carpenter-1', MockCards.carpenter, 190, 'Winter Tour 2026', { inUse: true }),
+        mockArt('castamere-1', MockCards.castamere, 340, 'Regional champion, 2026'),
+        mockArt('stark-1', MockCards.stark, 230, 'Founders', { inUse: true })
+    ],
+    pending: [
+        mockArt('pending-1', MockCards.doran, 130, 'Patreon thank-you, 2026', {
+            status: 'pending',
+            expiresAt: '2026-12-31T23:59:59.000Z'
+        }),
+        mockArt('pending-2', MockCards.elite, 70, 'Winter Tour 2026', { status: 'pending' })
+    ]
+});

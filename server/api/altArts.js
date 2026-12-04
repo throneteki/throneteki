@@ -386,6 +386,7 @@ export const init = function (server) {
                     success: true,
                     data: {
                         found: result.found.map((user) => ({
+                            userId: user.userId,
                             username: user.username,
                             verified: user.verified
                         })),
@@ -536,6 +537,22 @@ export const init = function (server) {
                 });
             } catch (err) {
                 fail(res, err, 'An error occurred revoking the art');
+            }
+        })
+    );
+
+    server.delete(
+        '/api/alt-art-grants/:id',
+        authenticate,
+        requireManager,
+        requireId,
+        wrapAsync(async (req, res) => {
+            try {
+                await altArtService.deleteUnusedCode(req.params.id);
+
+                res.send({ success: true });
+            } catch (err) {
+                fail(res, err, 'An error occurred deleting the code');
             }
         })
     );

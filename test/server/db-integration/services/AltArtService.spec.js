@@ -512,5 +512,54 @@ describe('Postgres AltArtService', function () {
             expect(await this.service.expirePendingGrants(new Date(Date.now() + 120000))).toBe(1);
             expect((await this.grantStatus(sent[0].grantId)).status).toBe('expired');
         });
+
+        it('should tell the player when their art is revoked', async function () {
+            const art = await this.addArt();
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['ravenmaster'],
+                {},
+                this.admin
+            );
+            const changed = vi.fn();
+            this.service.on('altArtsChanged', changed);
+
+            await this.service.revokeGrant(sent[0].grantId, 'Sent by mistake', this.admin);
+
+            expect(changed).toHaveBeenCalledWith(['ravenmaster']);
+        });
+
+        it('should delete unused codes only', async function () {
+            const art = await this.addArt();
+            await this.service.generateCodes(art._id, 1, {}, this.admin);
+            await this.service.generateCodes(
+                art._id,
+                1,
+                { lockedUsername: 'ravenmaster' },
+                this.admin
+            );
+            const { sent } = await this.service.sendToUsers(
+                art._id,
+                ['lady_of_lys'],
+                {},
+                this.admin
+            );
+            const grants = await this.service.getGrants(art._id);
+            const unused = grants.find((grant) => grant.viaCode && !grant.userId);
+            const locked = grants.find((grant) => grant.viaCode && grant.userId);
+
+            await this.service.deleteUnusedCode(unused._id);
+
+            expect(await this.service.countGrants(art._id)).toBe(2);
+            await expect(this.service.deleteUnusedCode(unused._id)).rejects.toThrow(
+                'Only unused codes can be deleted'
+            );
+            await expect(this.service.deleteUnusedCode(locked._id)).rejects.toThrow(
+                'Only unused codes can be deleted'
+            );
+            await expect(this.service.deleteUnusedCode(sent[0].grantId)).rejects.toThrow(
+                'Only unused codes can be deleted'
+            );
+        });
     });
 });

@@ -13,7 +13,9 @@ export const useVault = () => {
     };
 };
 
-export const altArtImageSrc = (publicId) => `/img/alt-arts/${publicId}.png`;
+// A public id never contains a slash; the mock page uses whole addresses instead
+export const altArtImageSrc = (publicId) =>
+    publicId.includes('/') ? publicId : `/img/alt-arts/${publicId}.png`;
 
 const noArts = {};
 const artsInUseCache = new WeakMap();

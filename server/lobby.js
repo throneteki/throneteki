@@ -40,6 +40,7 @@ class Lobby {
 
         this.userService.on('onBlocklistChanged', this.onBlocklistChanged.bind(this));
         this.altArtService.on('altArtsSent', this.onAltArtsSent.bind(this));
+        this.altArtService.on('altArtsChanged', this.onAltArtsSent.bind(this));
 
         this.io = options.io || new socketio(server, { perMessageDeflate: false });
         this.io.use(this.handshake.bind(this));

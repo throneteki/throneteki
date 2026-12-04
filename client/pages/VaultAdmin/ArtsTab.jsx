@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -21,8 +21,6 @@ import {
 } from '../../Components/Vault/vaultFormat';
 import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
-import { useModalState } from '../../useModalState';
-import ArtEditor from './ArtEditor';
 
 const StatusTone = { draft: 'warning', active: 'success', retired: undefined };
 
@@ -51,37 +49,34 @@ export const ArtThumb = ({ art, className }) => (
 );
 
 const ArtTitle = ({ art }) => (
-    <>
+    <div className='min-w-0 wrap-break-word'>
         <p className='text-ink'>{art.cardName || art.cardCode}</p>
         <p className='text-sm text-ink-dim'>{art.occasion}</p>
         {(art.description || art.artist) && (
-            <p className='text-xs text-ink-faint'>
+            <p className='line-clamp-3 text-xs text-ink-faint'>
                 {[art.description, art.artist && `Art by ${art.artist}`]
                     .filter(Boolean)
                     .join(' · ')}
             </p>
         )}
-    </>
+    </div>
 );
 
 const artCounts = (art) =>
     `${art.sent} sent · ${art.redeemed} redeemed · ${art.waiting} waiting · ${art.unusedCodes} unused codes · ${art.revoked} revoked`;
 
-const ArtActions = ({ art, isLocked, pendingAction, onEdit, onAction, onSend }) => (
+const ArtActions = ({ art, pendingAction, onEdit, onAction, onSend }) => (
     <div
         className='relative z-10 flex flex-wrap gap-1 sm:justify-end'
         onPointerDown={(event) => event.stopPropagation()}
     >
-        {art.status === 'draft' && (
-            <Button size='sm' variant='tertiary' isDisabled={isLocked} onPress={onEdit}>
-                Edit
-            </Button>
-        )}
+        <Button size='sm' variant='tertiary' onPress={onEdit}>
+            {art.status === 'draft' ? 'Edit' : 'View'}
+        </Button>
         {art.status === 'draft' && (
             <PendingButton
                 size='sm'
                 variant='primary'
-                isDisabled={isLocked}
                 isPending={pendingAction === 'activate'}
                 onPress={() => onAction('activate')}
             >
@@ -90,14 +85,13 @@ const ArtActions = ({ art, isLocked, pendingAction, onEdit, onAction, onSend }) 
         )}
         {art.status === 'active' && (
             <>
-                <Button size='sm' variant='primary' isDisabled={isLocked} onPress={onSend}>
+                <Button size='sm' variant='primary' onPress={onSend}>
                     Send
                 </Button>
                 <PendingButton
                     size='sm'
                     variant='ghost'
                     className='text-danger'
-                    isDisabled={isLocked}
                     isPending={pendingAction === 'retire'}
                     onPress={() => onAction('retire')}
                 >
@@ -117,22 +111,15 @@ const useArtRows = ({ pageIndex, pageSize, statuses, search }) => {
     };
 };
 
-const ArtsTab = ({ editing, onEdit, onSend }) => {
+const ArtsTab = ({ onEdit, onSend }) => {
     const [statuses, setStatuses] = useState(DefaultStatuses);
     const [search, setSearch] = useState('');
     const [retiring, setRetiring] = useState();
     const [activating, setActivating] = useState();
-    const activateModal = useModalState(activating);
+    const [isActivateOpen, setIsActivateOpen] = useState(false);
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
-    const editorRef = useRef();
     const searched = useDebounced(search.trim(), 300);
     const filters = useMemo(() => ({ statuses, search: searched }), [statuses, searched]);
-
-    useEffect(() => {
-        if (editing) {
-            editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-    }, [editing]);
 
     const changeStatus = async (art, action) => {
         try {
@@ -152,12 +139,18 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
     const actionsFor = (art) => (
         <ArtActions
             art={art}
-            isLocked={!!editing}
             pendingAction={
                 isLoading && originalArgs?.id === art._id ? originalArgs.action : undefined
             }
             onEdit={() => onEdit(art)}
-            onAction={(action) => (action === 'retire' ? setRetiring(art) : setActivating(art))}
+            onAction={(action) => {
+                if (action === 'retire') {
+                    setRetiring(art);
+                } else {
+                    setActivating(art);
+                    setIsActivateOpen(true);
+                }
+            }}
             onSend={() => onSend(art)}
         />
     );
@@ -173,7 +166,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
             id: 'card',
             header: 'Card',
             cell: ({ row }) => (
-                <div className='min-w-48 whitespace-normal'>
+                <div className='min-w-48 max-w-lg whitespace-normal'>
                     <ArtTitle art={row.original} />
                 </div>
             )
@@ -250,15 +243,6 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
                     onChange={setStatuses}
                 />
             </div>
-            {editing && (
-                <div ref={editorRef} className='scroll-mt-4'>
-                    <ArtEditor
-                        key={editing === 'new' ? 'new' : editing._id}
-                        art={editing === 'new' ? undefined : editing}
-                        onDone={() => onEdit(undefined)}
-                    />
-                </div>
-            )}
             <ReactTable
                 remote
                 disableSelection
@@ -267,20 +251,19 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
                 dataLoadArg={filters}
                 pageResetKey={`${statuses.join()}|${searched}`}
                 emptyContent='No alt arts yet. Create one from an image URL, then activate it to send it.'
-                rowClassName={(row) => editing?._id === row.original._id && 'bg-gold/6'}
                 renderCard={renderCard}
             />
             <ConfirmDialog
-                isOpen={!!activating}
-                title={activateModal.value && `Activate ${artLabel(activateModal.value)}?`}
+                isOpen={isActivateOpen}
+                title={activating && `Activate ${artLabel(activating)}?`}
                 message='Once active, it can be sent to players, and it can no longer be edited: the card, image, occasion, description and artist stay as they are now. If something needs changing later, retire it and create a new one.'
                 okLabel='Activate'
                 cancelLabel='Not yet'
-                onOpenChange={(open) => !open && setActivating(undefined)}
-                onCancel={() => setActivating(undefined)}
+                onOpenChange={setIsActivateOpen}
+                onCancel={() => setIsActivateOpen(false)}
                 onOk={() => {
                     changeStatus(activating, 'activate');
-                    setActivating(undefined);
+                    setIsActivateOpen(false);
                 }}
             />
             <ConfirmDialog
