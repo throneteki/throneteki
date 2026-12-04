@@ -7,6 +7,15 @@
         160px 160px;
 }
 
+/* Tailwind's reset gives buttons the arrow cursor; HeroUI's controls already use the pointer */
+@layer base {
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    summary {
+        cursor: pointer;
+    }
+}
+
 @layer components {
     .prose-site {
         max-width: 72ch;

@@ -25,11 +25,13 @@ import ChatArea from '../Site/ChatArea';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCopy } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
+import { useModalState } from '../../useModalState';
 
 const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const dispatch = useDispatch();
     const [showDecksModal, setShowDecksModal] = useState(false);
     const [confirmingDeck, setConfirmingDeck] = useState();
+    const deckModal = useModalState(confirmingDeck);
 
     const { connecting, host } = useSelector((state) => state.game);
     const lobby = useSelector((state) => state.lobby);
@@ -257,7 +259,7 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
             >
                 <div className='flex flex-col gap-3 text-sm text-ink-dim'>
                     <p>
-                        <span className='text-ink'>{confirmingDeck?.name}</span> for{' '}
+                        <span className='text-ink'>{deckModal.value?.name}</span> for{' '}
                         <span className='text-gold'>{currentGame.event?.name}</span>
                     </p>
                     <p>

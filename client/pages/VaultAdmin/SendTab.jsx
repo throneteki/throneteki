@@ -13,6 +13,7 @@ import { downloadBlob } from '../../util';
 import CardHoverable from '../../Components/Images/CardHoverable';
 import { ArtCard, ArtDetails } from '../../Components/Vault/RedeemDialog';
 import SearchPickerField from './SearchPickerField';
+import { useModalState } from '../../useModalState';
 import {
     useGenerateAltArtCodesMutation,
     useGetAltArtOptionsQuery,
@@ -39,7 +40,7 @@ const NameList = ({ title, names, tone }) =>
         </div>
     );
 
-const CodesResult = ({ codes, art, onClose }) => {
+const CodesResult = ({ codes, art, isOpen, onClose }) => {
     const downloadCsv = () => {
         const csvText = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
         const rows = codes.map((code) =>
@@ -85,7 +86,7 @@ const CodesResult = ({ codes, art, onClose }) => {
 
     return (
         <Dialog
-            isOpen
+            isOpen={isOpen}
             isDismissable={false}
             onOpenChange={(open) => !open && onClose()}
             title={`${codes.length} ${codes.length === 1 ? 'code' : 'codes'} for ${art.cardName}`}
@@ -141,6 +142,8 @@ const SendTab = ({ artId, onArtChange }) => {
     const [lockedUsername, setLockedUsername] = useState('');
     const [review, setReview] = useState();
     const [codes, setCodes] = useState();
+    const reviewModal = useModalState(review);
+    const codesModal = useModalState(codes);
 
     const [previewRecipients, { isLoading: isChecking }] = usePreviewAltArtRecipientsMutation();
     const [sendArt, { isLoading: isSending }] = useSendAltArtMutation();
@@ -312,9 +315,9 @@ const SendTab = ({ artId, onArtChange }) => {
                         </PendingButton>
                     )}
                 </div>
-                {review && (
+                {reviewModal.value && (
                     <Dialog
-                        isOpen
+                        isOpen={reviewModal.isOpen}
                         onOpenChange={(open) => !open && setReview(undefined)}
                         title={`Send ${art?.cardName} · ${art?.occasion}?`}
                         footer={
@@ -324,11 +327,11 @@ const SendTab = ({ artId, onArtChange }) => {
                                 </Button>
                                 <PendingButton
                                     variant='primary'
-                                    isDisabled={review.found.length === 0}
+                                    isDisabled={!review || review.found.length === 0}
                                     isPending={isSending}
                                     onPress={onSend}
                                 >
-                                    Send to {review.found.length}
+                                    Send to {reviewModal.value.found.length}
                                 </PendingButton>
                             </div>
                         }
@@ -336,7 +339,7 @@ const SendTab = ({ artId, onArtChange }) => {
                         <div className='flex flex-col gap-3'>
                             <NameList
                                 title='Will be sent'
-                                names={review.found.map((user) =>
+                                names={reviewModal.value.found.map((user) =>
                                     user.verified
                                         ? user.username
                                         : `${user.username} (email not verified)`
@@ -344,15 +347,24 @@ const SendTab = ({ artId, onArtChange }) => {
                             />
                             <NameList
                                 title='No account found'
-                                names={review.notFound}
+                                names={reviewModal.value.notFound}
                                 tone='danger'
                             />
-                            <NameList title='Already have it' names={review.alreadyHave} />
+                            <NameList
+                                title='Already have it'
+                                names={reviewModal.value.alreadyHave}
+                            />
                         </div>
                     </Dialog>
                 )}
-                {codes && (
-                    <CodesResult codes={codes} art={art} onClose={() => setCodes(undefined)} />
+                {codesModal.value && (
+                    <CodesResult
+                        key={codesModal.key}
+                        codes={codesModal.value}
+                        art={art}
+                        isOpen={codesModal.isOpen}
+                        onClose={() => setCodes(undefined)}
+                    />
                 )}
             </div>
             {art && preview && (

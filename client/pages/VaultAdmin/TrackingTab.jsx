@@ -25,6 +25,7 @@ import {
     useRevokeAltArtGrantMutation
 } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
+import { useModalState } from '../../useModalState';
 import SearchPickerField from './SearchPickerField';
 import { ArtThumb } from './ArtsTab';
 
@@ -41,7 +42,7 @@ const MethodOptions = [
     { value: 'code', label: 'Code' }
 ];
 
-const RevokeDialog = ({ grant, onClose }) => {
+const RevokeDialog = ({ grant, isOpen, onClose }) => {
     const [reason, setReason] = useState('');
     const [revoke, { isLoading }] = useRevokeAltArtGrantMutation();
 
@@ -69,7 +70,7 @@ const RevokeDialog = ({ grant, onClose }) => {
 
     return (
         <Dialog
-            isOpen
+            isOpen={isOpen}
             onOpenChange={(open) => !open && onClose()}
             title='Revoke this art?'
             footer={
@@ -203,6 +204,7 @@ const TrackingTab = ({ canRevoke }) => {
     const [methods, setMethods] = useState([]);
     const [search, setSearch] = useState('');
     const [revoking, setRevoking] = useState();
+    const revokeModal = useModalState(revoking);
     const username = useDebounced(search.trim(), 300);
     const { currentData: totals } = useGetAltArtGrantTotalsQuery(artId ?? undefined);
     const filters = useMemo(
@@ -361,7 +363,14 @@ const TrackingTab = ({ canRevoke }) => {
                 emptyContent='No art has been sent yet. Send one from the Send tab.'
                 renderCard={renderCard}
             />
-            {revoking && <RevokeDialog grant={revoking} onClose={() => setRevoking(undefined)} />}
+            {revokeModal.value && (
+                <RevokeDialog
+                    key={revokeModal.key}
+                    grant={revokeModal.value}
+                    isOpen={revokeModal.isOpen}
+                    onClose={() => setRevoking(undefined)}
+                />
+            )}
         </div>
     );
 };

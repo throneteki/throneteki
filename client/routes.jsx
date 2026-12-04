@@ -126,7 +126,7 @@ const routes = [
         permission: 'canManageMotd'
     },
     {
-        path: '/admin/vault',
+        path: '/admin/vaults',
         action: () => <VaultAdmin key='vaultadmin' />,
         permission: ['canManageAltArts', 'canSendAltArts']
     },

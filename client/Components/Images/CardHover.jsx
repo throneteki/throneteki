@@ -37,7 +37,9 @@ const CardHover = ({ children, size = '3x-large' }) => {
     const wrapperRef = useRef(null);
     const mousePosRef = useRef({ x: 0, y: 0 });
 
-    const { type, code, notes, art } = useCardHover();
+    const { type, code, notes, art, overDialogs } = useCardHover();
+    // Modals sit at HeroUI's overlay z-index (100000); the board's own layers stay under 500
+    const layerClassName = overDialogs ? 'z-100001' : 'z-450';
     const shownArt = useShownArt(art);
     const adaptiveMode = useAdaptiveLayoutMode();
     const fitted = !!adaptiveMode && type === 'touch';
@@ -121,7 +123,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                 </div>
                 {createPortal(
                     <div
-                        className='fixed z-450 pointer-events-none'
+                        className={classNames('fixed pointer-events-none', layerClassName)}
                         style={{ left: place.left, top: place.top, width: place.width }}
                     >
                         <div className={imageClassName} style={{ '--card-scale': place.scale }}>
@@ -178,7 +180,10 @@ const CardHover = ({ children, size = '3x-large' }) => {
             </div>
             {code &&
                 createPortal(
-                    <div ref={wrapperRef} className='fixed z-450 pointer-events-none'>
+                    <div
+                        ref={wrapperRef}
+                        className={classNames('fixed pointer-events-none', layerClassName)}
+                    >
                         <div ref={imageCallback} className={imageClassName}>
                             {!isLoading && notes?.length > 0 && (
                                 <div className='mb-1.5 w-0 min-w-full overflow-hidden rounded-sm border border-gold-line bg-overlay/95 shadow-lg shadow-black/60'>

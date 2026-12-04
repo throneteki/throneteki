@@ -21,7 +21,7 @@ export const AdminSections = [
     { key: 'events', path: '/events', title: 'Events', permission: 'canManageEvents' },
     {
         key: 'vault',
-        path: '/admin/vault',
+        path: '/admin/vaults',
         title: 'Vaults',
         permission: ['canManageAltArts', 'canSendAltArts']
     }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import RedeemDialog from './RedeemDialog';
 import { useVault } from './useVault';
+import { useModalState } from '../../useModalState';
 
 const DismissedKey = 'vaultDismissed';
 
@@ -29,6 +30,7 @@ const VaultPrompt = () => {
     const [dismissed, setDismissed] = useState(readDismissed);
     const [isOpen, setIsOpen] = useState(false);
     const freshCount = pending.filter((grant) => !dismissed.has(grant._id)).length;
+    const { key } = useModalState(isOpen, isOpen);
 
     useEffect(() => {
         if (freshCount > 0 && !inGame) {
@@ -36,7 +38,7 @@ const VaultPrompt = () => {
         }
     }, [freshCount, inGame]);
 
-    if (!isOpen || inGame || !username) {
+    if (inGame || !username) {
         return null;
     }
 
@@ -49,6 +51,8 @@ const VaultPrompt = () => {
 
     return (
         <RedeemDialog
+            key={key}
+            isOpen={isOpen}
             mode='pending'
             pending={pending}
             username={username}

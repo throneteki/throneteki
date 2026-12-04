@@ -38,7 +38,7 @@ export const ArtDetails = ({ art, className }) => (
 );
 
 // mode 'pending' walks through waiting arts one at a time; mode 'code' asks for a code
-const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
+const RedeemDialog = ({ mode, isOpen, pending = [], username, onLater, onClose }) => {
     const [code, setCode] = useState('');
     const [redeemed, setRedeemed] = useState();
     const [redeemGrant, { isLoading: isRedeemingGrant }] = useRedeemAltArtGrantMutation();
@@ -65,9 +65,10 @@ const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
     };
 
     const onNext = () => {
-        setRedeemed(undefined);
         if (mode !== 'pending' || pending.length === 0) {
             onClose();
+        } else {
+            setRedeemed(undefined);
         }
     };
 
@@ -174,7 +175,7 @@ const RedeemDialog = ({ mode, pending = [], username, onLater, onClose }) => {
 
     return (
         <Dialog
-            isOpen
+            isOpen={isOpen}
             onOpenChange={(open) =>
                 !open && (mode === 'pending' && !redeemed ? onLater() : onClose())
             }

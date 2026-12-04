@@ -21,6 +21,7 @@ import {
 } from '../../Components/Vault/vaultFormat';
 import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
+import { useModalState } from '../../useModalState';
 import ArtEditor from './ArtEditor';
 
 const StatusTone = { draft: 'warning', active: 'success', retired: undefined };
@@ -121,6 +122,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
     const [search, setSearch] = useState('');
     const [retiring, setRetiring] = useState();
     const [activating, setActivating] = useState();
+    const activateModal = useModalState(activating);
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
     const editorRef = useRef();
     const searched = useDebounced(search.trim(), 300);
@@ -270,7 +272,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
             />
             <ConfirmDialog
                 isOpen={!!activating}
-                title={activating && `Activate ${artLabel(activating)}?`}
+                title={activateModal.value && `Activate ${artLabel(activateModal.value)}?`}
                 message='Once active, it can be sent to players, and it can no longer be edited: the card, image, occasion, description and artist stay as they are now. If something needs changing later, retire it and create a new one.'
                 okLabel='Activate'
                 cancelLabel='Not yet'

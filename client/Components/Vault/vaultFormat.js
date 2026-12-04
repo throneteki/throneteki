@@ -105,3 +105,6 @@ export const isLandscape = (cardType) => cardType === 'plot';
 export const artLabel = (art) => `${art.cardName || art.cardCode} · ${art.occasion}`;
 
 export const cardNameOf = (cards, code) => factionName(code) ?? cards?.[code]?.name;
+
+export const cardLabelOf = (cards, code) =>
+    factionName(code) ?? cards?.[code]?.label ?? cards?.[code]?.name;

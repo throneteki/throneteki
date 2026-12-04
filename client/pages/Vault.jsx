@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSearch } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faClone, faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import Page from './Page';
@@ -17,10 +17,12 @@ import PendingButton from '../Components/Site/PendingButton';
 import RedeemDialog from '../Components/Vault/RedeemDialog';
 import VaultBadge from '../Components/Vault/VaultBadge';
 import { altArtImageSrc, useVault } from '../Components/Vault/useVault';
-import { failureMessage, isLandscape } from '../Components/Vault/vaultFormat';
+import CardHoverable from '../Components/Images/CardHoverable';
+import { cardLabelOf, failureMessage, isLandscape } from '../Components/Vault/vaultFormat';
 import { cardImageSrc } from '../cardImageSrc';
 import { Constants } from '../constants';
-import { useSetAltArtInUseMutation } from '../redux/middleware/api';
+import { useGetCardsQuery, useSetAltArtInUseMutation } from '../redux/middleware/api';
+import { useModalState } from '../useModalState';
 
 // Owned arts grouped by card, in card code order (the order cards are printed in)
 const groupByCard = (owned) => {
@@ -48,8 +50,35 @@ const TilesPerPage = 48;
 
 const FactionOptions = [...Constants.Factions, { name: 'Neutral', value: 'neutral' }];
 
+const markClassName =
+    'flex h-6 items-center justify-center gap-1 rounded-full bg-panel/90 text-xs text-gold shadow-md ring-1 ring-gold-line';
+
+const InUseMark = ({ className = 'absolute left-1.5 top-1.5' }) => (
+    <span
+        role='img'
+        aria-label='In use'
+        title='In use'
+        className={classNames(markClassName, 'w-6', className)}
+    >
+        <FontAwesomeIcon icon={faCheck} />
+    </span>
+);
+
+const CountMark = ({ count, className = 'absolute right-1.5 top-1.5' }) => (
+    <span
+        role='img'
+        aria-label={`${count} alt arts`}
+        title={`${count} alt arts`}
+        className={classNames(markClassName, 'px-2 tabular-nums', className)}
+    >
+        <FontAwesomeIcon icon={faClone} />
+        {count}
+    </span>
+);
+
 const Tile = ({ group, onOpen }) => {
     const inUse = group.arts.find((art) => art.inUse);
+    const shownArt = inUse ?? group.arts[0];
     const landscape = isLandscape(group.cardType);
 
     return (
@@ -61,22 +90,21 @@ const Tile = ({ group, onOpen }) => {
             >
                 <span className='relative block'>
                     <img
-                        src={inUse ? altArtImageSrc(inUse.publicId) : cardImageSrc(group.cardCode)}
+                        src={altArtImageSrc(shownArt.publicId)}
                         alt=''
                         loading='lazy'
                         className={classNames(
-                            'w-full rounded-md border object-cover transition-transform duration-150 group-hover:-translate-y-0.5 motion-reduce:transition-none',
+                            'w-full rounded-md border object-cover transition duration-150 group-hover:-translate-y-0.5 motion-reduce:transition-none',
                             landscape ? 'aspect-419/304' : 'aspect-304/419',
-                            inUse ? 'border-gold-line' : 'border-gold-hair opacity-80'
+                            inUse
+                                ? 'border-gold-line'
+                                : 'border-gold-hair opacity-55 group-hover:opacity-80'
                         )}
                     />
-                    {group.arts.length > 1 && (
-                        <span className='absolute right-1.5 top-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground tabular-nums'>
-                            {group.arts.length}
-                        </span>
-                    )}
+                    {inUse && <InUseMark />}
+                    {group.arts.length > 1 && <CountMark count={group.arts.length} />}
                 </span>
-                <span className='truncate text-sm text-ink'>{group.cardName}</span>
+                <span className='truncate text-sm text-ink'>{group.cardLabel}</span>
                 <span className='-mt-1.5 truncate text-xs text-ink-faint'>
                     {inUse ? inUse.occasion : 'Original in use'}
                 </span>
@@ -85,7 +113,7 @@ const Tile = ({ group, onOpen }) => {
     );
 };
 
-const Picker = ({ group, username, onClose }) => {
+const Picker = ({ group, username, isOpen, onClose }) => {
     const [setInUse, { isLoading }] = useSetAltArtInUseMutation();
     const inUseId = group.arts.find((art) => art.inUse)?._id ?? null;
     const [choice, setChoice] = useState(inUseId);
@@ -105,18 +133,23 @@ const Picker = ({ group, username, onClose }) => {
         { id: null, label: 'Original', src: cardImageSrc(group.cardCode) },
         ...group.arts.map((art) => ({
             id: art._id,
+            publicId: art.publicId,
             label: art.occasion,
-            detail: art.description,
+            detail: [art.description, art.artist && `Art by ${art.artist}`]
+                .filter(Boolean)
+                .join(' · '),
             src: altArtImageSrc(art.publicId)
         }))
     ];
+    const threeAcross = options.length === 3 || options.length > 4;
 
     return (
         <Dialog
-            isOpen
+            isOpen={isOpen}
             size='lg'
+            className={threeAcross ? 'sm:max-w-2xl' : undefined}
             onOpenChange={(open) => !open && !isLoading && onClose()}
-            title={group.cardName}
+            title={group.cardLabel}
             footer={
                 <div className='flex w-full justify-end gap-2'>
                     <Button variant='tertiary' isDisabled={isLoading} onPress={onClose}>
@@ -136,10 +169,10 @@ const Picker = ({ group, username, onClose }) => {
             <p className='text-sm text-ink-dim'>Choose the art your copies of this card show.</p>
             <ul
                 role='radiogroup'
-                aria-label={`Art for ${group.cardName}`}
+                aria-label={`Art for ${group.cardLabel}`}
                 className={classNames(
-                    'mt-3 grid gap-4',
-                    landscape ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'
+                    'mt-3 grid grid-cols-1 gap-4',
+                    threeAcross ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
                 )}
             >
                 {options.map((option) => {
@@ -153,30 +186,39 @@ const Picker = ({ group, username, onClose }) => {
                                 aria-checked={selected}
                                 disabled={isLoading}
                                 onClick={() => setChoice(option.id)}
-                                className='flex w-full flex-col gap-1.5 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-gold'
+                                className='group flex w-full items-start gap-3 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-gold sm:flex-col sm:gap-1.5'
                             >
-                                <img
-                                    src={option.src}
-                                    alt=''
+                                <CardHoverable
+                                    code={group.cardCode}
+                                    art={option.publicId}
+                                    overDialogs
+                                    touchDelay={300}
                                     className={classNames(
-                                        'w-full rounded-md object-cover ring-offset-2 ring-offset-overlay',
-                                        landscape ? 'aspect-419/304' : 'aspect-304/419',
-                                        selected
-                                            ? 'ring-2 ring-selected'
-                                            : 'opacity-85 hover:opacity-100'
+                                        'relative block shrink-0 sm:w-full',
+                                        landscape ? 'w-32' : 'w-24'
                                     )}
-                                />
-                                <span className='text-sm text-ink'>
-                                    {option.label}
-                                    {option.id === inUseId && (
-                                        <span className='text-gold'> · in use</span>
+                                >
+                                    <img
+                                        src={option.src}
+                                        alt=''
+                                        className={classNames(
+                                            'w-full rounded-md object-cover ring-offset-2 ring-offset-overlay transition-opacity duration-150',
+                                            landscape ? 'aspect-419/304' : 'aspect-304/419',
+                                            selected
+                                                ? 'ring-2 ring-selected'
+                                                : 'opacity-80 group-hover:opacity-100'
+                                        )}
+                                    />
+                                    {option.id === inUseId && <InUseMark />}
+                                </CardHoverable>
+                                <span className='flex min-w-0 flex-col gap-0.5'>
+                                    <span className='text-sm text-ink'>{option.label}</span>
+                                    {option.detail && (
+                                        <span className='text-xs text-ink-faint'>
+                                            {option.detail}
+                                        </span>
                                     )}
                                 </span>
-                                {option.detail && (
-                                    <span className='-mt-1 text-xs text-ink-faint'>
-                                        {option.detail}
-                                    </span>
-                                )}
                             </button>
                         </li>
                     );
@@ -194,7 +236,17 @@ const Vault = () => {
     const [picking, setPicking] = useState();
     const [redeeming, setRedeeming] = useState();
 
-    const groups = useMemo(() => groupByCard(owned), [owned]);
+    const { data: cards } = useGetCardsQuery({});
+    const groups = useMemo(
+        () =>
+            groupByCard(owned).map((group) => ({
+                ...group,
+                cardLabel: cardLabelOf(cards, group.cardCode) ?? group.cardName
+            })),
+        [owned, cards]
+    );
+    const picker = useModalState(picking);
+    const redeem = useModalState(redeeming);
     const factionOptions = useMemo(() => {
         const owned = new Set(groups.map((group) => group.faction));
         return FactionOptions.filter((option) => owned.has(option.value));
@@ -202,12 +254,13 @@ const Vault = () => {
     const shownFactions = factions.filter((faction) =>
         factionOptions.some((option) => option.value === faction)
     );
+    const searchText = search.trim().toLowerCase();
     const shown = groups.filter(
         (group) =>
             (shownFactions.length === 0 || shownFactions.includes(group.faction)) &&
-            (!search.trim() || group.cardName?.toLowerCase().includes(search.trim().toLowerCase()))
+            (!searchText || group.cardLabel?.toLowerCase().includes(searchText))
     );
-    const pickingGroup = picking && groups.find((group) => group.cardCode === picking);
+    const pickingGroup = picker.value && groups.find((group) => group.cardCode === picker.value);
     const pageCount = Math.max(1, Math.ceil(shown.length / TilesPerPage));
     const shownPage = Math.min(page, pageCount);
     const tiles = shown.slice((shownPage - 1) * TilesPerPage, shownPage * TilesPerPage);
@@ -248,6 +301,14 @@ const Vault = () => {
                         />
                     )}
                 </div>
+                <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint'>
+                    <span className='flex items-center gap-1.5'>
+                        <InUseMark className='' /> In use
+                    </span>
+                    <span className='flex items-center gap-1.5'>
+                        <CountMark count={2} className='' /> Alt arts for the card
+                    </span>
+                </p>
                 {shown.length === 0 ? (
                     <p className='py-6 text-center text-sm text-ink-dim'>No arts match.</p>
                 ) : (
@@ -301,14 +362,18 @@ const Vault = () => {
             </Frame>
             {pickingGroup && (
                 <Picker
+                    key={picker.key}
+                    isOpen={picker.isOpen}
                     group={pickingGroup}
                     username={username}
                     onClose={() => setPicking(undefined)}
                 />
             )}
-            {redeeming && (
+            {redeem.value && (
                 <RedeemDialog
-                    mode={redeeming}
+                    key={redeem.key}
+                    isOpen={redeem.isOpen}
+                    mode={redeem.value}
                     pending={pending}
                     username={username}
                     onLater={() => setRedeeming(undefined)}

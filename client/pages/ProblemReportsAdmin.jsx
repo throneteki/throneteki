@@ -22,6 +22,7 @@ import { useDebounced } from '../useDebounced';
 import { MaxDeleteCount } from '../../shared/problemReportLimits';
 import AdminPage from './AdminPage';
 import ProblemReportDetails from './ProblemReportDetails';
+import { useModalState } from '../useModalState';
 
 const PageSize = 20;
 
@@ -95,6 +96,7 @@ const ProblemReportsAdmin = () => {
     const [selectedId, setSelectedId] = useState(null);
     const [checked, setChecked] = useState(new Map());
     const [reportsToDelete, setReportsToDelete] = useState([]);
+    const deleteModal = useModalState(reportsToDelete, reportsToDelete.length > 0);
     const debouncedSearch = useDebounced(search.trim(), 300);
     const page = pageState.search === debouncedSearch ? pageState.page : 1;
     const setPage = useCallback(
@@ -350,14 +352,14 @@ const ProblemReportsAdmin = () => {
                 cancelLabel='Keep'
                 onOpenChange={(open) => !open && setReportsToDelete([])}
                 title={
-                    reportsToDelete.length === 1
+                    deleteModal.value.length === 1
                         ? 'Delete this problem report?'
-                        : `Delete these ${reportsToDelete.length} problem reports?`
+                        : `Delete these ${deleteModal.value.length} problem reports?`
                 }
                 message={
                     <div className='flex flex-col gap-2'>
                         <ul className='flex max-h-64 flex-col gap-1 overflow-y-auto text-sm'>
-                            {reportsToDelete.map((toDelete) => (
+                            {deleteModal.value.map((toDelete) => (
                                 <li key={toDelete.id}>
                                     <span className='text-ink'>{toDelete.reporter}</span>,{' '}
                                     {moment(toDelete.createdAt).local().format('D MMM, H:mm')}

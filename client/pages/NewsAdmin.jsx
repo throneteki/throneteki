@@ -17,6 +17,7 @@ import {
 } from '../redux/middleware/api';
 import { getMessageWithLinks } from '../util';
 import AdminPage from './AdminPage';
+import { useModalState } from '../useModalState';
 
 const errorMessage = (err, fallback) => err?.data?.message || err?.message || fallback;
 
@@ -30,6 +31,7 @@ const NewsAdmin = () => {
     const [text, setText] = useState('');
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
+    const deleteModal = useModalState(deleting);
     const editorRef = useRef();
 
     const stopEditing = () => {
@@ -186,7 +188,7 @@ const NewsAdmin = () => {
                 isOpen={!!deleting}
                 isDestructive
                 title='Delete this news item?'
-                message={deleting?.text}
+                message={deleteModal.value?.text}
                 okLabel='Delete'
                 cancelLabel='Keep it'
                 onOpenChange={(open) => !open && setDeleting(null)}

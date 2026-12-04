@@ -15,6 +15,7 @@ import {
 } from '../../redux/middleware/api';
 import { navigate } from '../../redux/reducers/navigation';
 import AdminPage from '../AdminPage';
+import { useModalState } from '../../useModalState';
 
 export const legalityLabel = (event, restrictedLists) => {
     if (event.legality === 'custom') {
@@ -66,6 +67,7 @@ const EventsAdmin = () => {
     const { data: restrictedLists } = useGetRestrictedListQuery();
     const [deleteEvent] = useDeleteEventMutation();
     const [deleting, setDeleting] = useState(null);
+    const deleteModal = useModalState(deleting);
     const [deletingId, setDeletingId] = useState();
 
     const onDelete = async (event) => {
@@ -166,7 +168,7 @@ const EventsAdmin = () => {
             <ConfirmDialog
                 isOpen={!!deleting}
                 isDestructive
-                title={`Delete ${deleting?.name ?? 'this event'}?`}
+                title={`Delete ${deleteModal.value?.name ?? 'this event'}?`}
                 message='Players will no longer be able to create games for it. This can’t be undone.'
                 okLabel='Delete'
                 cancelLabel='Keep it'

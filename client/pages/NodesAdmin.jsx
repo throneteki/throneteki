@@ -16,6 +16,7 @@ import PendingButton from '../Components/Site/PendingButton';
 import ConfirmDialog from '../Components/Site/ConfirmDialog';
 import AdminPage from './AdminPage';
 import { createMockNodes, isMockMode } from '../dev/mockData';
+import { useModalState } from '../useModalState';
 
 const Statuses = {
     active: { label: 'Active', dot: 'bg-success' },
@@ -44,6 +45,7 @@ const NodeAdmin = () => {
     const nodeStatus = mockNodes ?? liveNodeStatus;
     const isConnected = useSelector((state) => state.lobby.connected);
     const [restarting, setRestarting] = useState();
+    const restartModal = useModalState(restarting);
     const [waitingFor, setWaitingFor] = useState();
 
     useEffect(() => setWaitingFor(undefined), [liveNodeStatus, isConnected]);
@@ -161,10 +163,10 @@ const NodeAdmin = () => {
             <ConfirmDialog
                 isOpen={!!restarting}
                 isDestructive
-                title={restarting && `Restart ${restarting.name}?`}
+                title={restartModal.value && `Restart ${restartModal.value.name}?`}
                 message={
-                    restarting &&
-                    `Its ${restarting.numGames} ${restarting.numGames === 1 ? 'game ends' : 'games end'} straight away. To let games finish first, disable it and wait.`
+                    restartModal.value &&
+                    `Its ${restartModal.value.numGames} ${restartModal.value.numGames === 1 ? 'game ends' : 'games end'} straight away. To let games finish first, disable it and wait.`
                 }
                 okLabel='Restart'
                 onOpenChange={(open) => !open && setRestarting(undefined)}

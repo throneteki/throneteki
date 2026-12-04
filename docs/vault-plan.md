@@ -378,7 +378,7 @@ Mock-ups are on the shared page.
     - "Redeem a code" in the Vault opens the same pop-up with one code field.
 - **Empty state:** "No alt arts yet", with a line on how arts are given out.
 
-### Admin (`/admin/vault`)
+### Admin (`/admin/vaults`)
 
 The Admin menu entry is shown with either permission. The page has three tabs, and every field has
 its own input.
@@ -467,7 +467,7 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
       write to `altArts.imageDir`) and the `altArts.imageDir` config key in `config/default.json5`
 - [x] Image preview endpoint and its error messages (`server/altArtImages.js`)
 - [x] Admin API routes with permission middleware (`server/api/altArts.js`)
-- [x] `/admin/vault` Arts, Send and Tracking tabs, Admin menu entry, routes (`client/pages/VaultAdmin/`).
+- [x] `/admin/vaults` Arts, Send and Tracking tabs, Admin menu entry, routes (`client/pages/VaultAdmin/`).
       Menu items and routes now take a list of permissions, any one of which will do.
 - [x] Arts form: URL field disabled until a card is chosen; live preview in the card's orientation;
       error under the field; Draft / Active / Retired chips; title cards left out of the picker

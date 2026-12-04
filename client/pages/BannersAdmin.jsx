@@ -18,6 +18,7 @@ import {
 } from '../redux/middleware/api';
 import { bannerImageUrl } from '../util';
 import AdminPage from './AdminPage';
+import { useModalState } from '../useModalState';
 
 const StatusDots = {
     Live: 'bg-success',
@@ -133,6 +134,7 @@ const BannersAdmin = () => {
         useDeleteBannerMutation();
     const [editing, setEditing] = useState();
     const [deleting, setDeleting] = useState();
+    const deleteModal = useModalState(deleting);
     const [showFinished, setShowFinished] = useState(false);
     const editorRef = useRef();
 
@@ -245,7 +247,7 @@ const BannersAdmin = () => {
                 isOpen={!!deleting}
                 isDestructive
                 title='Delete this banner?'
-                message={deleting?.title}
+                message={deleteModal.value?.title}
                 okLabel='Delete'
                 cancelLabel='Keep it'
                 onOpenChange={(open) => !open && setDeleting(undefined)}
