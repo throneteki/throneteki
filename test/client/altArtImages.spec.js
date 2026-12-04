@@ -16,6 +16,13 @@ describe('alt art on the client', function () {
         expect(cardImageSrc('stark', 'xyz')).toBe('/img/alt-arts/xyz.png');
     });
 
+    it('should use an image address as it is, for previews of arts not saved yet', function () {
+        expect(cardImageSrc('01141', 'data:image/png;base64,AAAA')).toBe(
+            'data:image/png;base64,AAAA'
+        );
+        expect(cardImageSrc('01141', '/img/alt-arts/abc.png')).toBe('/img/alt-arts/abc.png');
+    });
+
     it('should show the hover again when only the art changes', function () {
         const owner = {};
         const seen = [];

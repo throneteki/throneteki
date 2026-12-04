@@ -477,6 +477,16 @@ describe('Postgres AltArtService', function () {
                 })
             );
             expect(await this.service.countGrants(null)).toBe(2);
+            expect(await this.service.getGrantTotals(null)).toEqual({
+                sent: 2,
+                redeemed: 0,
+                waiting: 2,
+                unusedCodes: 0,
+                revoked: 0
+            });
+            expect(await this.service.getGrantTotals(first._id)).toEqual(
+                expect.objectContaining({ sent: 1, waiting: 1 })
+            );
             expect(await this.service.countGrants(null, { username: 'raven' })).toBe(1);
         });
 

@@ -10,6 +10,7 @@ import RadioField from '../../Components/Site/RadioField';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
 import { artLabel, endOfDayIso, failureMessage } from '../../Components/Vault/vaultFormat';
 import { downloadBlob } from '../../util';
+import CardHoverable from '../../Components/Images/CardHoverable';
 import { ArtCard, ArtDetails } from '../../Components/Vault/RedeemDialog';
 import SearchPickerField from './SearchPickerField';
 import {
@@ -34,7 +35,7 @@ const NameList = ({ title, names, tone }) =>
             <p className={tone === 'danger' ? 'text-sm text-danger' : 'text-sm text-ink-dim'}>
                 {title} ({names.length})
             </p>
-            <p className='text-sm break-words text-ink'>{names.join(', ')}</p>
+            <p className='text-sm wrap-break-word text-ink'>{names.join(', ')}</p>
         </div>
     );
 
@@ -118,7 +119,9 @@ const CodesResult = ({ codes, art, onClose }) => {
 
 const ArtPreview = ({ art, className }) => (
     <figure className={className}>
-        <ArtCard art={art} className='max-lg:w-24' />
+        <CardHoverable code={art.cardCode} art={art.publicId} className='shrink-0'>
+            <ArtCard art={art} className='max-lg:w-24' />
+        </CardHoverable>
         <ArtDetails art={art} />
     </figure>
 );

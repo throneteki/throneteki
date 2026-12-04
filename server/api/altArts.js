@@ -477,6 +477,17 @@ export const init = function (server) {
     );
 
     server.get(
+        '/api/alt-art-grants/totals',
+        authenticate,
+        requireSender,
+        wrapAsync(async (req, res) => {
+            const artId = IdPattern.test(req.query.art ?? '') ? req.query.art : null;
+
+            res.send({ success: true, data: await altArtService.getGrantTotals(artId) });
+        })
+    );
+
+    server.get(
         '/api/alt-art-grants',
         authenticate,
         requireSender,

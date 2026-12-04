@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Button } from '@heroui/react';
+import { Button, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSearch } from '@fortawesome/free-solid-svg-icons';
+import { faFilter, faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import Dialog from '../../Components/Site/Dialog';
@@ -19,9 +19,9 @@ import {
     grantStatus
 } from '../../Components/Vault/vaultFormat';
 import {
+    useGetAltArtGrantTotalsQuery,
     useGetAltArtGrantsQuery,
     useGetAltArtOptionsQuery,
-    useGetAltArtQuery,
     useRevokeAltArtGrantMutation
 } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
@@ -108,7 +108,26 @@ const RevokeDialog = ({ grant, onClose }) => {
     );
 };
 
+const OneArtMark = () => {
+    const [isOpen, setIsOpen] = useState(false);
+
+    return (
+        <Tooltip delay={0} closeDelay={100} isOpen={isOpen} onOpenChange={setIsOpen}>
+            <Tooltip.Trigger
+                aria-label='Totals for the chosen art only'
+                className='self-center text-sm text-gold'
+                onPointerEnter={() => setIsOpen(true)}
+                onPointerLeave={() => setIsOpen(false)}
+            >
+                <FontAwesomeIcon icon={faFilter} />
+            </Tooltip.Trigger>
+            <Tooltip.Content showArrow>Totals for the chosen art only</Tooltip.Content>
+        </Tooltip>
+    );
+};
+
 const grantArt = (grant) => ({
+    cardCode: grant.cardCode,
     publicId: grant.publicId,
     cardType: grant.cardType,
     status: grant.artStatus
@@ -185,7 +204,7 @@ const TrackingTab = ({ canRevoke }) => {
     const [search, setSearch] = useState('');
     const [revoking, setRevoking] = useState();
     const username = useDebounced(search.trim(), 300);
-    const { currentData: art } = useGetAltArtQuery(artId, { skip: !artId });
+    const { currentData: totals } = useGetAltArtGrantTotalsQuery(artId ?? undefined);
     const filters = useMemo(
         () => ({ artId, statuses, methods, username }),
         [artId, statuses, methods, username]
@@ -289,14 +308,15 @@ const TrackingTab = ({ canRevoke }) => {
                     selectedKey={artId}
                     onSelectionChange={setArtId}
                 />
-                {art && (
+                {totals && (
                     <dl className='flex flex-wrap gap-x-6 gap-y-2'>
+                        {artId && <OneArtMark />}
                         {[
-                            ['sent', art.sent],
-                            ['redeemed', art.redeemed],
-                            ['waiting', art.waiting],
-                            ['unused codes', art.unusedCodes],
-                            ['revoked', art.revoked]
+                            ['sent', totals.sent],
+                            ['redeemed', totals.redeemed],
+                            ['waiting', totals.waiting],
+                            ['unused codes', totals.unusedCodes],
+                            ['revoked', totals.revoked]
                         ].map(([label, value]) => (
                             <div key={label} className='flex flex-col'>
                                 <dd className='text-xl tabular-nums text-ink'>{value}</dd>

@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSearch } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
+import CardHoverable from '../../Components/Images/CardHoverable';
 import ConfirmDialog from '../../Components/Site/ConfirmDialog';
 import Field from '../../Components/Site/Field';
 import ReactTable from '../../Components/Table/ReactTable';
@@ -32,17 +33,19 @@ const StatusOptions = [
 const DefaultStatuses = ['draft', 'active'];
 
 export const ArtThumb = ({ art, className }) => (
-    <img
-        src={`/img/alt-arts/${art.publicId}.png`}
-        alt=''
-        loading='lazy'
-        className={classNames(
-            'shrink-0 rounded border border-gold-hair object-cover',
-            isLandscape(art.cardType) ? 'aspect-419/304 w-20' : 'aspect-304/419 w-14',
-            art.status === 'retired' && 'opacity-60 grayscale',
-            className
-        )}
-    />
+    <CardHoverable code={art.cardCode} art={art.publicId} className='shrink-0'>
+        <img
+            src={`/img/alt-arts/${art.publicId}.png`}
+            alt=''
+            loading='lazy'
+            className={classNames(
+                'rounded border border-gold-hair object-cover',
+                isLandscape(art.cardType) ? 'aspect-419/304 w-20' : 'aspect-304/419 w-14',
+                art.status === 'retired' && 'opacity-60 grayscale',
+                className
+            )}
+        />
+    </CardHoverable>
 );
 
 const ArtTitle = ({ art }) => (
@@ -208,7 +211,7 @@ const ArtsTab = ({ editing, onEdit, onSend }) => {
         const art = row.original;
 
         return (
-            <div className='flex gap-3 py-3'>
+            <div className='flex items-start gap-3 py-3'>
                 <ArtThumb art={art} />
                 <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
                     <div>

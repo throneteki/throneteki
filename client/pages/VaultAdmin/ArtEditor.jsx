@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { Button, Spinner } from '@heroui/react';
 import { toast } from 'react-toastify';
 
+import CardHoverable from '../../Components/Images/CardHoverable';
 import Field, { TextAreaField } from '../../Components/Site/Field';
 import Group from '../../Components/Site/Group';
 import RadioField from '../../Components/Site/RadioField';
@@ -276,11 +277,13 @@ const ArtEditor = ({ art, onDone }) => {
                         <div className='flex flex-wrap items-start justify-center gap-4'>
                             <CardFrame landscape={landscape} label='Original'>
                                 {fields.cardCode ? (
-                                    <img
-                                        src={cardImageSrc(fields.cardCode)}
-                                        alt=''
-                                        className='size-full object-cover'
-                                    />
+                                    <CardHoverable code={fields.cardCode} className='size-full'>
+                                        <img
+                                            src={cardImageSrc(fields.cardCode)}
+                                            alt=''
+                                            className='size-full object-cover'
+                                        />
+                                    </CardHoverable>
                                 ) : (
                                     <span className='px-2 text-center text-xs text-ink-faint'>
                                         Choose a card
@@ -292,11 +295,17 @@ const ArtEditor = ({ art, onDone }) => {
                                     <Spinner color='current' size='sm' />
                                 )}
                                 {preview.state === 'ready' && (
-                                    <img
-                                        src={preview.image}
-                                        alt=''
-                                        className='size-full object-cover'
-                                    />
+                                    <CardHoverable
+                                        code={fields.cardCode}
+                                        art={preview.image}
+                                        className='size-full'
+                                    >
+                                        <img
+                                            src={preview.image}
+                                            alt=''
+                                            className='size-full object-cover'
+                                        />
+                                    </CardHoverable>
                                 )}
                                 {preview.state === 'error' && (
                                     <span className='px-2 text-center text-xs text-danger'>

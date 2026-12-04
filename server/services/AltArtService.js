@@ -494,6 +494,20 @@ class AltArtService extends EventEmitter {
         return rows[0].total;
     }
 
+    async getGrantTotals(artId) {
+        const rows = await this.db.query(
+            `SELECT count(*)::int AS "sent",
+                count(*) FILTER (WHERE status = 'redeemed')::int AS "redeemed",
+                count(*) FILTER (WHERE status = 'pending' AND user_id IS NOT NULL)::int AS "waiting",
+                count(*) FILTER (WHERE status = 'pending' AND user_id IS NULL)::int AS "unusedCodes",
+                count(*) FILTER (WHERE status = 'revoked')::int AS "revoked"
+            FROM alt_art_grants WHERE $1::bigint IS NULL OR alt_art_id = $1`,
+            [artId ?? null]
+        );
+
+        return rows[0];
+    }
+
     async revokeGrant(grantId, reason, actorId) {
         if (typeof reason !== 'string' || reason.trim().length === 0) {
             throw new AltArtError('A reason is needed to revoke an art');

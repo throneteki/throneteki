@@ -526,6 +526,10 @@ export const apiSlice = createApi({
             }),
             providesTags: [TagTypes.AltArtGrant]
         }),
+        getAltArtGrantTotals: builder.query({
+            query: (artId) => ({ url: '/alt-art-grants/totals', params: { art: artId } }),
+            providesTags: [TagTypes.AltArtGrant]
+        }),
         revokeAltArtGrant: builder.mutation({
             query: ({ id, reason }) => ({
                 url: `/alt-art-grants/${id}/revoke`,
@@ -818,6 +822,7 @@ export const {
     useSendAltArtMutation,
     useGenerateAltArtCodesMutation,
     useGetAltArtGrantsQuery,
+    useGetAltArtGrantTotalsQuery,
     useRevokeAltArtGrantMutation,
     useGetVaultQuery,
     useRedeemAltArtGrantMutation,
