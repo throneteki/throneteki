@@ -29,30 +29,44 @@ const AccountList = ({ artId, accounts, onChange }) => {
         const skipped = [];
         const fresh = [];
 
-        for (const name of entered) {
+        const order = (name) =>
+            entered.findIndex((item) => item.toLowerCase() === name.toLowerCase());
+
+        entered.forEach((name, index) => {
             const key = name.toLowerCase();
             if (seen.has(key)) {
-                skipped.push({ name, reason: 'Entered more than once' });
+                skipped.push({ name, reason: 'Entered more than once', index });
             } else if (listed.has(key)) {
-                skipped.push({ name, reason: 'Already in the list' });
+                skipped.push({ name, reason: 'Already in the list', index });
             } else {
                 fresh.push(name);
             }
 
             seen.add(key);
-        }
+        });
 
         let found = [];
         if (fresh.length > 0) {
             const result = await check({ id: artId, usernames: fresh }).unwrap();
             found = result.found;
             skipped.push(
-                ...result.notFound.map((name) => ({ name, reason: 'No account found' })),
-                ...result.alreadyHave.map((name) => ({ name, reason: 'Already has this art' }))
+                ...result.notFound.map((name) => ({
+                    name,
+                    reason: 'No account found',
+                    index: order(name)
+                })),
+                ...result.alreadyHave.map((name) => ({
+                    name,
+                    reason: 'Already has this art',
+                    index: order(name)
+                }))
             );
         }
 
-        return { found, skipped };
+        return {
+            found: [...found].sort((a, b) => order(a.username) - order(b.username)),
+            skipped: skipped.sort((a, b) => a.index - b.index)
+        };
     };
 
     const add = async () => {
