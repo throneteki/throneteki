@@ -88,6 +88,9 @@ Players can't upload art, and an art can never move to another account.
 | 2026-12-04 | No art name. The **Occasion** (was For) names an art to players, with an optional description under it. Folded into the one Vault migration, so a live site runs a single migration.                                              |
 | 2026-12-04 | Choosing an art in the Vault picker needs Save; Cancel leaves the art in use unchanged.                                                                                                                                           |
 | 2026-12-04 | Retired arts are the archive: the Arts list hides them unless the Retired filter is chosen. There is no separate archive step.                                                                                                    |
+| 2026-12-05 | Sending to accounts, and looking up usernames, needs `canManageUsers` on top of a Vault permission, in the API as well as the page. A sender without it can still generate codes.                                                 |
+| 2026-12-05 | `/vault?mock=1` stays for design review, but only in development builds (`import.meta.env.DEV`).                                                                                                                                  |
+| 2026-12-05 | One pull request for the whole `feature/vault` branch. It is not opened until the end-to-end check below has been run by hand. Helm templates are listed in it as unchecked.                                                      |
 | 2026-12-03 | Grants keep an explicit `status` column (`pending`, `redeemed`, `expired`, `revoked`), so unique rules and the Tracking filters can use it.                                                                                       |
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.            |
 
@@ -258,13 +261,14 @@ How each kind of row looks:
 
 ## Permissions
 
-| Action                                | `canManageAltArts` | `canSendAltArts` | Player      |
-| ------------------------------------- | ------------------ | ---------------- | ----------- |
-| Create, edit, activate or retire arts | ✓                  |                  |             |
-| Send to accounts, generate codes      | ✓                  | ✓                |             |
-| View tracking                         | ✓                  | ✓                |             |
-| Revoke                                | ✓                  |                  |             |
-| Redeem, choose arts                   |                    |                  | own account |
+| Action                                | `canManageAltArts`         | `canSendAltArts`           | Player      |
+| ------------------------------------- | -------------------------- | -------------------------- | ----------- |
+| Create, edit, activate or retire arts | ✓                          |                            |             |
+| Generate codes                        | ✓                          | ✓                          |             |
+| Send to accounts, look up usernames   | needs `canManageUsers` too | needs `canManageUsers` too |             |
+| View tracking                         | ✓                          | ✓                          |             |
+| Revoke, or delete an unused code      | ✓                          |                            |             |
+| Redeem, choose arts                   |                            |                            | own account |
 
 Checked on every route with middleware like `requireBannerManager` in
 [banners.js](../server/api/banners.js). The client hides what the user can't do, but the server is
@@ -275,24 +279,25 @@ the gate.
 New `server/api/altArts.js`, registered in `server/api/index.js`. Handlers use `wrapAsync`, and
 reply `{ success, data | message }`.
 
-| Method and path                                    | Who    | Does                                                     |
-| -------------------------------------------------- | ------ | -------------------------------------------------------- |
-| `GET /api/alt-arts`                                | send   | A page of 20 arts with counts; status filter and search  |
-| `GET /api/alt-arts/options`                        | send   | Every art (or only active ones), for the art pickers     |
-| `GET /api/alt-arts/:id`                            | send   | One art with its counts                                  |
-| `POST /api/alt-arts/image-preview`                 | manage | Fetch and check an image URL; return the preview         |
-| `POST /api/alt-arts`                               | manage | Create a draft: card, URL, occasion, description, artist |
-| `PUT /api/alt-arts/:id`                            | manage | Edit details; re-fetch the image if the URL changed      |
-| `POST /api/alt-arts/:id/activate` / `retire`       | manage | Change status                                            |
-| `POST /api/alt-arts/:id/grants/preview`            | send   | Sort usernames into found, not found, already has it     |
-| `POST /api/alt-arts/:id/grants`                    | send   | Send to accounts, with optional expiry and note          |
-| `POST /api/alt-arts/:id/codes`                     | send   | Generate codes; returns them once                        |
-| `GET /api/alt-arts/:id/grants`                     | send   | Tracking list with status and method filters             |
-| `POST /api/alt-art-grants/:id/revoke`              | manage | Revoke with a reason                                     |
-| `GET /api/account/:username/alt-arts`              | owner  | The player's owned and waiting arts                      |
-| `POST /api/account/:username/alt-arts/:id/redeem`  | owner  | Redeem a direct grant                                    |
-| `POST /api/account/:username/alt-arts/redeem-code` | owner  | Redeem a code (rate-limited)                             |
-| `PUT /api/account/:username/alt-arts/in-use`       | owner  | `{ cardCode, grantId \| null }`; null means the original |
+| Method and path                                    | Who                     | Does                                                     |
+| -------------------------------------------------- | ----------------------- | -------------------------------------------------------- |
+| `GET /api/alt-arts`                                | send                    | A page of 20 arts with counts; status filter and search  |
+| `GET /api/alt-arts/options`                        | send                    | Every art (or only active ones), for the art pickers     |
+| `GET /api/alt-arts/:id`                            | send                    | One art with its counts                                  |
+| `POST /api/alt-arts/image-preview`                 | manage                  | Fetch and check an image URL; return the preview         |
+| `POST /api/alt-arts`                               | manage                  | Create a draft: card, URL, occasion, description, artist |
+| `PUT /api/alt-arts/:id`                            | manage                  | Edit details; re-fetch the image if the URL changed      |
+| `POST /api/alt-arts/:id/activate` / `retire`       | manage                  | Change status                                            |
+| `POST /api/alt-arts/:id/grants/preview`            | send + `canManageUsers` | Sort usernames into found, not found, already has it     |
+| `POST /api/alt-arts/:id/grants`                    | send + `canManageUsers` | Send to accounts, with optional expiry and note          |
+| `POST /api/alt-arts/:id/codes`                     | send                    | Generate codes; returns them once                        |
+| `GET /api/alt-arts/:id/grants`                     | send                    | Tracking list with status and method filters             |
+| `POST /api/alt-art-grants/:id/revoke`              | manage                  | Revoke with a reason                                     |
+| `DELETE /api/alt-art-grants/:id`                   | manage                  | Delete a code nobody has used                            |
+| `GET /api/account/:username/alt-arts`              | owner                   | The player's owned and waiting arts                      |
+| `POST /api/account/:username/alt-arts/:id/redeem`  | owner                   | Redeem a direct grant                                    |
+| `POST /api/account/:username/alt-arts/redeem-code` | owner                   | Redeem a code (rate-limited)                             |
+| `PUT /api/account/:username/alt-arts/in-use`       | owner                   | `{ cardCode, grantId \| null }`; null means the original |
 
 Owner routes check that the logged-in user is the one in the path. Redeeming also needs a verified
 email.
@@ -432,7 +437,7 @@ Routes in [routes.jsx](../client/routes.jsx) with `permission`. RTK Query endpoi
 
 ## Phases
 
-The work is on the `feature/vault` branch. Whether each phase gets its own pull request is still to be decided.
+The work is on the `feature/vault` branch, as one pull request.
 
 ### Phase 1: Foundations
 
@@ -490,8 +495,8 @@ The work is on the `feature/vault` branch. Whether each phase gets its own pull 
 - [x] Badges on the profile menu and avatar (the in-game navbar reuses the same profile menu)
 - [x] Specs: the email (escaping, verified players only, recording sends) and the lobby notice
       (`test/server/services/AltArtEmail.spec.js`). The failure reasons are covered by the DB
-      specs. **Gap:** there are no route-level specs for the limiter and the single failure
-      message, as the repo has no HTTP test harness; both are thin wrappers over tested parts.
+      specs. The limiter, the single failure message and the account-send gate are covered by route specs
+      (`test/server/api/altArtsRoutes.spec.js`).
 
 ### Phase 4: Display
 

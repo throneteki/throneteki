@@ -39,6 +39,7 @@ const authenticate = passport.authenticate('jwt', { session: false });
 
 export const canManage = (user) => !!user?.permissions?.canManageAltArts;
 export const canSend = (user) => canManage(user) || !!user?.permissions?.canSendAltArts;
+export const canAddAccounts = (user) => canSend(user) && !!user?.permissions?.canManageUsers;
 
 function requirePermission(check) {
     return (req, res, next) => {
@@ -52,6 +53,7 @@ function requirePermission(check) {
 
 const requireManager = requirePermission(canManage);
 const requireSender = requirePermission(canSend);
+const requireAccountSender = requirePermission(canAddAccounts);
 
 function requireId(req, res, next) {
     if (!IdPattern.test(req.params.id)) {
@@ -373,7 +375,7 @@ export const init = function (server) {
     server.post(
         '/api/alt-arts/:id/grants/preview',
         authenticate,
-        requireSender,
+        requireAccountSender,
         requireId,
         wrapAsync(async (req, res) => {
             try {
@@ -403,7 +405,7 @@ export const init = function (server) {
     server.post(
         '/api/alt-arts/:id/grants',
         authenticate,
-        requireSender,
+        requireAccountSender,
         requireId,
         wrapAsync(async (req, res) => {
             const { expiresAt, error } = readExpiry(req.body.expiresAt);
