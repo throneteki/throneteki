@@ -51,3 +51,37 @@ describe('Milkwater Crossing', function () {
         });
     });
 });
+
+describe('Milkwater Crossing and "no attachments except" characters', function () {
+    beforeEach(function () {
+        this.setupTest({
+            phase: 'plot',
+            player1: {
+                gold: 5,
+                hand: ['The Seven-Pointed Star'],
+                inPlay: ['Milkwater Crossing (WAID)', 'Ser Dontos Hollard']
+            }
+        });
+        this.player1.clickPrompt('Pass');
+        this.player1.selectPlot('Filler Plot');
+        this.player2.selectPlot('Filler Plot');
+        this.selectFirstPlayer(this.player1);
+        this.player1.clickPrompt('Pass');
+        this.player1.triggerAbility(this.milkwaterCrossing);
+    });
+
+    it('lets them take other attachments until the phase ends', function () {
+        this.player1.clickCard(this.theSevenPointedStar);
+
+        expect(this.player1).toBeAbleToSelect(this.serDontosHollard);
+
+        this.player1.clickCard(this.serDontosHollard);
+
+        expect(this.serDontosHollard.attachments).toContain(this.theSevenPointedStar);
+
+        this.completeMarshalPhase();
+
+        expect(this.theSevenPointedStar.location).toBe('discard pile');
+        expect(this.player1).isReadyToTakeAction();
+    });
+});

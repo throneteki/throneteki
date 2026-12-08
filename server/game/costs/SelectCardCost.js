@@ -32,6 +32,7 @@ class SelectCardCost {
             context: context,
             selector: this.selector,
             source: context.source,
+            cancelButton: !this.proceedOnCancel,
             onSelect: (player, cards) => {
                 context.addCost(this.action.name, cards);
                 result.value = true;

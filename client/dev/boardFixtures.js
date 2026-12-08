@@ -507,6 +507,30 @@ const plotSelection = () => {
     return state;
 };
 
+const choosingFromTheirPlots = (options) => {
+    const state = midGameTable(options);
+    const them = state.players[opponentOf(state)];
+    them.cardPiles.plotDeck = plotCodes.map((code, index) => ({
+        ...them.cardPiles.plotDeck[index % them.cardPiles.plotDeck.length],
+        uuid: `their-plot-${code}`,
+        code,
+        name: cardData[code].name,
+        facedown: false,
+        selectable: true
+    }));
+    Object.assign(
+        state.players[fixtureUsername],
+        promptState({
+            isActivePrompt: true,
+            selectCard: true,
+            promptTitle: 'The Crow is a Tricksy Bird',
+            menuTitle: 'Select a plot',
+            buttons: [{ text: 'Done', arg: 'done', promptId: 'p1', disabled: true }]
+        })
+    );
+    return state;
+};
+
 const choosingFromDiscard = (options) => {
     const state = midGameTable(options);
     const me = state.players[fixtureUsername];
@@ -940,6 +964,7 @@ export const boardFixtures = {
     select: { label: 'Choose on the board', build: choosingOnBoard },
     hand: { label: 'Choose from your hand', build: choosingFromHand },
     theirHand: { label: 'Choose from their hand', build: choosingFromTheirHand },
+    theirPlots: { label: 'Choose from their plots', build: choosingFromTheirPlots },
     discard: { label: 'Choose from your discard', build: choosingFromDiscard },
     search: { label: 'Search your deck', build: searchingDeck },
     choices: { label: 'Many buttons', build: manyChoices },

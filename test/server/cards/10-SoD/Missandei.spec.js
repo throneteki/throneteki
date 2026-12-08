@@ -59,3 +59,38 @@ describe('Missandei', function () {
         });
     });
 });
+
+describe('Missandei when two copies are discarded at once', function () {
+    beforeEach(function () {
+        this.setupTest({
+            phase: 'challenge',
+            player1: {
+                faction: 'targaryen',
+                hand: ['Qotho (HoT)', 'Missandei', 'Missandei']
+            }
+        });
+        [this.firstMissandei, this.secondMissandei] = this.player1.filterCardsByName(
+            'Missandei',
+            'hand'
+        );
+        this.player1.clickCard(this.qotho);
+        this.player1.clickCard(this.firstMissandei);
+        this.player1.clickCard(this.secondMissandei);
+        this.player1.clickPrompt('Done');
+    });
+
+    it('puts the second into play as a duplicate on the first', function () {
+        this.player1.triggerAbility(this.firstMissandei);
+        this.player1.triggerAbility(this.secondMissandei);
+
+        const inPlay = [this.firstMissandei, this.secondMissandei].filter(
+            (card) => card.location === 'play area'
+        );
+        expect(inPlay.length).toBe(1);
+        expect(inPlay[0].dupes).toContain(
+            inPlay[0] === this.firstMissandei ? this.secondMissandei : this.firstMissandei
+        );
+        expect(this.qotho.location).toBe('play area');
+        expect(this.player1).isReadyToTakeAction();
+    });
+});

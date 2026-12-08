@@ -2,6 +2,7 @@ import GameAction from './GameAction.js';
 import MoveCardEventGenerator from './MoveCardEventGenerator.js';
 import Message from '../Message.js';
 import AttachmentPrompt from '../gamesteps/attachmentprompt.js';
+import PlaceAsDuplicate from './PlaceAsDuplicate.js';
 
 class PutIntoPlay extends GameAction {
     constructor() {
@@ -110,6 +111,26 @@ class PutIntoPlay extends GameAction {
             player,
             playingType
         });
+
+        if (playingType !== 'setup' && card.isUnique()) {
+            // Another copy put into play at the same time (two Missandeis discarded together) may
+            // have entered first, and then this one becomes its duplicate (Rules Reference: Unique
+            // Cards).
+            const entersPlay = entersPlayEvent.handler;
+            entersPlayEvent.replaceHandler((event) => {
+                const copy = player.getDuplicateInPlay(event.card);
+                if (!copy) {
+                    entersPlay(event);
+                    return;
+                }
+
+                event.cancel();
+                player.game.resolveGameAction(PlaceAsDuplicate, {
+                    card: event.card,
+                    parent: copy
+                });
+            });
+        }
 
         return this.atomic(entersPlayEvent, ...additionalEvents);
     }

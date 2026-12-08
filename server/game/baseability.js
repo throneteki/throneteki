@@ -233,9 +233,38 @@ class BaseAbility {
         }
 
         context.payingPlayer = this.payingPlayer(context);
-        return this.executeWithTemporaryContext(context, 'cost', () =>
-            this.cost.every((cost) => cost.canPay(context))
+        return this.executeWithTemporaryContext(
+            context,
+            'cost',
+            () => this.cost.every((cost) => cost.canPay(context)) && this.canPayTotalGold(context)
         );
+    }
+
+    canPayTotalGold(context) {
+        const goldCosts = this.cost
+            .map((cost) => cost.getGoldAmount?.(context))
+            .filter((goldCost) => goldCost && goldCost.amount > 0);
+        const players = new Set(goldCosts.map((goldCost) => goldCost.player));
+
+        for (const player of players) {
+            const playerCosts = goldCosts.filter((goldCost) => goldCost.player === player);
+            if (playerCosts.length < 2) {
+                continue;
+            }
+
+            const sources = new Set(
+                playerCosts.flatMap((goldCost) =>
+                    player.getSpendableGoldSources(goldCost.spendParams)
+                )
+            );
+            const available = [...sources].reduce((sum, source) => sum + source.gold, 0);
+            const required = playerCosts.reduce((sum, goldCost) => sum + goldCost.amount, 0);
+            if (available < required) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // The same card can't pay the same costs again in a sequence nested inside paying them, which
