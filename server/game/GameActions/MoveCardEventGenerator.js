@@ -20,15 +20,17 @@ class MoveCardEventGenerator {
             // Removing attachments and duplicates is a consequence of leaving play, not an
             // effect, so it can't be saved.
             for (const attachment of event.card.attachments || []) {
-                event.thenAttachEvent(
-                    this.createRemoveAttachmentEvent(attachment, { allowSave: false })
-                );
+                const removeEvent = this.createRemoveAttachmentEvent(attachment, {
+                    allowSave: false
+                });
+                removeEvent.leftPlayWithParent = attachment;
+                event.thenAttachEvent(removeEvent);
             }
 
             for (const dupe of event.card.dupes || []) {
-                event.thenAttachEvent(
-                    this.createDiscardCardEvent({ card: dupe, allowSave: false })
-                );
+                const discardEvent = this.createDiscardCardEvent({ card: dupe, allowSave: false });
+                discardEvent.leftPlayWithParent = dupe;
+                event.thenAttachEvent(discardEvent);
             }
         });
     }

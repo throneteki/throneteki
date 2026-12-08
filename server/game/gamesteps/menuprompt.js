@@ -69,7 +69,13 @@ class MenuPrompt extends UiPrompt {
         }
 
         const methodButton = this.getButton(method, arg);
-        if (!this.context[method] || (this.properties.activePrompt.buttons && !methodButton)) {
+        const controlMethod = (this.properties.activePrompt.controls || []).some(
+            (control) => control.method === method
+        );
+        if (
+            !this.context[method] ||
+            (this.properties.activePrompt.buttons && !methodButton && !controlMethod)
+        ) {
             return false;
         }
 

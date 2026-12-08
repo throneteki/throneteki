@@ -19,7 +19,6 @@ class Littlefinger extends DrawCard {
                 '{player} uses {source} to have each player choose and reveal 1 card from their hand or shadows area',
             target: {
                 choosingPlayer: 'each',
-                ifAble: true,
                 activePromptTitle: 'Select a card',
                 cardCondition: (card, context) =>
                     ['hand', 'shadows'].includes(card.location) &&

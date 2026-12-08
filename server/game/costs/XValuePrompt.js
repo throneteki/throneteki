@@ -2,12 +2,13 @@ import range from 'lodash.range';
 import BaseStep from '../gamesteps/basestep.js';
 
 class XValuePrompt extends BaseStep {
-    constructor(min, max, context) {
+    constructor(min, max, context, result) {
         super();
 
         this.min = min;
         this.max = max;
         this.context = context;
+        this.result = result;
     }
 
     continue() {
@@ -23,6 +24,9 @@ class XValuePrompt extends BaseStep {
         this.context.game.promptWithMenu(this.context.player, this, {
             activePrompt: {
                 menuTitle: 'Select value of X',
+                ...(this.result && {
+                    buttons: [{ text: 'Cancel', method: 'cancelCost', cancel: true }]
+                }),
                 controls: [
                     {
                         type: 'select-from-values',
@@ -49,6 +53,12 @@ class XValuePrompt extends BaseStep {
         }
 
         this.context.xValue = xValue;
+
+        return true;
+    }
+
+    cancelCost() {
+        this.result.value = false;
 
         return true;
     }

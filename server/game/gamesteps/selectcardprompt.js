@@ -44,6 +44,8 @@ import CardSelector from '../CardSelector.js';
  *                      cancel.
  * cancelsWhenEmpty   - when true, Done with nothing selected cancels rather than
  *                      choosing nothing, so the button reads Cancel then.
+ * cancelButton       - when true, a Cancel button is shown while cards are
+ *                      selected, so the prompt can be cancelled part way through.
  * emptyDoneButton    - properties that replace the done button's while nothing is
  *                      selected, such as a different text, or a function that
  *                      returns them.
@@ -167,9 +169,15 @@ class SelectCardPrompt extends UiPrompt {
             return this.properties.additionalButtons;
         }
 
-        return this.properties.doneButtonFirst
+        const buttons = this.properties.doneButtonFirst
             ? [this.getDoneButton(), ...this.properties.additionalButtons]
             : this.properties.additionalButtons.concat([this.getDoneButton()]);
+
+        if (this.properties.cancelButton && this.selectedCards.length > 0 && this.canCancel()) {
+            buttons.push({ text: 'Cancel', arg: 'cancel', cancel: true });
+        }
+
+        return buttons;
     }
 
     canCancel() {
@@ -321,6 +329,14 @@ class SelectCardPrompt extends UiPrompt {
     onMenuCommand(player, arg) {
         if (player !== this.choosingPlayer) {
             return false;
+        }
+
+        if (arg === 'cancel' && this.properties.cancelButton) {
+            if (this.selectedCards.length > 0 && this.canCancel()) {
+                this.properties.onCancel(player);
+                this.complete();
+            }
+            return;
         }
 
         if (arg !== 'done') {
