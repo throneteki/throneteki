@@ -9,6 +9,7 @@ class ThePointyEnd extends PlotCard {
     setupCardAbilities() {
         this.whenRevealed({
             target: {
+                referential: true,
                 cardCondition: (card) =>
                     card.location === 'play area' && card.getType() === 'character'
             },
@@ -27,7 +28,8 @@ class ThePointyEnd extends PlotCard {
                         ...context.target.dupes.map((card) => GameActions.discardCard({ card })),
                         GameActions.discardPower({
                             card: context.target,
-                            amount: context.target.getPower()
+                            amount: context.target.getPower(),
+                            ignoreImmunity: true
                         })
                     ])
                 }

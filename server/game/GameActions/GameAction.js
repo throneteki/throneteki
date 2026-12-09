@@ -45,8 +45,13 @@ class GameAction {
      * @param {*} props
      */
     isImmune(props) {
-        let { card, context } = props;
-        return !!card && !card.allowGameAction(this.name, context);
+        let { card, context, ignoreImmunity } = props;
+        if (!card) {
+            return false;
+        }
+        return ignoreImmunity
+            ? !card.allowGameAction(this.name, context, { ignoreImmunity })
+            : !card.allowGameAction(this.name, context);
     }
 
     /**

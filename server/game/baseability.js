@@ -82,7 +82,13 @@ class BaseAbility {
         this.targetGameActions = [];
 
         return definitions.map(([name, targetProperties]) => {
-            let { gameAction, ...rest } = targetProperties;
+            let { gameAction, referential, ...rest } = targetProperties;
+            if (referential) {
+                if (gameAction && typeof gameAction === 'object') {
+                    throw new Error('A referential target cannot have its own game action');
+                }
+                return AbilityTarget.create(name, { ...rest, referential });
+            }
             // When each player chooses, the ability's game action depends on every choice, so
             // one player's choice alone cannot rule a card out.
             let filterAction =
