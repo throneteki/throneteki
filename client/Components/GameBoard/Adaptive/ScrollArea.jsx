@@ -170,6 +170,78 @@ const useScrollEdges = (ref, axis, contentRef) => {
     return more;
 };
 
+// The native scrollbar stays hidden because on Windows it would take room from the board
+const SidewaysThumb = ({ areaRef, contentRef }) => {
+    const [thumb, setThumb] = useState(null);
+    const drag = useRef(null);
+    useLayoutEffect(() => {
+        const area = areaRef.current;
+        if (!area) {
+            return;
+        }
+        const measure = () => {
+            const { scrollLeft, scrollWidth, clientWidth } = area;
+            const next =
+                scrollWidth > clientWidth + edge
+                    ? { left: scrollLeft / scrollWidth, width: clientWidth / scrollWidth }
+                    : null;
+            setThumb((current) =>
+                current?.left === next?.left && current?.width === next?.width ? current : next
+            );
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(area);
+        if (contentRef.current) {
+            observer.observe(contentRef.current);
+        }
+        area.addEventListener('scroll', measure, { passive: true });
+        return () => {
+            observer.disconnect();
+            area.removeEventListener('scroll', measure);
+        };
+    }, [areaRef, contentRef]);
+
+    if (!thumb) {
+        return null;
+    }
+
+    const onPointerDown = (event) => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { x: event.clientX, scrollLeft: areaRef.current.scrollLeft };
+    };
+    const onPointerMove = (event) => {
+        const area = areaRef.current;
+        if (!drag.current || !area) {
+            return;
+        }
+        area.scrollLeft =
+            drag.current.scrollLeft +
+            ((event.clientX - drag.current.x) * area.scrollWidth) / area.clientWidth;
+    };
+    const onPointerUp = () => {
+        drag.current = null;
+    };
+
+    return (
+        <div
+            aria-hidden
+            className='pointer-events-none absolute inset-x-0 z-241 hidden h-2 pointer-fine:block'
+            style={{ bottom: 'var(--board-hint-bottom, 0px)' }}
+        >
+            <div
+                className='pointer-events-auto absolute inset-y-0.5 cursor-grab rounded-full bg-gold-line transition-colors hover:bg-gold active:cursor-grabbing'
+                style={{ left: `${thumb.left * 100}%`, width: `${thumb.width * 100}%` }}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+            />
+        </div>
+    );
+};
+
 const ScrollArea = ({ anchor = 'start', axis = 'y', className, contentClassName, children }) => {
     const ref = useRef(null);
     const contentRef = useRef(null);
@@ -246,14 +318,11 @@ const ScrollArea = ({ anchor = 'start', axis = 'y', className, contentClassName,
                 data-clips=''
                 // Scroll stops at its ends only along the axes it scrolls, so a swipe the other way carries on to the
                 // area around it (the board scrolling sideways around a play area that scrolls up and down)
-                className={classNames(
-                    'h-full w-full [scrollbar-width:none] pointer-fine:[scrollbar-color:var(--color-gold-line)_transparent] pointer-fine:[scrollbar-width:thin]',
-                    {
-                        'overflow-x-auto overflow-y-hidden overscroll-x-contain': axis === 'x',
-                        'overflow-y-auto overflow-x-hidden overscroll-y-contain': axis === 'y',
-                        'overflow-auto overscroll-contain': axis === 'both'
-                    }
-                )}
+                className={classNames('h-full w-full [scrollbar-width:none]', {
+                    'overflow-x-auto overflow-y-hidden overscroll-x-contain': axis === 'x',
+                    'overflow-y-auto overflow-x-hidden overscroll-y-contain': axis === 'y',
+                    'overflow-auto overscroll-contain': axis === 'both'
+                })}
             >
                 <div
                     ref={contentRef}
@@ -270,6 +339,7 @@ const ScrollArea = ({ anchor = 'start', axis = 'y', className, contentClassName,
                     {children}
                 </div>
             </div>
+            {axis !== 'y' && <SidewaysThumb areaRef={ref} contentRef={contentRef} />}
             {['x', 'y'].map((along) =>
                 ['start', 'end'].map((end) => (
                     <MoreHint
