@@ -144,7 +144,8 @@ chooses targets, then raises `onCardAbilityInitiated`, which is where cancels in
 - **Limits** are counted per player (Rules Reference: Limits and Maxima). A use recorded without a
   player counts for everyone. "At the end of the phase" (after `onPhaseEnded`) is not in any
   phase, so per phase limits and maximums neither apply there nor count uses made there (community
-  ruling, istaril on the FFG forum, 24 Nov 2016).
+  ruling, istaril on the FFG forum, 24 Nov 2016). The same goes for the end of the round, after
+  taxation ends. Interrupts to `onPhaseEnded` resolve before the phase ends, so they still count.
 - **"You" and "an opponent"** mean the player who initiated the ability, not the controller of
   its card (FAQ 2.7). Cancels of "an opponent's" ability compare the initiating player.
 - **Claim events.** A kill or discard made to satisfy claim has `isClaim` and `claimWinner`. Claim
