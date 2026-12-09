@@ -52,3 +52,32 @@ describe('The Pointy End', function () {
         expect(this.player1).isReadyToTakeAction();
     });
 });
+
+describe('The Pointy End against a character immune to plot effects', function () {
+    beforeEach(function () {
+        this.setupTest({
+            phase: 'plot',
+            player1: { plotDeck: ['The Pointy End (FH)'] },
+            player2: {
+                inPlay: [
+                    'Maester Luwin',
+                    { card: 'Bran Stark (Core)', power: 2, attachments: ['Little Bird (Core)'] }
+                ]
+            }
+        });
+        [this.bird] = this.branStark.attachments;
+        this.player1.selectPlot('The Pointy End');
+        this.player2.selectPlot('Filler Plot');
+        this.selectFirstPlayer(this.player1);
+    });
+
+    it('can still choose it, and discards its power', function () {
+        expect(this.player1).toBeAbleToSelect(this.branStark);
+
+        this.player1.clickCard(this.branStark);
+
+        expect(this.branStark.power).toBe(0);
+        expect(this.bird.location).toBe('play area');
+        expect(this.player1).isReadyToTakeAction();
+    });
+});

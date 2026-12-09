@@ -827,8 +827,11 @@ message: {
 
 A referential target (FAQ 2.3) is chosen only so the ability can act on things associated with it,
 such as its attachments, duplicates or power. Give it `referential: true` and any card matching
-`cardCondition` can be chosen, even one the action can't change or one with immunity
-([ThePointyEnd.js](../server/game/cards/18-FH/ThePointyEnd.js)).
+`cardCondition` can be chosen, even one the action can't change or one with immunity. Effects
+that stop it being chosen ("cannot be chosen as a target") still apply, and it can't have its own
+`gameAction`. Where the effect on the peripheral entities must also get past the target's immunity
+(discarding its power), pass `ignoreImmunity: true` to that game action. Unlike `force`, it still
+respects "cannot" effects ([ThePointyEnd.js](../server/game/cards/18-FH/ThePointyEnd.js)).
 
 A string `gameAction` on a target (`gameAction: 'kill'`) is different: it only names the action
 checked for immunity, and doesn't filter or resolve anything.
