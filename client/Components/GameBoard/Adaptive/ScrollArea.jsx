@@ -246,11 +246,14 @@ const ScrollArea = ({ anchor = 'start', axis = 'y', className, contentClassName,
                 data-clips=''
                 // Scroll stops at its ends only along the axes it scrolls, so a swipe the other way carries on to the
                 // area around it (the board scrolling sideways around a play area that scrolls up and down)
-                className={classNames('h-full w-full [scrollbar-width:none]', {
-                    'overflow-x-auto overflow-y-hidden overscroll-x-contain': axis === 'x',
-                    'overflow-y-auto overflow-x-hidden overscroll-y-contain': axis === 'y',
-                    'overflow-auto overscroll-contain': axis === 'both'
-                })}
+                className={classNames(
+                    'h-full w-full [scrollbar-width:none] pointer-fine:[scrollbar-color:var(--color-gold-line)_transparent] pointer-fine:[scrollbar-width:thin]',
+                    {
+                        'overflow-x-auto overflow-y-hidden overscroll-x-contain': axis === 'x',
+                        'overflow-y-auto overflow-x-hidden overscroll-y-contain': axis === 'y',
+                        'overflow-auto overscroll-contain': axis === 'both'
+                    }
+                )}
             >
                 <div
                     ref={contentRef}
