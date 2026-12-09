@@ -9,6 +9,7 @@ class ThePointyEnd extends PlotCard {
     setupCardAbilities() {
         this.whenRevealed({
             target: {
+                referential: true,
                 cardCondition: (card) =>
                     card.location === 'play area' && card.getType() === 'character'
             },

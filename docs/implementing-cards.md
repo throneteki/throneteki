@@ -825,6 +825,11 @@ message: {
 }
 ```
 
+A referential target (FAQ 2.3) is chosen only so the ability can act on things associated with it,
+such as its attachments, duplicates or power. Give it `referential: true` and any card matching
+`cardCondition` can be chosen, even one the action can't change or one with immunity
+([ThePointyEnd.js](../server/game/cards/18-FH/ThePointyEnd.js)).
+
 A string `gameAction` on a target (`gameAction: 'kill'`) is different: it only names the action
 checked for immunity, and doesn't filter or resolve anything.
 

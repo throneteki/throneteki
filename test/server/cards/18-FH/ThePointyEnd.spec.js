@@ -12,7 +12,8 @@ describe('The Pointy End', function () {
                         attachments: ['Noble Lineage', 'Little Bird (Core)']
                     }
                 ]
-            }
+            },
+            player2: { inPlay: ['Tumblestone Knight'] }
         });
         [this.dupe] = this.robbStark.dupes;
         [this.lineage, this.bird] = this.hedgeKnight.attachments;
@@ -34,6 +35,20 @@ describe('The Pointy End', function () {
         expect(this.lineage.location).toBe('discard pile');
         expect(this.bird.location).toBe('discard pile');
         expect(this.hedgeKnight.power).toBe(3);
+        expect(this.player1).isReadyToTakeAction();
+    });
+
+    it('lets you choose any character, including one with no attachments, duplicates or power', function () {
+        expect(this.player1).toBeAbleToSelect(this.robbStark);
+        expect(this.player1).toBeAbleToSelect(this.hedgeKnight);
+        expect(this.player1).toBeAbleToSelect(this.tumblestoneKnight);
+        expect(this.player1).not.toBeAbleToSelect(this.lineage);
+
+        this.player1.clickCard(this.tumblestoneKnight);
+
+        expect(this.tumblestoneKnight.location).toBe('play area');
+        expect(this.robbStark.power).toBe(3);
+        expect(this.hedgeKnight.attachments).toHaveLength(2);
         expect(this.player1).isReadyToTakeAction();
     });
 });
