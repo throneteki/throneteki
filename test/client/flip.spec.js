@@ -9,6 +9,7 @@ import {
     sequenceDelays,
     turnAxis
 } from '../../client/flip.js';
+import { slapConfig } from '../../client/tableFeel.js';
 
 const card = (left, top, extra = {}) => ({
     el: { isConnected: true },
@@ -979,5 +980,105 @@ describe('a card leaving or entering a pile under its top card', function () {
 
     it('flies above the board otherwise', function () {
         expect(ghostFor(leaving(), pile).behind).toBe(false);
+    });
+});
+
+describe('arriving on a pile one card at a time', function () {
+    const pileEl = { id: 'dead pile' };
+    const gone = (left, extra = {}) =>
+        card(left, 0, { source: 'play area', el: { isConnected: false }, ...extra });
+    const pileAt = (depths) => (uuid) =>
+        uuid in depths
+            ? { source: 'dead pile', left: 800, top: 500, pileEl, depth: depths[uuid] }
+            : null;
+
+    it('lands the card under the top before the top, wherever they started', function () {
+        const before = new Map([
+            ['top', card(0, 0, { source: 'play area' })],
+            ['under', card(200, 0, { source: 'play area' })]
+        ]);
+        const after = new Map([
+            ['top', card(800, 500, { source: 'dead pile' })],
+            ['under', card(800, 500, { source: 'dead pile' })]
+        ]);
+
+        const scheduled = scheduleFlip(
+            planFlip({ before, after, findPile: pileAt({ top: 0, under: 1 }) })
+        );
+        const order = [...scheduled].sort((a, b) => a.delay - b.delay);
+
+        expect(order.map((item) => item.uuid)).toEqual(['under', 'top']);
+    });
+
+    it('keeps the old top card on the pile until the first card lands on it', function () {
+        const before = new Map([
+            ['old', card(800, 500, { source: 'dead pile', faceNode: {} })],
+            ['top', card(0, 0, { source: 'play area' })],
+            ['under', card(200, 0, { source: 'play area' })]
+        ]);
+        before.get('old').el = { isConnected: false };
+        const after = new Map([
+            ['top', card(800, 500, { source: 'dead pile' })],
+            ['under', card(800, 500, { source: 'dead pile' })]
+        ]);
+
+        const scheduled = scheduleFlip(
+            planFlip({ before, after, findPile: pileAt({ top: 0, under: 1, old: 2 }) })
+        );
+        const stay = scheduled.find((item) => item.type === 'stay');
+        const first = scheduled.find((item) => item.uuid === 'under');
+
+        expect(stay).toMatchObject({ pileEl, now: { left: 800, top: 500 } });
+        expect(stay.keep).toBe(first.delay + slapConfig.move);
+    });
+
+    it('drops the old top card when nothing lands on its pile', function () {
+        const before = new Map([['old', card(800, 500, { source: 'dead pile' })]]);
+        before.get('old').el = { isConnected: false };
+
+        const scheduled = scheduleFlip(
+            planFlip({ before, after: new Map(), findPile: pileAt({ old: 1 }) })
+        );
+
+        expect(scheduled).toEqual([]);
+    });
+
+    it('keeps each card that lands until the next one covers it', function () {
+        const before = new Map([
+            ['deep', gone(0)],
+            ['under', card(100, 0, { source: 'play area' })],
+            ['top', card(200, 0, { source: 'play area' })]
+        ]);
+        const after = new Map([
+            ['under', card(800, 500, { source: 'dead pile' })],
+            ['top', card(800, 500, { source: 'dead pile' })]
+        ]);
+
+        const scheduled = scheduleFlip(
+            planFlip({ before, after, findPile: pileAt({ deep: 2, under: 1, top: 0 }) })
+        );
+        const ghost = scheduled.find((item) => item.type === 'ghost');
+        const next = scheduled.find((item) => item.uuid === 'under');
+
+        expect(ghost.keep).toBe(next.delay + slapConfig.move);
+        expect(scheduled.find((item) => item.uuid === 'top').keep).toBeUndefined();
+    });
+
+    it('flies a card that left a draw deck from that deck, even to a pile that does not know it', function () {
+        const deck = { left: 600, top: 500, width: 64, height: 90 };
+        const before = new Map([['x', card(0, 0, { source: 'play area' })]]);
+        const after = new Map([
+            ['x', card(0, 0, { source: 'play area' })],
+            ['drawn', card(800, 500, { source: 'dead pile' })]
+        ]);
+
+        const [move] = planFlip({
+            before,
+            after,
+            decks: new Map([['Rival', deck]]),
+            deckLeft: new Map([['drawn', 'Rival']])
+        });
+
+        expect(move).toMatchObject({ type: 'move', uuid: 'drawn', dx: -200, dy: 0 });
     });
 });

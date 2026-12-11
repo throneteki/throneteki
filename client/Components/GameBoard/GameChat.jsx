@@ -135,11 +135,11 @@ const GameChat = ({
                 onClick={isOpen ? onToggle : undefined}
             />
             <div className={classNames(className, 'chat-drawer', { 'chat-open': isOpen })}>
-                <div
-                    aria-hidden
-                    className='pointer-events-none absolute inset-y-0 left-0 z-1 w-px bg-gold-hair phone-chat:top-auto phone-chat:right-0 phone-chat:h-px phone-chat:w-auto'
-                />
-                <div className='h-full w-full overflow-hidden phone-board:bg-panel/95 phone-board:p-[max(0px,calc(var(--safe-top)-var(--board-chat-top,0px)))_env(safe-area-inset-right,0px)_var(--safe-bottom)_env(safe-area-inset-left,0px)]'>
+                <div className='chat-panel h-full w-full overflow-hidden phone-board:bg-panel/95 phone-board:p-[max(0px,calc(var(--safe-top)-var(--board-chat-top,0px)))_env(safe-area-inset-right,0px)_var(--safe-bottom)_env(safe-area-inset-left,0px)]'>
+                    <div
+                        aria-hidden
+                        className='pointer-events-none absolute inset-y-0 left-0 z-1 w-px bg-gold-hair phone-chat:top-auto phone-chat:right-0 phone-chat:h-px phone-chat:w-auto'
+                    />
                     <div
                         className='flex h-full w-full min-w-96 flex-col hud-zoom bg-panel/90 phone-chat:min-w-0'
                         {...swipe}
@@ -192,7 +192,7 @@ const GameChat = ({
                                 input: 'box-content min-h-8.5 justify-center border-t border-gold-hair p-0.75',
                                 // iOS zooms the page in on a field whose text is under 16px
                                 textarea:
-                                    'min-h-8.5 py-[calc((2.125rem-1lh)/2-1.5px)] phone-board:text-[calc(1rem/var(--ui-scale,1))]!',
+                                    'min-h-8.5 py-[calc((--spacing(8.5)-1lh)/2-1.5px)] phone-board:text-[calc(--spacing(4)/var(--ui-scale,1))]!',
                                 messages:
                                     'flex flex-col gap-1.5 overflow-x-hidden px-3 py-2 text-sm'
                             }}

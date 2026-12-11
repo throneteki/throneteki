@@ -2,6 +2,8 @@ import plugin from 'tailwindcss/plugin';
 
 const textStroke = { sm: 0.15, md: 0.3, lg: 0.45 };
 
+const rootPx = 16;
+
 const boardSteps = Object.fromEntries(
     Object.entries({
         xs: 0.6,
@@ -17,13 +19,31 @@ const boardSteps = Object.fromEntries(
     ])
 );
 
+// WebKit before iOS 26 does not scale rem lengths inside a zoomed element, only px ones, so the zoomed parts of the board
+// give the theme's spacing, radii and text steps in px (the same lengths at the 16px root). Other engines scale both.
+const zoomedSteps = Object.fromEntries(
+    Object.entries(boardSteps).map(([name, value]) => [name, `${parseFloat(value) * rootPx}px`])
+);
+const radii = { xs: 0.125, sm: 0.25, md: 0.375, lg: 0.5, xl: 0.75, '2xl': 1, '3xl': 1.5, '4xl': 2 };
+const zoomedLengths = {
+    ...zoomedSteps,
+    '--spacing': `${0.25 * rootPx}px`,
+    '--radius': `${0.5 * rootPx}px`,
+    ...Object.fromEntries(
+        Object.entries(radii).map(([size, rem]) => [`--radius-${size}`, `${rem * rootPx}px`])
+    )
+};
+
 export default plugin(function ({ addUtilities, matchUtilities }) {
     addUtilities({
         '.hud-zoom': {
-            ...boardSteps,
+            ...zoomedLengths,
             zoom: 'var(--ui-scale, 1)',
             '--font-scale': '1',
-            'font-size': '1rem'
+            'font-size': `${rootPx}px`,
+            // The body's line height at the 16px root (--text-base--line-height), which engines otherwise inherit
+            // differently across the zoom
+            'line-height': `${1.45 * rootPx}px`
         },
         '.hud-text': {
             ...boardSteps,

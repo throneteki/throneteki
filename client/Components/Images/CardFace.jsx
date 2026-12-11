@@ -5,7 +5,7 @@ import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
 
-const slowImageMs = 3000;
+const slowImageMs = 5000;
 
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
@@ -28,7 +28,7 @@ const CardFace = ({
     const ready = current === 'loaded';
     const failed = current === 'error';
     const [slowSrc, setSlowSrc] = useState(null);
-    const slow = !ready && !failed && slowSrc === src;
+    const slow = !ready && !failed && slowSrc === src && !code?.startsWith('cardback');
 
     useEffect(() => {
         if (ready || failed) {
@@ -46,23 +46,25 @@ const CardFace = ({
         }
     }, [src]);
 
+    const skeleton = !disableSkeleton && (
+        <CardSkeleton
+            kind={skeletonKind(code, type, orientation, !!Constants.FactionsImagePaths[code])}
+            orientation={orientation}
+        />
+    );
+
     return (
         <div data-card-face='' className='absolute inset-0 overflow-hidden rounded-[inherit]'>
-            {failed && <CardFallback code={code} orientation={orientation} />}
+            {failed && <CardFallback code={code} orientation={orientation} loading={skeleton} />}
             {slow && (
-                <CardFallback code={code} orientation={orientation} watermark={slowWatermark} />
-            )}
-            {!ready && !failed && !slow && !disableSkeleton && (
-                <CardSkeleton
-                    kind={skeletonKind(
-                        code,
-                        type,
-                        orientation,
-                        !!Constants.FactionsImagePaths[code]
-                    )}
+                <CardFallback
+                    code={code}
                     orientation={orientation}
+                    watermark={slowWatermark}
+                    loading={skeleton}
                 />
             )}
+            {!ready && !failed && !slow && skeleton}
             <img
                 ref={imageRef}
                 src={src}

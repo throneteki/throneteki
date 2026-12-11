@@ -28,7 +28,7 @@ const PileAction = ({ menuItem, onPress }) => (
         className='flex h-7 items-center gap-1.5 rounded border border-edge bg-quiet px-3 text-sm font-medium text-ink transition-colors hover:bg-quiet-hover'
         onClick={() => onPress(menuItem)}
     >
-        <FontAwesomeIcon icon={menuItem.icon} className='text-[0.6875rem]' />
+        <FontAwesomeIcon icon={menuItem.icon} className='text-[--spacing(2.75)]' />
         {menuItem.text}
     </button>
 );

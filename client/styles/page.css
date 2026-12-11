@@ -74,14 +74,37 @@ html.card-dragging * {
     animation: none;
 }
 
+/* The panel slides over the board and the board gives up its room once, when the slide ends (and takes it back
+   as one starts): resizing the board on every frame of the slide refits every card, which low-power devices
+   cannot keep up with */
 .chat-drawer {
+    --chat-width: calc(var(--ui-scale, 1) * 24rem);
+    --chat-slide: 300ms;
     position: relative;
+    z-index: 360;
     width: 0;
-    transition-property: width, height;
-    transition-duration: 500ms;
+    transition: width 0s;
 }
 .chat-drawer.chat-open {
-    width: calc(var(--ui-scale, 1) * 24rem);
+    width: var(--chat-width);
+    transition: width 0s var(--chat-slide);
+}
+.chat-drawer > .chat-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--chat-width);
+    height: 100%;
+    translate: 100% 0;
+    visibility: hidden;
+    transition:
+        translate var(--chat-slide) var(--ease-smooth),
+        visibility 0s var(--chat-slide);
+}
+.chat-drawer.chat-open > .chat-panel {
+    translate: none;
+    visibility: visible;
+    transition: translate var(--chat-slide) var(--ease-smooth);
 }
 @media (max-width: 767px) {
     .chat-drawer {
@@ -89,13 +112,22 @@ html.card-dragging * {
         left: 0;
         right: 0;
         top: 0;
-        z-index: 360;
         width: auto;
         height: 0;
+        transition: height 500ms;
     }
     .chat-drawer.chat-open {
         width: auto;
         height: 100%;
+        transition: height 500ms;
+    }
+    .chat-drawer > .chat-panel,
+    .chat-drawer.chat-open > .chat-panel {
+        position: relative;
+        width: 100%;
+        translate: none;
+        visibility: visible;
+        transition: none;
     }
 }
 
@@ -103,22 +135,25 @@ html[data-board-layout='narrow'],
 html[data-board-layout='short'] {
     .chat-drawer {
         position: absolute;
-        z-index: 360;
         width: auto;
+    }
+    .chat-drawer > .chat-panel {
+        position: relative;
+        width: 100%;
+        translate: none;
+        visibility: visible;
+        transition: none;
     }
     .chat-drawer,
     .chat-drawer.chat-open {
-        --chat-top: max(var(--board-chat-top, 0px), var(--visual-top, 0px));
-        top: var(--chat-top);
+        top: var(--board-chat-top, 0px);
         left: 0;
         right: 0;
-        height: max(
-            0px,
-            min(var(--visual-top, 0px) + var(--visual-height, 100%), 100%) - var(--chat-top)
-        );
+        height: max(0px, min(var(--visual-height, 100%), 100%) - var(--board-chat-top, 0px));
         clip-path: inset(0);
         transition-property: translate, clip-path;
         transition-duration: 300ms;
+        transition-delay: 0s;
     }
     .chat-drawer:not(.chat-open) {
         translate: 0 -0.75rem;
@@ -130,7 +165,8 @@ html[data-board-layout='short'] {
 }
 
 html[data-motion='off'][data-board-layout] .chat-drawer,
-[data-motion='off'] .chat-drawer {
+[data-motion='off'] .chat-drawer,
+[data-motion='off'] .chat-drawer > .chat-panel {
     transition: none;
 }
 

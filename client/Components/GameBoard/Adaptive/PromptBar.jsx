@@ -88,14 +88,14 @@ const LogText = ({ entry, hurry, onHold }) => {
 
     return (
         <div ref={boxRef} className='log-fade min-w-0 flex-1 overflow-hidden'>
-            <div ref={textRef} className='mx-auto w-max whitespace-nowrap'>
+            <div ref={textRef} className='mx-auto w-max whitespace-nowrap leading-normal'>
                 <Messages messages={[entry.message]} compact />
             </div>
         </div>
     );
 };
 
-const skipClass = 'flex h-full items-center px-1.5 text-[0.6875rem] leading-none';
+const skipClass = 'flex h-full items-center px-1.5 text-[--spacing(2.75)] leading-none';
 
 const PhaseOrLog = ({ phase, feed, className }) => (
     <div className={classNames('relative', className)}>
@@ -218,11 +218,11 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                     icon={button.icon}
                     withBackground
                     noSize={false}
-                    className='flex! h-[1.4rem]! w-[1.4rem]! shrink-0 items-center justify-center rounded-full text-[0.75rem] leading-none!'
+                    className='flex! size-[--spacing(5.6)]! shrink-0 items-center justify-center rounded-full text-[--spacing(3)] leading-none!'
                 />
             )}
             {shortcut && (
-                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[0.625rem] font-normal opacity-60'>
+                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[--spacing(2.5)] font-normal opacity-60'>
                     {shortcut}
                 </kbd>
             )}
@@ -239,7 +239,9 @@ const ChipRows = ({ buttons, stacked = false, shortcuts = false, fill = true, on
         className={classNames(
             'flex min-w-0 gap-1',
             fill ? 'flex-1' : 'shrink-0',
-            stacked ? 'max-h-[60dvh] flex-col overflow-y-auto' : 'flex-wrap justify-center'
+            stacked
+                ? 'max-h-[60dvh] flex-col overflow-y-auto *:shrink-0'
+                : 'flex-wrap justify-center'
         )}
     >
         {buttons.map((button, index) => (
@@ -276,7 +278,10 @@ const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
 );
 
 const Rule = () => (
-    <div aria-hidden className='mx-auto mt-1 h-px w-[min(80%,36rem)] shrink-0 bg-gold-hair' />
+    <div
+        aria-hidden
+        className='mx-auto mt-1 h-px w-[min(80%,--spacing(144))] shrink-0 bg-gold-hair'
+    />
 );
 
 const lineRest = 1.6;
@@ -292,8 +297,10 @@ const OneLine = ({ lines, children }) => {
         if (!lines || !box || !inner) {
             return;
         }
+        // A few pixels over is a tall glyph or badge on a single line, not a second line to scroll to
         const measure = () => {
-            const next = Math.max(0, inner.offsetHeight - box.clientHeight);
+            const extra = inner.offsetHeight - box.clientHeight;
+            const next = extra > box.clientHeight / 2 ? extra : 0;
             setOver((current) => (Math.abs(current - next) < 1 ? current : next));
         };
         measure();
@@ -302,45 +309,45 @@ const OneLine = ({ lines, children }) => {
         observer.observe(inner);
         return () => observer.disconnect();
     }, [lines]);
+    // Only the setting, not motionOff()'s moments without motion (a page loading), which would leave it still
+    const still = motionSettingOff();
+    // A browser animation of transform runs off the main thread, unlike a script stepping it every frame
+    useEffect(() => {
+        const inner = innerRef.current;
+        if (!lines || !inner || over <= 0 || still) {
+            return;
+        }
+        const travel = Math.max(1, over / lineSpeed);
+        const total = lineRest * 2 + travel * 2;
+        const at = (seconds) => seconds / total;
+        const easing = 'ease-in-out';
+        const scroll = inner.animate(
+            [
+                { transform: 'translateY(0)', offset: 0, easing },
+                { transform: 'translateY(0)', offset: at(lineRest), easing },
+                { transform: `translateY(${-over}px)`, offset: at(lineRest + travel), easing },
+                { transform: `translateY(${-over}px)`, offset: at(lineRest * 2 + travel), easing },
+                { transform: 'translateY(0)', offset: 1 }
+            ],
+            { duration: total * 1000, iterations: Infinity }
+        );
+        return () => scroll.cancel();
+    }, [lines, over, still]);
     if (!lines) {
         return <div>{children}</div>;
     }
-    // Only the setting, not motionOff()'s moments without motion (a page loading), which would leave it still
-    const still = motionSettingOff();
-    const travel = Math.max(1, over / lineSpeed);
-    const total = lineRest * 2 + travel * 2;
     return (
         <div
             ref={boxRef}
             data-prompt-line=''
-            data-scrolls={over > 1 ? '' : undefined}
+            data-scrolls={over > 0 ? '' : undefined}
             className={classNames(
+                'leading-tight',
                 still ? 'overflow-y-auto [scrollbar-width:none]' : 'overflow-hidden'
             )}
-            style={{ maxHeight: '1.375em' }}
+            style={{ maxHeight: '1.25em' }}
         >
-            <motion.div
-                ref={innerRef}
-                animate={over > 1 && !still ? { y: [0, 0, -over, -over, 0] } : { y: 0 }}
-                transition={
-                    over > 1 && !still
-                        ? {
-                              duration: total,
-                              times: [
-                                  0,
-                                  lineRest / total,
-                                  (lineRest + travel) / total,
-                                  (lineRest * 2 + travel) / total,
-                                  1
-                              ],
-                              ease: 'easeInOut',
-                              repeat: Infinity
-                          }
-                        : { duration: 0 }
-                }
-            >
-                {children}
-            </motion.div>
+            <div ref={innerRef}>{children}</div>
         </div>
     );
 };
@@ -355,7 +362,11 @@ const titleFade = {
 const PhaseTrack = ({ phase, feed, beside }) => (
     <div className='flex items-center justify-center gap-2 px-2 pt-1'>
         {beside}
-        <PhaseOrLog phase={phase} feed={feed} className='w-[min(100%,36rem)] min-w-0 shrink' />
+        <PhaseOrLog
+            phase={phase}
+            feed={feed}
+            className='w-[min(100%,--spacing(144))] min-w-0 shrink'
+        />
         {beside}
     </div>
 );
@@ -511,7 +522,7 @@ const PromptBar = ({
             aria-hidden
             data-prompt-spill={retracted ? 'back' : 'out'}
             className={classNames(
-                'shrink-0 text-[0.6875rem] text-ink-faint transition-transform duration-300 ease-in-out',
+                'shrink-0 text-[--spacing(2.75)] text-ink-faint transition-transform duration-300 ease-in-out',
                 { 'rotate-180': !retracted }
             )}
         />
