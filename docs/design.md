@@ -372,6 +372,16 @@ Every page works at 390px wide:
       classes in [tailwind-plugin.js](../client/tailwind-plugin.js), so the same classes stay the
       site's size elsewhere. The interface is also scaled to the screen (`--ui-scale`,
       `--text-scale`). Wrapped text in the log and chat sets its own line height.
+      Inside a `hud-zoom` element, write fixed lengths in px, not rem: Safari and every iOS browser
+      before iOS 26 don't scale rem under CSS `zoom`, only px. `hud-zoom` gives the theme's spacing,
+      radii and text steps in px for the same reason, so Tailwind's own steps (`p-2`, `text-sm`,
+      `min-w-96`) are safe there; only arbitrary values (`text-[0.625rem]`) need px. Lengths
+      scaled by `--card-scale` follow the cards, not the zoom, and stay rem. The same browsers also
+      misjudge container query units (`cqh`) and `aspect-square` on a full-height button there, so
+      size those from a known length (`--tool-size`, `--stat-size`). They report
+      `getBoundingClientRect` inside a zoomed element in its own unzoomed units;
+      [zoomRects.js](../client/zoomRects.js) corrects that for the whole page, so measure as usual.
+      Older WebKit can be tried with an older Playwright: 1.52 ships WebKit 18.4.
       `text-xs` is too small for words in normal case: buttons, prompt titles, phase names and
       labels are `text-sm` or larger.
     - **Motion.** Cards moving, turning and landing, and the overlays, are animated longer than the

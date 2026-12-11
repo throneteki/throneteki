@@ -14,7 +14,7 @@ const StatDisplay = ({
     onMinusClick,
     onPlusClick,
     compact = false,
-    iconClassName
+    size
 }) => {
     const changeButton = (label, icon, onPress) => (
         <Button
@@ -38,14 +38,19 @@ const StatDisplay = ({
             )}
         >
             {showControls && changeButton('Reduce', faMinus, onMinusClick)}
-            <div data-theme='dark' className='pointer-events-none relative mx-1'>
+            <div
+                data-theme='dark'
+                className='pointer-events-none relative mx-1'
+                style={{ '--stat-size': `calc(var(--spacing) * ${size ?? (compact ? 6 : 8)})` }}
+            >
                 <img
-                    className={iconClassName ?? (compact ? 'h-6 w-6' : 'h-8 w-8')}
+                    className='size-(--stat-size)'
                     src={Constants.StatIconImagePaths[statCode]}
                     alt=''
                 />
-                <div className='absolute inset-0 flex justify-center items-center @container-size'>
-                    <p className='stat-value font-medium text-ink text-[53.3cqh] text-center select-none text-stroke-sm leading-[initial] [text-shadow:0_0_2px_#000,0_0_2px_#000,0_1px_3px_#000]'>
+                <div className='absolute inset-0 flex justify-center items-center'>
+                    {/* No text-shadow: on iPad, Safari casts it from the outline as a wide black blob */}
+                    <p className='stat-value font-medium text-ink text-[calc(var(--stat-size)*0.533)] text-center select-none text-stroke-sm leading-[initial]'>
                         {statValue}
                     </p>
                 </div>

@@ -17,7 +17,7 @@ const chipFade = ({ start, end }) => {
     if (!start && !end) {
         return undefined;
     }
-    const mask = `linear-gradient(to right, ${start ? 'transparent' : 'black'} 0, black 1.25rem, black calc(100% - 1.25rem), ${end ? 'transparent' : 'black'} 100%)`;
+    const mask = `linear-gradient(to right, ${start ? 'transparent' : 'black'} 0, black 20px, black calc(100% - 20px), ${end ? 'transparent' : 'black'} 100%)`;
     return { maskImage: mask, WebkitMaskImage: mask };
 };
 const swipeDistance = 24;

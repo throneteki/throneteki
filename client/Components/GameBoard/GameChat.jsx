@@ -192,7 +192,7 @@ const GameChat = ({
                                 input: 'box-content min-h-8.5 justify-center border-t border-gold-hair p-0.75',
                                 // iOS zooms the page in on a field whose text is under 16px
                                 textarea:
-                                    'min-h-8.5 py-[calc((2.125rem-1lh)/2-1.5px)] phone-board:text-[calc(1rem/var(--ui-scale,1))]!',
+                                    'min-h-8.5 py-[calc((34px-1lh)/2-1.5px)] phone-board:text-[calc(16px/var(--ui-scale,1))]!',
                                 messages:
                                     'flex flex-col gap-1.5 overflow-x-hidden px-3 py-2 text-sm'
                             }}

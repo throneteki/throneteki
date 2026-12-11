@@ -672,7 +672,7 @@ const AdaptiveGameBoardLayout = ({
             className={classNames(
                 'pointer-events-none absolute right-0 box-content flex hud-zoom',
                 phoneLayout ? 'z-302' : 'z-246',
-                portrait ? 'h-9' : 'h-10',
+                portrait ? 'h-9 [--tool-size:--spacing(9)]' : 'h-10 [--tool-size:--spacing(10)]',
                 edge === 'top' ? 'top-0 pt-(--safe-top)' : 'bottom-0 pb-(--safe-bottom)'
             )}
         >
@@ -979,13 +979,17 @@ const AdaptiveGameBoardLayout = ({
                                         chat?.open ? 'z-361' : 'z-305'
                                     )}
                                 >
-                                    <ToolGroup zoom className='h-8'>
+                                    <ToolGroup zoom className='h-8 [--tool-size:--spacing(8)]'>
                                         <GameClock compact />
                                         {screenTools}
                                     </ToolGroup>
                                 </div>
                                 <div className='pointer-events-none absolute bottom-[calc(var(--safe-bottom)+0.25rem)] right-[calc(env(safe-area-inset-right)+0.25rem)] z-305 flex'>
-                                    <ToolGroup zoom data-region='tools' className='h-8'>
+                                    <ToolGroup
+                                        zoom
+                                        data-region='tools'
+                                        className='h-8 [--tool-size:--spacing(8)]'
+                                    >
                                         {gameMenu(0)}
                                     </ToolGroup>
                                 </div>

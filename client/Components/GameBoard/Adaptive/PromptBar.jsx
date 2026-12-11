@@ -218,11 +218,11 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                     icon={button.icon}
                     withBackground
                     noSize={false}
-                    className='flex! h-[1.4rem]! w-[1.4rem]! shrink-0 items-center justify-center rounded-full text-[0.75rem] leading-none!'
+                    className='flex! h-[22.4px]! w-[22.4px]! shrink-0 items-center justify-center rounded-full text-[12px] leading-none!'
                 />
             )}
             {shortcut && (
-                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[0.625rem] font-normal opacity-60'>
+                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[10px] font-normal opacity-60'>
                     {shortcut}
                 </kbd>
             )}
@@ -276,7 +276,7 @@ const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
 );
 
 const Rule = () => (
-    <div aria-hidden className='mx-auto mt-1 h-px w-[min(80%,36rem)] shrink-0 bg-gold-hair' />
+    <div aria-hidden className='mx-auto mt-1 h-px w-[min(80%,576px)] shrink-0 bg-gold-hair' />
 );
 
 const lineRest = 1.6;
@@ -355,7 +355,7 @@ const titleFade = {
 const PhaseTrack = ({ phase, feed, beside }) => (
     <div className='flex items-center justify-center gap-2 px-2 pt-1'>
         {beside}
-        <PhaseOrLog phase={phase} feed={feed} className='w-[min(100%,36rem)] min-w-0 shrink' />
+        <PhaseOrLog phase={phase} feed={feed} className='w-[min(100%,576px)] min-w-0 shrink' />
         {beside}
     </div>
 );
@@ -511,7 +511,7 @@ const PromptBar = ({
             aria-hidden
             data-prompt-spill={retracted ? 'back' : 'out'}
             className={classNames(
-                'shrink-0 text-[0.6875rem] text-ink-faint transition-transform duration-300 ease-in-out',
+                'shrink-0 text-[11px] text-ink-faint transition-transform duration-300 ease-in-out',
                 { 'rotate-180': !retracted }
             )}
         />

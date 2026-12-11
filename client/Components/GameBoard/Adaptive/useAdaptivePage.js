@@ -18,8 +18,8 @@ export const useAdaptivePage = (active) => {
 
         const html = document.documentElement;
         // Firefox for Android reports the system navigation bar as a bottom safe area even though the page stops
-        // above it, which would leave a gap under the board as tall as the bar
-        const phantomBottom = /Android.*Firefox\//.test(navigator.userAgent);
+        // above it, and Edge for iOS the home indicator, which would leave a gap under the board as tall as the bar
+        const phantomBottom = /Android.*Firefox\/|EdgiOS\//.test(navigator.userAgent);
         if (phantomBottom) {
             html.style.setProperty('--safe-bottom', '0px');
         }

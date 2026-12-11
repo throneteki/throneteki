@@ -107,7 +107,7 @@ const PlayerStatsBar = ({
             <span
                 title={`Seat ${player.seatNo}`}
                 className={classNames(
-                    'absolute z-10 rounded-full border border-edge bg-banner-idle px-1 text-[0.625rem] font-bold leading-tight text-ink',
+                    'absolute z-10 rounded-full border border-edge bg-banner-idle px-1 text-[10px] font-bold leading-tight text-ink',
                     place
                 )}
             >
@@ -118,7 +118,7 @@ const PlayerStatsBar = ({
         player.firstPlayer && (
             <span
                 className={classNames(
-                    'absolute z-10 rounded-full bg-first-player px-1 pt-0.5 text-[0.625rem] font-bold leading-tight text-first-player-fg',
+                    'absolute z-10 rounded-full bg-first-player px-1 pt-0.5 text-[10px] font-bold leading-tight text-first-player-fg',
                     place
                 )}
             >
@@ -159,7 +159,7 @@ const PlayerStatsBar = ({
             onMinusClick={() => dispatch(sendChangeStatMessage(stat.change, -1))}
             onPlusClick={() => dispatch(sendChangeStatMessage(stat.change, 1))}
             compact={small}
-            iconClassName={fill}
+            size={vertical ? undefined : compact ? 7.5 : 8.5}
         />
     );
 
@@ -180,7 +180,9 @@ const PlayerStatsBar = ({
                         )
                       : classNames(
                             'relative z-245 box-content flex shrink-0 border-edge pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]',
-                            compact ? 'h-9' : 'h-10',
+                            compact
+                                ? 'h-9 [--tool-size:--spacing(9)]'
+                                : 'h-10 [--tool-size:--spacing(10)]',
                             {
                                 'pt-(--safe-top)': edge === 'top',
                                 'pb-(--safe-bottom)': edge === 'bottom'
@@ -277,7 +279,7 @@ const PlayerStatsBar = ({
                             ? 'justify-end justify-self-stretch pl-1'
                             : vertical
                               ? 'mt-auto flex-col'
-                              : 'self-stretch -mr-[max(0.5rem,env(safe-area-inset-right))]'
+                              : 'self-stretch'
                     )}
                 >
                     {end}
