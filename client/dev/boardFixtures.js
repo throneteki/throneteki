@@ -1400,6 +1400,136 @@ export const fixtureActions = {
             }
         }
     },
+    Animations: {
+        killThree: {
+            label: 'Kill three characters',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const killed = cardPiles.cardsInPlay
+                    .filter((entry) => entry.type === 'character')
+                    .slice(0, 3);
+                cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter(
+                    (entry) => !killed.includes(entry)
+                );
+                cardPiles.deadPile = [
+                    ...killed
+                        .reverse()
+                        .map((card) => ({ ...card, attachments: [], kneeled: false })),
+                    ...cardPiles.deadPile
+                ];
+            }
+        },
+        theirKillThree: {
+            label: 'Opponent loses three',
+            only: 'joust',
+            apply: (state) => {
+                const { cardPiles } = state.players[opponentOf(state)];
+                const killed = cardPiles.cardsInPlay
+                    .filter((entry) => entry.type === 'character')
+                    .slice(0, 3);
+                cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter(
+                    (entry) => !killed.includes(entry)
+                );
+                cardPiles.deadPile = [
+                    ...killed
+                        .reverse()
+                        .map((card) => ({ ...card, attachments: [], kneeled: false })),
+                    ...cardPiles.deadPile
+                ];
+            }
+        },
+        discardThree: {
+            label: 'Discard three from hand',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const discarded = cardPiles.hand.slice(0, 3);
+                cardPiles.hand = cardPiles.hand.slice(3);
+                cardPiles.discardPile = [...discarded.reverse(), ...cardPiles.discardPile];
+            }
+        },
+        millThree: {
+            label: 'Discard three from deck',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                const { discardPile } = me.cardPiles;
+                me.cardPiles.discardPile = [
+                    ...takeFromDeck(me, 3, discardPile.length).reverse(),
+                    ...discardPile
+                ];
+            }
+        },
+        deckToDead: {
+            label: 'Deck to dead pile',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                me.cardPiles.deadPile = [...takeFromDeck(me, 1, 2), ...me.cardPiles.deadPile];
+            }
+        },
+        deckToPlay: {
+            label: 'Deck into play',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                me.cardPiles.cardsInPlay = [...me.cardPiles.cardsInPlay, ...takeFromDeck(me, 1, 2)];
+            }
+        },
+        toShadows: {
+            label: 'Hand to shadows',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const card = cardPiles.hand.find((entry) => entry.type === 'character');
+                if (card) {
+                    cardPiles.hand = cardPiles.hand.filter((entry) => entry !== card);
+                    cardPiles.shadows = [...cardPiles.shadows, { ...card, facedown: true }];
+                }
+            }
+        },
+        fromShadows: {
+            label: 'Shadows into play',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const [card] = cardPiles.shadows;
+                if (card) {
+                    cardPiles.shadows = cardPiles.shadows.slice(1);
+                    cardPiles.cardsInPlay = [
+                        ...cardPiles.cardsInPlay,
+                        { ...card, facedown: false }
+                    ];
+                }
+            }
+        },
+        killAsShadowsMove: {
+            label: 'Kill two as shadows open or close',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const [shadow] = cardPiles.shadows;
+                if (shadow) {
+                    cardPiles.shadows = cardPiles.shadows.slice(1);
+                    cardPiles.cardsInPlay = [
+                        ...cardPiles.cardsInPlay,
+                        { ...shadow, facedown: false }
+                    ];
+                } else {
+                    const card = cardPiles.hand.find((entry) => entry.type === 'character');
+                    if (card) {
+                        cardPiles.hand = cardPiles.hand.filter((entry) => entry !== card);
+                        cardPiles.shadows = [{ ...card, facedown: true }];
+                    }
+                }
+                const killed = cardPiles.cardsInPlay
+                    .filter((entry) => entry.type === 'character' && entry !== shadow)
+                    .slice(0, 2);
+                cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter(
+                    (entry) => !killed.includes(entry)
+                );
+                cardPiles.deadPile = [
+                    ...killed
+                        .reverse()
+                        .map((card) => ({ ...card, attachments: [], kneeled: false })),
+                    ...cardPiles.deadPile
+                ];
+            }
+        }
+    },
     Chat: {
         log: {
             label: 'Log a line',
