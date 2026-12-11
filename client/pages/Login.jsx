@@ -84,7 +84,8 @@ const Login = () => {
                                 type='submit'
                                 variant='primary'
                             >
-                                {isLoading && <Spinner color='current' size='sm' />}Login
+                                {isLoading && <Spinner color='current' size='sm' />}
+                                <span className='contents'>Login</span>
                             </Button>
                             <p className='border-t border-gold-hair pt-4 text-center text-sm text-ink-dim'>
                                 New to the site?{' '}

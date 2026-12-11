@@ -67,7 +67,7 @@ const ImportDeckModal = ({
                         variant='primary'
                     >
                         {(isProcessing || isLoading) && <Spinner color='current' size='sm' />}
-                        {submitLabel}
+                        <span className='contents'>{submitLabel}</span>
                     </Button>
                 </div>
             )}

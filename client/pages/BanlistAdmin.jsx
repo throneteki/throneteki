@@ -211,7 +211,7 @@ const BanlistAdmin = () => {
                                                         {removingId === block._id && (
                                                             <Spinner color='current' size='sm' />
                                                         )}
-                                                        Deactivate
+                                                        <span className='contents'>Deactivate</span>
                                                     </Button>
                                                 </div>
                                             )}
@@ -275,7 +275,7 @@ const BanlistAdmin = () => {
                         isPending={isAdding}
                     >
                         {isAdding && <Spinner color='current' size='sm' />}
-                        Add block
+                        <span className='contents'>Add block</span>
                     </Button>
                 </form>
             </Group>

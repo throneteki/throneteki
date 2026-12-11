@@ -227,7 +227,9 @@ const EventEditor = ({ eventId }) => {
                                 {(isSaving || isSubmitting) && (
                                     <Spinner color='current' size='sm' />
                                 )}
-                                {eventId ? 'Save changes' : 'Create event'}
+                                <span className='contents'>
+                                    {eventId ? 'Save changes' : 'Create event'}
+                                </span>
                             </Button>
                         </div>
                     }

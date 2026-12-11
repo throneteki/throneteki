@@ -68,7 +68,8 @@ const ForgotPassword = () => {
                         isDisabled={!username || !siteKey}
                         variant='primary'
                     >
-                        {isLoading && <Spinner color='current' size='sm' />}Send reset link
+                        {isLoading && <Spinner color='current' size='sm' />}
+                        <span className='contents'>Send reset link</span>
                     </Button>
                 </form>
             </Frame>
