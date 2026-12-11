@@ -66,9 +66,14 @@ export const setLandInPopup = (uuid) => {
     landInPopup = uuid;
 };
 
+const leaving = (el) => !!el.closest?.('[data-leaving]');
+
 const measureCards = (root = document, clone = true) => {
     const cards = new Map();
     root.querySelectorAll('[data-flip]').forEach((el) => {
+        if (leaving(el)) {
+            return;
+        }
         const inPopup = !!el.closest('[data-popup]');
         const landsHere = landInPopup === el.dataset.flip;
         if (inPopup ? !landsHere : landsHere && cards.get(el.dataset.flip)?.inPopup) {
@@ -102,7 +107,7 @@ const measureCards = (root = document, clone = true) => {
 const measureDecks = (root = document) => {
     const decks = new Map();
     root.querySelectorAll('[data-flip-deck]').forEach((el) => {
-        decks.set(el.dataset.flipDeck, { ...topOfPile(el), scale: cardScaleOf(el) });
+        decks.set(el.dataset.flipDeck, { ...topOfPile(el), scale: cardScaleOf(el), el });
     });
     return decks;
 };
@@ -233,6 +238,9 @@ const restingIn = (pile, was, back) => {
     };
 };
 
+const inPile = (pile, source) =>
+    pile && pile.source === source ? { pileEl: pile.pileEl, depth: pile.depth } : {};
+
 const lyingIn = (deck, now, back) => ({
     source: null,
     rot: deck.width === undefined ? now.rot || 0 : 0,
@@ -244,6 +252,7 @@ export const planFlip = ({
     after,
     decks = new Map(),
     findPile = () => null,
+    deckLeft = new Map(),
     config = flipConfig
 }) => {
     if (!before || before.size === 0) {
@@ -261,14 +270,20 @@ export const planFlip = ({
                 (!!now.underOf && before.get(now.underOf)?.source === now.source) ||
                 (now.source === 'underneath' && !now.inPopup);
             if (move) {
-                plan.push({ ...move, ...turnOf(change), ...(under && { under }) });
+                plan.push({
+                    ...move,
+                    ...turnOf(change),
+                    ...(under && { under }),
+                    ...(move.travel && inPile(findPile(uuid), now.source))
+                });
             } else if (change.turnFrom && now.el) {
                 plan.push({ type: 'turn', uuid, el: now.el, ...turnOf(change) });
             }
             continue;
         }
 
-        const origin = now.from && decks.get(now.from);
+        const from = now.from || deckLeft.get(uuid);
+        const origin = from && decks.get(from);
         // A card newly shown under a pile's top card came from the deck only if the top card did; otherwise the
         // top card leaving uncovered it
         const uncovered = now.under && (!now.underOf || before.has(now.underOf));
@@ -297,23 +312,45 @@ export const planFlip = ({
             ...(change.rotate !== 0 && aboutCentre(origin, now)),
             rotate: change.rotate,
             travel: change.travel,
-            sequential: !now.from.startsWith(plotDeckPrefix),
+            sequential: !from.startsWith(plotDeckPrefix),
             size: sizeBetween(origin, now),
             ...turnOf(change),
             old: { left: origin.left, top: origin.top },
             now: { left: now.left, top: now.top },
-            toSource: now.source
+            toSource: now.source,
+            ...inPile(findPile(uuid), now.source)
         });
     }
 
-    for (const [uuid, was] of before) {
-        const gone = was.el ? !was.el.isConnected : !!was.faceNode;
+    for (let [uuid, was] of before) {
+        const left = !!was.el && was.el.isConnected && leaving(was.el);
+        const gone = was.el ? !was.el.isConnected || left : !!was.faceNode;
         if (after.has(uuid) || !gone) {
             continue;
+        }
+        // A card still in a leaving part stays there as it goes, so a copy of it makes the journey
+        if (left) {
+            was = { ...was, el: null };
         }
 
         const found = findPile(uuid);
         if (found && found.source === was.source) {
+            if (!was.under && !was.inPopup && found.pileEl) {
+                plan.push({
+                    type: 'stay',
+                    el: was.el,
+                    ...(!was.el && { built: { uuid, faceNode: was.faceNode, rot: was.rot || 0 } }),
+                    rect: was,
+                    area: found.area,
+                    pileEl: found.pileEl,
+                    now: {
+                        left: found.left,
+                        top: found.top,
+                        width: found.width,
+                        height: found.height
+                    }
+                });
+            }
             continue;
         }
         const pile = found || returnedToDeck(was, decks);
@@ -346,12 +383,55 @@ export const planFlip = ({
             area: pile.area,
             pileEl: pile.pileEl,
             old: { left: was.left, top: was.top },
-            now: { left: pile.left, top: pile.top },
+            now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
             fromSource: was.source,
             liftedFrom: was.el ? was.source : 'carried',
             toSource: pile.source,
             depth: pile.depth,
             returning: pile.source === 'draw deck'
+        });
+    }
+
+    for (const [uuid, deckKey] of deckLeft) {
+        const origin = decks.get(deckKey);
+        const pile = !before.has(uuid) && !after.has(uuid) && findPile(uuid);
+        const faceNode = origin?.el?.querySelector('[data-card-body]')?.cloneNode(true);
+        if (!pile || pile.source === 'draw deck' || !faceNode) {
+            continue;
+        }
+        const was = { ...origin, slot: origin, rot: 0, source: 'draw deck', face: back };
+        const change = changeBetween(was, restingIn(pile, was, back), back);
+        const turned = change.rotate !== 0;
+        const middle = turned && centre(origin);
+        const target = turned && centre(pile);
+        plan.push({
+            type: 'ghost',
+            el: null,
+            built: { uuid, faceNode, rot: 0 },
+            rect: {
+                left: origin.left,
+                top: origin.top,
+                width: origin.width,
+                height: origin.height
+            },
+            dx: turned ? target.x - middle.x : pile.left - origin.left,
+            dy: turned ? target.y - middle.y : pile.top - origin.top,
+            ...(turned && {
+                rotate: change.rotate,
+                origin: { x: middle.x - origin.left, y: middle.y - origin.top }
+            }),
+            ...(change.turnTo && { turnTo: change.turnTo, reveal: true }),
+            size: sizeBetween(pile, origin),
+            travel: true,
+            behind: !!pile.covered,
+            area: pile.area,
+            pileEl: pile.pileEl,
+            old: { left: origin.left, top: origin.top },
+            now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
+            fromSource: 'draw deck',
+            liftedFrom: 'carried',
+            toSource: pile.source,
+            depth: pile.depth
         });
     }
 
@@ -395,15 +475,18 @@ const byOldPlace = (a, b) => {
     return Math.abs(rows) > sameRow ? rows : a.old.left - b.old.left;
 };
 
+const pileOf = (item) => item.pileEl ?? item.toSource;
+
 const stackTopLast = (items) => {
-    const sources = new Set(
-        items.filter((item) => item.type === 'ghost').map((item) => item.toSource)
-    );
-    for (const source of sources) {
-        const places = items.flatMap((item, index) => (item.toSource === source ? [index] : []));
+    const piles = new Set(items.map(pileOf).filter(Boolean));
+    for (const pile of piles) {
+        const places = items.flatMap((item, index) => (pileOf(item) === pile ? [index] : []));
         const ordered = places
             .map((index) => items[index])
             .sort((a, b) => {
+                if (a.depth !== undefined && b.depth !== undefined) {
+                    return b.depth - a.depth;
+                }
                 if ((a.type === 'ghost') !== (b.type === 'ghost')) {
                     return a.type === 'ghost' ? -1 : 1;
                 }
@@ -438,6 +521,31 @@ const causesShift = (traveller, shifter) => {
 export const holdAfterReturns = (plan, config = flipConfig) =>
     plan.filter((item) => item.returning).length > 1 ? config.duration + config.shuffleGap : 0;
 
+const landsAt = (item) =>
+    item.delay +
+    (!item.returning && !item.nested && slapsInto(item.toSource) ? slapConfig.move : item.duration);
+
+// A pile shows what was on it until the first card lands, and each card that lands until the next one covers it
+const holdPiles = (items) => {
+    const landings = new Map();
+    for (const item of items) {
+        if (item.pileEl && item.travel && ['move', 'ghost'].includes(item.type)) {
+            landings.set(item.pileEl, [...(landings.get(item.pileEl) ?? []), landsAt(item)]);
+        }
+    }
+    return items.flatMap((item) => {
+        const times = landings.get(item.pileEl) ?? [];
+        if (item.type === 'stay') {
+            return times.length ? [{ ...item, keep: Math.min(...times) }] : [];
+        }
+        if (item.type === 'ghost' && item.pileEl) {
+            const later = times.filter((time) => time > landsAt(item));
+            return [later.length ? { ...item, keep: Math.min(...later) } : item];
+        }
+        return [item];
+    });
+};
+
 export const scheduleFlip = (plan, config = flipConfig) => {
     const hold = holdAfterReturns(plan, config);
     const travellers = plan
@@ -463,11 +571,11 @@ export const scheduleFlip = (plan, config = flipConfig) => {
     });
 
     if (!sequence) {
-        return scheduled;
+        return holdPiles(scheduled);
     }
 
     const timed = scheduled.filter((item) => item.type !== 'exit' && item.travel);
-    return scheduled.map((item) => {
+    return holdPiles(scheduled).map((item) => {
         if (item.type !== 'move' || item.travel) {
             return item;
         }
@@ -508,12 +616,13 @@ export const registerPile = (id, entry) => {
 
 const isCovered = (source) =>
     [...piles.values()].some(
-        (entry) => entry.source === source && entry.covered && entry.el.isConnected
+        (entry) =>
+            entry.source === source && entry.covered && entry.el.isConnected && !leaving(entry.el)
     );
 
 const findPile = (uuid) => {
     for (const entry of piles.values()) {
-        if (entry.uuids.has(uuid) && entry.el.isConnected) {
+        if (entry.uuids.has(uuid) && entry.el.isConnected && !leaving(entry.el)) {
             const code = entry.codes?.get(uuid);
             return {
                 ...topOfPile(entry.el),
@@ -554,8 +663,24 @@ export const drawHoldRemaining = () => Math.max(0, drawHoldUntil - performance.n
 
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
 
-export const captureCards = () => {
+let deckLeft = new Map();
+
+const deckCards = (game) =>
+    new Map(
+        Object.values(game?.players ?? {}).flatMap((player) =>
+            (player.cardPiles?.drawDeck ?? []).map((card) => [card.uuid, player.user?.username])
+        )
+    );
+
+// The cards that have left a draw deck, by the deck they left: a card can come from a deck to anywhere
+const leftDecks = (previous, next) => {
+    const now = deckCards(next);
+    return new Map([...deckCards(previous)].filter(([uuid, owner]) => owner && !now.has(uuid)));
+};
+
+export const captureCards = (previous, next) => {
     const cards = motionOff() ? null : measureCards();
+    deckLeft = previous && next ? leftDecks(previous, next) : new Map();
     if (dropOrigin) {
         if (cards) {
             const { uuid, rect, source, rot, faceNode, under } = dropOrigin;
@@ -985,11 +1110,114 @@ const animateGhost = (item) => {
               easing: flipConfig.easing,
               fill: 'both'
           });
-    whenOver(animation, () => {
+    if (item.pileEl) {
+        steer({
+            el,
+            box: rect,
+            planned: item.now,
+            target: () => (item.pileEl.isConnected ? topOfPile(item.pileEl) : null),
+            progress: progressOf(animation, delay, slap ? slapConfig.move : duration)
+        });
+    }
+    const held = item.keep
+        ? el.animate([{ opacity: 1 }, { opacity: 1 }], { duration: item.keep, fill: 'both' })
+        : null;
+    Promise.allSettled([animation.finished, held?.finished]).then(() => {
         el.remove();
         showLabel();
     });
+    return el;
 };
+
+// The old top card waits in the pile's own stack, under its cards, so it moves and resizes with the pile for nothing
+const animateStay = (item) => {
+    const stack = item.pileEl.querySelector('[data-pile-stack]');
+    if (!stack) {
+        return null;
+    }
+    const el = item.el ?? buildGhost(item.built, item.rect);
+    for (const node of [el, ...el.querySelectorAll('[data-flip]')]) {
+        node.removeAttribute('data-flip');
+    }
+    el.style.cssText +=
+        ';position:absolute;left:0;top:0;margin:0;transform:none;pointer-events:none';
+    if (!item.el) {
+        surfaceOf(el)?.style.setProperty('width', '100%');
+        surfaceOf(el)?.style.setProperty('height', '100%');
+        el.style.cssText += ';width:100%;height:100%';
+    }
+    stack.prepend(el);
+    const held = el.animate([{ opacity: 1 }, { opacity: 1 }], {
+        duration: item.keep,
+        fill: 'both'
+    });
+    whenOver(held, () => el.remove());
+    return el;
+};
+
+// A flight follows the place it is going to as the board moves or resizes under it, a little more of the way as it
+// goes. Places are read just after a frame is painted, when the layout is already worked out and reading it costs
+// next to nothing, and the flights are moved in the next frame.
+const steering = new Set();
+let steerFrame = 0;
+let measuring = 0;
+
+const measureFlights = () => {
+    measuring = 0;
+    for (const flight of steering) {
+        if (!flight.el.isConnected) {
+            steering.delete(flight);
+            continue;
+        }
+        if (!flight.origin) {
+            const [x, y] = getComputedStyle(flight.el).transformOrigin.split(' ').map(parseFloat);
+            flight.origin = { x: flight.box.left + x, y: flight.box.top + y };
+        }
+        flight.place = flight.target();
+    }
+};
+
+const steerAll = () => {
+    steerFrame = 0;
+    for (const flight of steering) {
+        if (flight.place && flight.el.isConnected) {
+            steerTo(flight, flight.place);
+        }
+    }
+    if (steering.size > 0) {
+        measuring ||= setTimeout(measureFlights, 0);
+        steerFrame = requestAnimationFrame(steerAll);
+    }
+};
+
+const unmoved = (a, b) =>
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs(a.top - b.top) < 0.5 &&
+    Math.abs((a.width ?? 0) - (b.width ?? 0)) < 0.5;
+
+// The scale turns about the flight's transform origin, so the move makes up for how far that shifts its landing box
+const steerTo = (flight, place) => {
+    const { el, planned, origin, progress } = flight;
+    if (!flight.steered && unmoved(place, planned)) {
+        return;
+    }
+    flight.steered = true;
+    const share = progress();
+    const grown = planned.width && place.width ? place.width / planned.width : 1;
+    const scale = 1 + (grown - 1) * share;
+    const x = (place.left - planned.left) * share - (scale - 1) * (planned.left - origin.x);
+    const y = (place.top - planned.top) * share - (scale - 1) * (planned.top - origin.y);
+    el.style.translate = `${x}px ${y}px`;
+    el.style.scale = Math.abs(scale - 1) < 0.001 ? '' : String(scale);
+};
+
+const steer = (flight) => {
+    steering.add({ ...flight });
+    measuring ||= setTimeout(measureFlights, 0);
+    steerFrame ||= requestAnimationFrame(steerAll);
+};
+const progressOf = (animation, delay, travel) => () =>
+    Math.min(1, Math.max(0, ((animation.currentTime ?? 0) - delay) / travel));
 
 const animateExit = ({ el, rect, duration }) => {
     detach(el, rect);
@@ -1055,10 +1283,12 @@ const flyAbove = (el) => {
         node.removeAttribute('data-flip-deck');
     }
     copy.dataset.flipCopy = el.dataset.flip;
-    detach(copy, { ...rectOf(el), scale: cardScaleOf(el) });
+    const from = rectOf(el);
+    detach(copy, { ...from, scale: cardScaleOf(el) });
     el.style.visibility = 'hidden';
     return {
         target: copy,
+        from,
         settle: () => {
             const running = () =>
                 endingAnimations(copy).filter((animation) => animation.playState !== 'finished');
@@ -1111,36 +1341,6 @@ const inFlight = () => {
     return new Set(flights.keys());
 };
 
-const steerTime = 200;
-
-const steerFlights = (flying, after) => {
-    const now = performance.now();
-    for (const uuid of flying) {
-        const flight = flights.get(uuid);
-        const place = after.get(uuid);
-        if (!flight?.copy?.isConnected || !flight.to || !place) {
-            continue;
-        }
-        const dx = place.left - flight.to.left;
-        const dy = place.top - flight.to.top;
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
-            continue;
-        }
-        const from = flight.shift;
-        const to = { x: from.x + dx, y: from.y + dy };
-        flight.copy.animate(
-            [{ translate: `${from.x}px ${from.y}px` }, { translate: `${to.x}px ${to.y}px` }],
-            {
-                duration: Math.max(steerTime, flight.land - now),
-                easing: 'ease-out',
-                fill: 'forwards'
-            }
-        );
-        flight.shift = to;
-        flight.to = { left: place.left, top: place.top };
-    }
-};
-
 export const playPendingFlip = (root = document) => {
     const before = pending;
     pending = null;
@@ -1164,29 +1364,38 @@ export const playPendingFlip = (root = document) => {
     if (landInPopup && after.has(landInPopup)) {
         landInPopup = null;
     }
-    steerFlights(flying, after);
+    const left = new Map(deckLeft);
     for (const uuid of [ignored, ...flying, ...taken]) {
         before.delete(uuid);
         after.delete(uuid);
+        left.delete(uuid);
     }
 
-    const plan = planFlip({ before, after, decks: measureDecks(root), findPile });
+    const plan = planFlip({ before, after, decks: measureDecks(root), findPile, deckLeft: left });
     if (plan.length === 0 || plan.length > flipConfig.maxAnimated) {
         return;
     }
 
     drawHoldUntil = Math.max(drawHoldUntil, performance.now() + holdAfterReturns(plan));
+    const faces = unloadedFaces(plan);
+    const touched = [];
+    const started = [];
     for (const item of scheduleFlip(plan)) {
         if (item.type === 'exit') {
             animateExit(item);
             continue;
         }
         if (item.type === 'ghost') {
-            animateGhost(item);
+            touched.push(animateGhost(item));
+            continue;
+        }
+        if (item.type === 'stay') {
+            touched.push(animateStay(item));
             continue;
         }
         if (item.type === 'turn') {
             turnInPlace(item);
+            touched.push(item.el);
             continue;
         }
 
@@ -1195,17 +1404,28 @@ export const playPendingFlip = (root = document) => {
         const duration = slap ? slapTotal : item.duration;
         const easing = slap ? 'linear' : flipConfig.easing;
         const flies = item.type === 'move' && item.travel && !item.nested;
-        const { target, settle } = flies
+        const { target, settle, from } = flies
             ? flyAbove(item.el)
             : { target: item.el, settle: () => null };
+        touched.push(target, item.el);
         const showLabel = flies ? holdLabel(labelOf(item.el)) : () => {};
-        target.animate(slap ? slapKeyframes(item) : keyframesFor(item), {
+        const motion = target.animate(slap ? slapKeyframes(item) : keyframesFor(item), {
             id: 'flip',
             duration,
             easing,
             delay: item.delay,
             fill: 'backwards'
         });
+        // A duplicate's own card moves under its copy, so the copy has nothing still to follow
+        if (from && item.toSource !== 'duplicate') {
+            steer({
+                el: target,
+                box: from,
+                planned: from,
+                target: () => placeOf(item.uuid, item.el),
+                progress: progressOf(motion, item.delay, slap ? slapConfig.move : duration)
+            });
+        }
 
         if (item.turnFrom) {
             turnFace(target, {
@@ -1224,13 +1444,13 @@ export const playPendingFlip = (root = document) => {
 
         if (flies) {
             const land = performance.now() + item.delay + duration;
-            flights.set(item.uuid, {
+            const flight = {
                 end: target === item.el ? land : Infinity,
                 land,
-                copy: target === item.el ? null : target,
-                to: item.now,
-                shift: { x: 0, y: 0 }
-            });
+                copy: target === item.el ? null : target
+            };
+            flights.set(item.uuid, flight);
+            started.push(flight);
             if (slap) {
                 bounceCard(target, item);
             } else {
@@ -1259,4 +1479,66 @@ export const playPendingFlip = (root = document) => {
         };
         (settle() ?? settledFlight(target)).then(landed, landed);
     }
+    if (faces.length > 0) {
+        waitForFaces(faces, touched, started);
+    }
+};
+
+// The card that a copy flies to: the same element, or the one that has replaced it since
+const placeOf = (uuid, el) => {
+    const card = el.isConnected
+        ? el
+        : [...document.querySelectorAll(`[data-flip="${CSS.escape(uuid)}"]`)].find(
+              (each) => !each.closest('[data-popup]') && !leaving(each)
+          );
+    return card ? rectOf(card) : null;
+};
+
+const isLoaded = (src) => {
+    const probe = new Image();
+    probe.src = src;
+    return probe.complete && probe.naturalWidth > 0;
+};
+
+const unloadedFaces = (plan) => [
+    ...new Set(
+        plan
+            .map((item) => item.turnTo)
+            .filter((src) => src && !src.includes('cardback') && !isLoaded(src))
+    )
+];
+
+const faceWait = 1200;
+const isOwnAnimation = (animation) =>
+    !(typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) &&
+    !(typeof CSSAnimation !== 'undefined' && animation instanceof CSSAnimation);
+
+// Cards wait where they are for the faces they turn over to, so they never turn to an empty card
+const waitForFaces = (faces, touched, started) => {
+    const animations = [
+        ...new Set(
+            touched
+                .filter(Boolean)
+                .flatMap((el) => el.getAnimations({ subtree: true }))
+                .filter(
+                    (animation) => isOwnAnimation(animation) && animation.playState === 'running'
+                )
+        )
+    ];
+    animations.forEach((animation) => animation.pause());
+    const paused = performance.now();
+    const loaded = faces.map((src) => {
+        const image = new Image();
+        image.src = src;
+        return image.decode().catch(() => {});
+    });
+    const waited = new Promise((resolve) => setTimeout(resolve, faceWait));
+    Promise.race([Promise.all(loaded), waited]).then(() => {
+        const late = performance.now() - paused;
+        for (const flight of started) {
+            flight.land += late;
+            flight.end += late;
+        }
+        animations.forEach((animation) => animation.playState === 'paused' && animation.play());
+    });
 };
