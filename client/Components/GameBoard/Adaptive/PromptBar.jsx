@@ -95,7 +95,7 @@ const LogText = ({ entry, hurry, onHold }) => {
     );
 };
 
-const skipClass = 'flex h-full items-center px-1.5 text-[11px] leading-none';
+const skipClass = 'flex h-full items-center px-1.5 text-[--spacing(2.75)] leading-none';
 
 const PhaseOrLog = ({ phase, feed, className }) => (
     <div className={classNames('relative', className)}>
@@ -218,11 +218,11 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
                     icon={button.icon}
                     withBackground
                     noSize={false}
-                    className='flex! h-[22.4px]! w-[22.4px]! shrink-0 items-center justify-center rounded-full text-[12px] leading-none!'
+                    className='flex! size-[--spacing(5.6)]! shrink-0 items-center justify-center rounded-full text-[--spacing(3)] leading-none!'
                 />
             )}
             {shortcut && (
-                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[10px] font-normal opacity-60'>
+                <kbd className='pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-sans text-[--spacing(2.5)] font-normal opacity-60'>
                     {shortcut}
                 </kbd>
             )}
@@ -278,7 +278,10 @@ const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
 );
 
 const Rule = () => (
-    <div aria-hidden className='mx-auto mt-1 h-px w-[min(80%,576px)] shrink-0 bg-gold-hair' />
+    <div
+        aria-hidden
+        className='mx-auto mt-1 h-px w-[min(80%,--spacing(144))] shrink-0 bg-gold-hair'
+    />
 );
 
 const lineRest = 1.6;
@@ -359,7 +362,11 @@ const titleFade = {
 const PhaseTrack = ({ phase, feed, beside }) => (
     <div className='flex items-center justify-center gap-2 px-2 pt-1'>
         {beside}
-        <PhaseOrLog phase={phase} feed={feed} className='w-[min(100%,576px)] min-w-0 shrink' />
+        <PhaseOrLog
+            phase={phase}
+            feed={feed}
+            className='w-[min(100%,--spacing(144))] min-w-0 shrink'
+        />
         {beside}
     </div>
 );
@@ -515,7 +522,7 @@ const PromptBar = ({
             aria-hidden
             data-prompt-spill={retracted ? 'back' : 'out'}
             className={classNames(
-                'shrink-0 text-[11px] text-ink-faint transition-transform duration-300 ease-in-out',
+                'shrink-0 text-[--spacing(2.75)] text-ink-faint transition-transform duration-300 ease-in-out',
                 { 'rotate-180': !retracted }
             )}
         />

@@ -413,7 +413,7 @@ const GameMenu = ({
                             <FontAwesomeIcon
                                 icon={faWrench}
                                 title='Manual mode is on'
-                                className='absolute left-0.5 top-0.5 text-[9.6px] text-danger'
+                                className='absolute left-0.5 top-0.5 text-[--spacing(2.4)] text-danger'
                             />
                         )}
                         {newSpectators && !inBar.has('spectators') && (

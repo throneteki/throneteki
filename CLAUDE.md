@@ -107,8 +107,7 @@ specs.
 - Sizes, spacing and text in `client` use rem: Tailwind's spacing steps (`px-5.5`, `max-w-110`), or
   a rem value where there is no step (`text-[0.625rem]`). Use px only for hairlines, borders and
   outlines, shadows and blurs, media queries, SVG coordinates, positions measured in JavaScript and
-  minimum touch targets. The exception is fixed lengths inside a `hud-zoom` element, which are px
-  because older Safari doesn't scale rem under CSS `zoom` (see [docs/design.md](docs/design.md)).
+  minimum touch targets.
 - Write Tailwind classes in their canonical form: `z-450` not `z-[450]`, `z-0!` not `!z-0`,
   `pt-(--safe-top)` not `pt-[var(--safe-top)]`, `has-checked:` not `has-[:checked]:`. The Tailwind
   CSS IntelliSense extension flags the others as `suggestCanonicalClasses`; leave none behind.

@@ -235,7 +235,7 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
 
         return (
             <div
-                className={classNames('flex gap-2 py-1 leading-[19.2px]', {
+                className={classNames('flex gap-2 py-1 leading-[--spacing(4.8)]', {
                     '-mx-2 bg-white/[0.035] px-2': sender.name === username,
                     'opacity-60': message.pending,
                     'chat-arrive': arriving
@@ -259,7 +259,7 @@ const Message = memo(function Message({ message, username, compact, arrive }) {
 
     return (
         <div
-            className={classNames('wrap-break-word leading-[19.2px] text-ink-dim', {
+            className={classNames('wrap-break-word leading-[--spacing(4.8)] text-ink-dim', {
                 'opacity-60': message.pending,
                 'chat-arrive': arriving
             })}
