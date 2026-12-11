@@ -222,7 +222,7 @@ const UserAdmin = () => {
                     isPending={isFetching}
                 >
                     {isFetching && <Spinner color='current' size='sm' />}
-                    Find
+                    <span className='contents'>Find</span>
                 </Button>
             </form>
 

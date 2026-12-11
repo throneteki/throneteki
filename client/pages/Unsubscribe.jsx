@@ -39,7 +39,8 @@ const Unsubscribe = ({ id, token }) => {
                     onPress={() => unsubscribe({ id, token })}
                     variant='primary'
                 >
-                    {isLoading && <Spinner color='current' size='sm' />}Stop these emails
+                    {isLoading && <Spinner color='current' size='sm' />}
+                    <span className='contents'>Stop these emails</span>
                 </Button>
             </div>
         );
