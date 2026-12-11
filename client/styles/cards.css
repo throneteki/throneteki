@@ -54,14 +54,33 @@
 }
 .ring-selectable {
     box-shadow: 0 0 calc(var(--ring) * 3) calc(var(--ring) * 3) var(--select);
-    animation: ring-breathe 1.8s ease-in-out infinite;
 }
 .ring-participating {
     box-shadow: 0 0 var(--ring) calc(var(--ring) * 2) rgb(239 68 68);
 }
 .ring-danger {
     box-shadow: 0 0 calc(var(--ring) * 2) calc(var(--ring) * 2) rgb(153 27 27);
-    animation: ring-danger 1.1s ease-in-out infinite;
+}
+
+/* The rings breathe by fading a wider glow in and out over them: only its opacity changes, which the browser animates
+   without painting the glow again each frame. Every element given one of these rings is positioned. */
+.ring-selectable::after,
+.ring-danger::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+}
+.ring-selectable::after {
+    box-shadow: 0 0 calc(var(--ring) * 9) calc(var(--ring) * 3)
+        color-mix(in srgb, var(--select) 55%, transparent);
+    animation: ring-glow 1.8s ease-in-out infinite;
+}
+.ring-danger::after {
+    box-shadow: 0 0 calc(var(--ring) * 8) calc(var(--ring) * 4) rgb(220 38 38 / 0.85);
+    animation: ring-glow 1.1s ease-in-out infinite;
 }
 .ring-saved {
     box-shadow: 0 0 var(--ring) calc(var(--ring) * 2) rgb(34 197 94);
@@ -80,15 +99,9 @@
     animation: ring-arrive 1.6s ease-out;
 }
 
-@keyframes ring-breathe {
+@keyframes ring-glow {
     50% {
-        box-shadow: 0 0 calc(var(--ring) * 9) calc(var(--ring) * 3)
-            color-mix(in srgb, var(--select) 55%, transparent);
-    }
-}
-@keyframes ring-danger {
-    50% {
-        box-shadow: 0 0 calc(var(--ring) * 8) calc(var(--ring) * 4) rgb(220 38 38 / 0.85);
+        opacity: 1;
     }
 }
 @keyframes ring-arrive {
@@ -97,8 +110,8 @@
     }
 }
 
-[data-motion='off'] .ring-selectable,
-[data-motion='off'] .ring-danger,
+[data-motion='off'] .ring-selectable::after,
+[data-motion='off'] .ring-danger::after,
 [data-motion='off'] .ring-new {
     animation: none;
 }

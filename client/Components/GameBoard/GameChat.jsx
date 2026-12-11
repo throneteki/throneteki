@@ -135,11 +135,11 @@ const GameChat = ({
                 onClick={isOpen ? onToggle : undefined}
             />
             <div className={classNames(className, 'chat-drawer', { 'chat-open': isOpen })}>
-                <div
-                    aria-hidden
-                    className='pointer-events-none absolute inset-y-0 left-0 z-1 w-px bg-gold-hair phone-chat:top-auto phone-chat:right-0 phone-chat:h-px phone-chat:w-auto'
-                />
-                <div className='h-full w-full overflow-hidden phone-board:bg-panel/95 phone-board:p-[max(0px,calc(var(--safe-top)-var(--board-chat-top,0px)))_env(safe-area-inset-right,0px)_var(--safe-bottom)_env(safe-area-inset-left,0px)]'>
+                <div className='chat-panel h-full w-full overflow-hidden phone-board:bg-panel/95 phone-board:p-[max(0px,calc(var(--safe-top)-var(--board-chat-top,0px)))_env(safe-area-inset-right,0px)_var(--safe-bottom)_env(safe-area-inset-left,0px)]'>
+                    <div
+                        aria-hidden
+                        className='pointer-events-none absolute inset-y-0 left-0 z-1 w-px bg-gold-hair phone-chat:top-auto phone-chat:right-0 phone-chat:h-px phone-chat:w-auto'
+                    />
                     <div
                         className='flex h-full w-full min-w-96 flex-col hud-zoom bg-panel/90 phone-chat:min-w-0'
                         {...swipe}

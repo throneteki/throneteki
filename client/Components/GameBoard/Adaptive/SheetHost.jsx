@@ -768,7 +768,7 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                             current
                                 ? 'border-gold bg-quiet text-gold'
                                 : choose
-                                  ? 'ring-selectable border-select bg-select/10 text-ink [--ring-scale:1]'
+                                  ? 'ring-selectable relative border-select bg-select/10 text-ink [--ring-scale:1]'
                                   : 'border-edge text-ink-dim'
                         )}
                         onClick={() => !current && pile.open()}
