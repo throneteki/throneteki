@@ -146,14 +146,10 @@ html[data-board-layout='short'] {
     }
     .chat-drawer,
     .chat-drawer.chat-open {
-        --chat-top: max(var(--board-chat-top, 0px), var(--visual-top, 0px));
-        top: var(--chat-top);
+        top: var(--board-chat-top, 0px);
         left: 0;
         right: 0;
-        height: max(
-            0px,
-            min(var(--visual-top, 0px) + var(--visual-height, 100%), 100%) - var(--chat-top)
-        );
+        height: max(0px, min(var(--visual-height, 100%), 100%) - var(--board-chat-top, 0px));
         clip-path: inset(0);
         transition-property: translate, clip-path;
         transition-duration: 300ms;

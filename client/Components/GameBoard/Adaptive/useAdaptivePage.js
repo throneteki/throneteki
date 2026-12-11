@@ -30,39 +30,12 @@ export const useAdaptivePage = (active) => {
         if (android) {
             html.dataset.androidBoard = '';
         }
-        // What the keyboard leaves of the screen, which the chat fills so its input stays above the keyboard. Measured
-        // from the chat's container, as the browser may pan the page, or (iOS) the fixed board with it, to show a field
-        // as the keyboard opens. Firefox for Android in full screen never reports the keyboard (Mozilla bug 1886881).
+        // How much of the screen the keyboard leaves, which the chat fills (--visual-height), so its input stays above
+        // the keyboard. Firefox for Android in full screen never reports the keyboard (Mozilla bug 1886881).
         const visual = window.visualViewport;
-        const fit = () => {
-            const base =
-                document.querySelector('.chat-drawer')?.offsetParent?.getBoundingClientRect().top ??
-                0;
-            html.style.setProperty('--visual-top', `${Math.max(0, visual.offsetTop - base)}px`);
-            html.style.setProperty(
-                '--visual-height',
-                `${visual.height + Math.min(0, visual.offsetTop - base)}px`
-            );
-        };
-        // The keyboard settles after the focus moves, and not every browser reports each step of it
-        let settling = 0;
-        const fitWhileSettling = () => {
-            cancelAnimationFrame(settling);
-            const until = performance.now() + 1000;
-            const step = () => {
-                fit();
-                if (performance.now() < until) {
-                    settling = requestAnimationFrame(step);
-                }
-            };
-            step();
-        };
+        const fit = () => html.style.setProperty('--visual-height', `${visual.height}px`);
         if (visual) {
             visual.addEventListener('resize', fit);
-            visual.addEventListener('scroll', fit);
-            window.addEventListener('scroll', fit, { passive: true });
-            document.addEventListener('focusin', fitWhileSettling);
-            document.addEventListener('focusout', fitWhileSettling);
             fit();
         }
         // The page itself never scrolls under the board: a touch-drag on the board would otherwise scroll it, leaving
@@ -116,15 +89,7 @@ export const useAdaptivePage = (active) => {
             document.removeEventListener('focusin', holdHeight);
             document.removeEventListener('focusout', afterTyping);
             html.style.removeProperty('--board-height');
-            if (visual) {
-                visual.removeEventListener('resize', fit);
-                visual.removeEventListener('scroll', fit);
-                window.removeEventListener('scroll', fit);
-                document.removeEventListener('focusin', fitWhileSettling);
-                document.removeEventListener('focusout', fitWhileSettling);
-                cancelAnimationFrame(settling);
-            }
-            html.style.removeProperty('--visual-top');
+            visual?.removeEventListener('resize', fit);
             html.style.removeProperty('--visual-height');
             if (phantomBottom) {
                 html.style.removeProperty('--safe-bottom');
