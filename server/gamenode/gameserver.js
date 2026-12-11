@@ -1,7 +1,7 @@
 import _ from 'underscore';
 import { Server as socketio } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import Sentry from '@sentry/node';
+import * as Sentry from '@sentry/node';
 import http from 'http';
 import https from 'https';
 import fs from 'fs';
@@ -17,12 +17,13 @@ import TextHelper from '../game/TextHelper.js';
 import HealthServer from './healthserver.js';
 import { checkSecrets } from '../configCheck.js';
 import { appendDelta, diffGameState, snapshotGameState } from '../../shared/gameStateDiff.js';
+import { sentryDataCollection } from '../../shared/sentryDataCollection.js';
 
 if (config.sentryDsn) {
     Sentry.init({
         dsn: config.sentryDsn,
         release: process.env.VERSION || 'Local build',
-        includeLocalVariables: true
+        dataCollection: sentryDataCollection
     });
 }
 
@@ -162,10 +163,7 @@ class GameServer {
             });
         }
 
-        Sentry.configureScope((scope) => {
-            scope.setExtra('extra', debugData);
-        });
-        Sentry.captureException(e);
+        Sentry.captureException(e, { extra: { extra: debugData } });
 
         if (game) {
             game.addMessage(

@@ -6,8 +6,7 @@ import 'jquery-validation';
 import 'jquery-validation-unobtrusive';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import * as Sentry from '@sentry/browser';
-import * as SentryReact from '@sentry/react';
+import * as Sentry from '@sentry/react';
 import { createRoot } from 'react-dom/client';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 
@@ -16,6 +15,7 @@ import { navigate } from './redux/reducers/navigation';
 
 import './index.css';
 import { keepPulsesInStep } from './pulseClock';
+import { sentryDataCollection } from '../shared/sentryDataCollection.js';
 import ErrorMessage from './Components/Site/ErrorMessage';
 
 keepPulsesInStep();
@@ -65,7 +65,7 @@ const sentryOptions = {
         return event;
     },
     release: import.meta.env.VITE_VERSION || 'Local build',
-    includeLocalVariables: true
+    dataCollection: sentryDataCollection
 };
 
 if (import.meta.env.VITE_SENTRY_KEY) {
@@ -92,7 +92,7 @@ root.render(
                     closeOnClick
                     pauseOnHover
                 />
-                <SentryReact.ErrorBoundary
+                <Sentry.ErrorBoundary
                     fallback={({ error, componentStack }) => (
                         <ErrorMessage
                             title='Unexpected Error'
@@ -107,7 +107,7 @@ ${componentStack || ''}`
                     )}
                 >
                     <Application />
-                </SentryReact.ErrorBoundary>
+                </Sentry.ErrorBoundary>
             </div>
         </NextThemesProvider>
     </Provider>
