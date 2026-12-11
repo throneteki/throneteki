@@ -244,7 +244,7 @@ const PlayerStatsBar = ({
                 )}
             >
                 {!vertical && (
-                    <span className='max-w-32 truncate pr-2 font-bold max-md:hidden'>
+                    <span className='max-w-32 truncate pr-2 font-bold leading-normal max-md:hidden'>
                         {username || 'Noone'}
                     </span>
                 )}

@@ -236,13 +236,25 @@ const GameMenu = ({
     const measuring = room > 0;
     useLayoutEffect(() => {
         const row = measureRef.current;
-        if (row) {
-            setWidths(
-                Object.fromEntries(
-                    [...row.children].map((child) => [child.dataset.key, child.offsetWidth])
-                )
-            );
+        if (!row) {
+            return;
         }
+        const measure = () =>
+            setWidths((current) => {
+                const next = Object.fromEntries(
+                    [...row.children].map((child) => [child.dataset.key, child.offsetWidth])
+                );
+                const keys = Object.keys(next);
+                const same =
+                    keys.length === Object.keys(current).length &&
+                    keys.every((key) => next[key] === current[key]);
+                return same ? current : next;
+            });
+        measure();
+        // The labels widen once the web font loads, which may be after the first measure
+        const observer = new ResizeObserver(measure);
+        [...row.children].forEach((child) => observer.observe(child));
+        return () => observer.disconnect();
     }, [itemsKey, measuring]);
     const widthOf = (item) => widths[item.key] ?? Infinity;
     const pinnedItems = items.filter((item) => pinned.includes(item.key));
