@@ -154,6 +154,13 @@ jobs:
                     awsSesRegion: "${{ vars.AWS_SES_REGION || 'eu-west-1' }}"
                     awsAccessKeyId: "${{ secrets.AWS_ACCESS_KEY_ID }}"
                     awsSecretAccessKey: "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+                    altArts:
+                      s3:
+                        endpoint: "${{ vars.ALT_ARTS_S3_ENDPOINT }}"
+                        region: "${{ vars.ALT_ARTS_S3_REGION }}"
+                        bucket: "${{ vars.ALT_ARTS_S3_BUCKET }}"
+                        accessKeyId: "${{ secrets.ALT_ARTS_S3_ACCESS_KEY_ID }}"
+                        secretAccessKey: "${{ secrets.ALT_ARTS_S3_SECRET_ACCESS_KEY }}"
                     emailFrom: "${{ vars.EMAIL_FROM || 'The Iron Throne <noreply@theironthrone.net>' }}"
                     emailReplyTo: "${{ vars.EMAIL_REPLY_TO }}"
                     emailBlockKey: "${{ secrets.EMAIL_BLOCK_KEY }}"

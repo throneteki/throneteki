@@ -45,7 +45,7 @@ import { receiveNodeStatus } from '../reducers/admin';
 import { setAuthTokens } from '../reducers/auth';
 import { reconnectGameNow, startGameConnecting } from '../reducers/game';
 import { createSocketAuth } from '../refreshAuthToken';
-import { vaultChanged } from './api';
+import { altArtCollectionChanged } from './api';
 
 const LobbyMessage = Object.freeze({
     ClearGameState: 'cleargamestate',
@@ -206,7 +206,7 @@ const lobbyMiddleware = (store) => {
             });
 
             socket.on(LobbyMessage.AltArtsPending, () => {
-                dispatch(vaultChanged());
+                dispatch(altArtCollectionChanged());
             });
 
             socket.on(LobbyMessage.Banner, (message) => {

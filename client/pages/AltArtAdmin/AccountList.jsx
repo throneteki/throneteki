@@ -6,7 +6,7 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import Field from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
-import { failureMessage } from '../../Components/Vault/vaultFormat';
+import { failureMessage } from '../../Components/AltArts/altArtFormat';
 import { usePreviewAltArtRecipientsMutation } from '../../redux/middleware/api';
 import BulkAddDialog from './BulkAddDialog';
 

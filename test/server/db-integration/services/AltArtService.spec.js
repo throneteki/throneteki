@@ -1,5 +1,6 @@
 import db, { resetDatabase } from '../helpers/database.js';
 import AltArtService, { AltArtError } from '../../../../server/services/AltArtService.js';
+import { newPublicId } from '../../../../server/altArtImages.js';
 
 describe('Postgres AltArtService', function () {
     beforeEach(async function () {
@@ -34,7 +35,9 @@ describe('Postgres AltArtService', function () {
                     cardCode: '01141',
                     description: 'Painted for the winter tour',
                     artist: 'A. Painter',
-                    sourceUrl: 'https://example.com/jon.png',
+                    publicId: newPublicId(),
+                    width: 608,
+                    height: 838,
                     occasionText: 'Winter Tour 2025',
                     ...overrides
                 },
@@ -49,7 +52,7 @@ describe('Postgres AltArtService', function () {
     });
 
     describe('arts', function () {
-        it('should create a draft with a random public id and the card details', async function () {
+        it('should create a draft with its image and the card details', async function () {
             const art = await this.addArt({ draft: true });
 
             expect(art).toEqual(
@@ -59,7 +62,10 @@ describe('Postgres AltArtService', function () {
                     cardType: 'character',
                     status: 'draft',
                     occasion: 'Winter Tour 2025',
-                    publicId: expect.stringMatching(/^[\w-]{22}$/)
+                    publicId: expect.stringMatching(/^[\w-]{22}$/),
+                    width: 608,
+                    height: 838,
+                    imageUploadedAt: expect.any(Date)
                 })
             );
         });
@@ -107,6 +113,52 @@ describe('Postgres AltArtService', function () {
 
             await this.service.setArtStatus(active._id, 'retired', this.admin);
             await expect(edit(active)).rejects.toThrow('Only draft arts can be edited');
+        });
+
+        it('should replace a draft image, and keep it when only the details change', async function () {
+            const draft = await this.addArt({ draft: true });
+            const details = { cardCode: '01141', occasionText: 'Edited' };
+
+            const kept = await this.service.updateArt(draft._id, details, this.admin);
+            expect(kept).toEqual(
+                expect.objectContaining({
+                    publicId: draft.publicId,
+                    width: 608,
+                    occasion: 'Edited'
+                })
+            );
+            expect(kept.imageUploadedAt).toEqual(draft.imageUploadedAt);
+
+            const replaced = await this.service.updateArt(
+                draft._id,
+                { ...details, publicId: 'newimage', width: 912, height: 1257 },
+                this.admin
+            );
+            expect(replaced).toEqual(
+                expect.objectContaining({ publicId: 'newimage', width: 912, height: 1257 })
+            );
+            expect(replaced.imageUploadedAt.getTime()).toBeGreaterThanOrEqual(
+                draft.imageUploadedAt.getTime()
+            );
+        });
+
+        it('should delete draft arts only, giving back the image to remove', async function () {
+            const draft = await this.addArt({ draft: true });
+            const active = await this.addArt();
+
+            await expect(this.service.deleteArt(draft._id)).resolves.toBe(draft.publicId);
+            expect(await this.service.getArt(draft._id)).toBeUndefined();
+
+            await expect(this.service.deleteArt(active._id)).rejects.toThrow(
+                'Only draft arts can be deleted'
+            );
+            await this.service.setArtStatus(active._id, 'retired', this.admin);
+            await expect(this.service.deleteArt(active._id)).rejects.toThrow(
+                'Only draft arts can be deleted'
+            );
+            expect(await this.service.getArt(active._id)).toEqual(
+                expect.objectContaining({ status: 'retired' })
+            );
         });
 
         it('should only send active arts', async function () {

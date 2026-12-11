@@ -4,7 +4,7 @@ import { cardImageSrc } from '../../cardImageSrc';
 import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
-import { useShownArt } from '../Vault/useShowAltArts';
+import { useShownArt } from '../AltArts/useShowAltArts';
 
 const slowImageMs = 3000;
 
@@ -17,6 +17,7 @@ const failedArts = new Set();
 const CardFace = ({
     code,
     art,
+    full = false,
     type,
     orientation,
     className,
@@ -26,7 +27,8 @@ const CardFace = ({
 }) => {
     const shownArt = useShownArt(art);
     const [, setArtFailures] = useState(0);
-    const altSrc = shownArt && !failedArts.has(shownArt) ? cardImageSrc(code, shownArt) : undefined;
+    const altSrc =
+        shownArt && !failedArts.has(shownArt) ? cardImageSrc(code, shownArt, { full }) : undefined;
     const src = altSrc || cardImageSrc(code);
     const imageRef = useRef(null);
     const known = (image) => (loadedImages.has(image) ? 'loaded' : 'loading');

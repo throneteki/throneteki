@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button, Spinner } from '@heroui/react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
 import CardHoverable from '../../Components/Images/CardHoverable';
@@ -10,42 +12,38 @@ import RadioField from '../../Components/Site/RadioField';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
 import EventSelect from '../../Components/Games/EventSelect';
-import { ArtDetails } from '../../Components/Vault/RedeemDialog';
+import { ArtDetails } from '../../Components/AltArts/RedeemDialog';
 import SearchPickerField from './SearchPickerField';
-import { cardImageSrc } from '../../cardImageSrc';
+import { altArtImageSrc, cardImageSrc } from '../../cardImageSrc';
 import {
+    AltArtImageTypes,
     ArtStatusLabels,
     artCardItems,
+    artImageProblem,
+    artSize,
     cardNameOf,
     cardTypeOf,
-    errorMessage,
     failureMessage,
-    isLandscape
-} from '../../Components/Vault/vaultFormat';
+    isLandscape,
+    readArtImage
+} from '../../Components/AltArts/altArtFormat';
 import {
     useAddAltArtMutation,
     useGetCardsQuery,
     useGetEventsQuery,
-    usePreviewAltArtImageMutation,
     useSaveAltArtMutation
 } from '../../redux/middleware/api';
 
-const PreviewDelayMs = 600;
 const FormId = 'art-form';
+const CopiedMs = 2000;
 
 const initialFields = (art) => ({
     cardCode: art?.cardCode ?? null,
-    sourceUrl: art?.sourceUrl ?? '',
     description: art?.description ?? '',
     artist: art?.artist ?? '',
     occasionKind: art?.occasionEventId ? 'event' : 'text',
     occasionEventId: art?.occasionEventId ?? null,
     occasionText: art?.occasionEventId ? '' : (art?.occasionText ?? '')
-});
-
-const initialPreview = (art) => ({
-    state: art ? 'ready' : 'empty',
-    image: art ? `/img/alt-arts/${art.publicId}.png` : undefined
 });
 
 const CardFrame = ({ landscape, label, children }) => (
@@ -62,14 +60,72 @@ const CardFrame = ({ landscape, label, children }) => (
     </figure>
 );
 
+function formError({ fields, image, imageError, previewSrc }) {
+    if (!fields.cardCode) {
+        return 'Choose a card';
+    }
+
+    if (image?.isChecking) {
+        return 'Checking the image…';
+    }
+
+    if (imageError) {
+        return 'The image doesn’t fit this card';
+    }
+
+    if (!previewSrc) {
+        return 'Choose an image';
+    }
+
+    if (fields.occasionKind === 'event' ? !fields.occasionEventId : !fields.occasionText.trim()) {
+        return 'Give the occasion';
+    }
+
+    return undefined;
+}
+
+const CopyLinkButton = ({ url }) => {
+    const [copied, setCopied] = useState(false);
+
+    useEffect(() => {
+        if (!copied) {
+            return;
+        }
+
+        const timer = setTimeout(() => setCopied(false), CopiedMs);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            toast.success('Image link copied');
+        } catch {
+            toast.error(`Couldn’t copy the link. It is ${url}`);
+        }
+    };
+
+    return (
+        <Button size='sm' variant='secondary' onPress={copy}>
+            <FontAwesomeIcon
+                icon={copied ? faCheck : faCopy}
+                className={copied ? 'text-success' : undefined}
+            />
+            {copied ? 'Copied' : 'Copy image link'}
+        </Button>
+    );
+};
+
 const ArtDialog = ({ art, isOpen, onClose }) => {
     const [fields, setFields] = useState(() => initialFields(art));
-    const [preview, setPreview] = useState(() => initialPreview(art));
+    const [image, setImage] = useState();
+    const [isDragging, setIsDragging] = useState(false);
     const [wasOpen, setWasOpen] = useState(isOpen);
+    const fileInput = useRef();
     const isReadOnly = !!art && art.status !== 'draft';
     const { data: cards } = useGetCardsQuery({});
     const { data: events } = useGetEventsQuery();
-    const [previewImage] = usePreviewAltArtImageMutation();
     const [addArt, { isLoading: isAdding }] = useAddAltArtMutation();
     const [saveArt, { isLoading: isSaving }] = useSaveAltArtMutation();
     const isSubmitting = isAdding || isSaving;
@@ -77,99 +133,80 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
     const cardItems = useMemo(() => artCardItems(cards), [cards]);
     const cardType = cardTypeOf(cards, fields.cardCode);
     const landscape = isLandscape(cardType);
+    const size = artSize(cardType);
+    const savedImageFits = !!art && isLandscape(art.cardType) === landscape;
 
     if (isOpen !== wasOpen) {
         setWasOpen(isOpen);
         if (isOpen) {
             setFields(initialFields(art));
-            setPreview(initialPreview(art));
+            setImage(undefined);
         }
     }
 
     const setField = (name) => (value) => setFields((current) => ({ ...current, [name]: value }));
 
-    const imageKey = `${fields.cardCode}|${fields.sourceUrl.trim()}`;
-    const savedKey = art ? `${art.cardCode}|${art.sourceUrl}` : undefined;
-
     useEffect(() => {
-        const url = fields.sourceUrl.trim();
-        if (!fields.cardCode || !url) {
-            setPreview({ state: 'empty' });
+        if (!image?.url) {
             return;
         }
 
-        if (imageKey === savedKey) {
-            setPreview({ state: 'ready', image: `/img/alt-arts/${art.publicId}.png` });
+        return () => URL.revokeObjectURL(image.url);
+    }, [image?.url]);
+
+    const chooseFile = async (file) => {
+        if (!file || !fields.cardCode || isReadOnly) {
             return;
         }
 
-        let cancelled = false;
-        setPreview({ state: 'loading' });
-        const timer = setTimeout(async () => {
-            try {
-                const result = await previewImage({ url, cardCode: fields.cardCode }).unwrap();
-                if (!cancelled) {
-                    setPreview({ state: 'ready', image: result.image });
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    setPreview({
-                        state: 'error',
-                        error: errorMessage(err, 'Couldn’t load that image')
-                    });
-                }
-            }
-        }, PreviewDelayMs);
-
-        return () => {
-            cancelled = true;
-            clearTimeout(timer);
-        };
-        // The preview only depends on the card and the address
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [imageKey]);
-
-    const validationError = useMemo(() => {
-        if (!fields.cardCode) {
-            return 'Choose a card';
+        setImage({ file, isChecking: true });
+        try {
+            const dimensions = await readArtImage(file);
+            setImage((current) =>
+                current?.file === file
+                    ? { file, url: URL.createObjectURL(file), ...dimensions }
+                    : current
+            );
+        } catch (err) {
+            setImage((current) =>
+                current?.file === file ? { file, error: err.message } : current
+            );
         }
+    };
 
-        if (!fields.sourceUrl.trim()) {
-            return 'Enter the image URL';
-        }
+    const imageError =
+        image?.error ??
+        (image?.url && artImageProblem({ type: image.file.type, ...image }, cardType)) ??
+        (art && !image && !savedImageFits
+            ? 'This card is a different shape from the saved image. Choose an image for it.'
+            : undefined);
+    const previewSrc = image
+        ? !imageError && image.url
+        : savedImageFits && altArtImageSrc(art.publicId);
+    const hoverArt = image ? image.url : art?.publicId;
 
-        if (preview.state === 'loading') {
-            return 'Loading the image…';
-        }
-
-        if (preview.state !== 'ready') {
-            return 'The image needs to load before saving';
-        }
-
-        if (
-            fields.occasionKind === 'event' ? !fields.occasionEventId : !fields.occasionText.trim()
-        ) {
-            return 'Give the occasion';
-        }
-
-        return undefined;
-    }, [fields, preview.state]);
+    const validationError = formError({ fields, image, imageError, previewSrc });
 
     const onSave = async () => {
-        const body = {
-            cardCode: fields.cardCode,
-            sourceUrl: fields.sourceUrl.trim(),
-            description: fields.description.trim(),
-            artist: fields.artist.trim(),
-            occasionEventId: fields.occasionKind === 'event' ? fields.occasionEventId : null,
-            occasionText: fields.occasionKind === 'text' ? fields.occasionText.trim() : null
-        };
+        const form = new FormData();
+        form.append('cardCode', fields.cardCode);
+        form.append('description', fields.description.trim());
+        form.append('artist', fields.artist.trim());
+        if (fields.occasionKind === 'event') {
+            form.append('occasionEventId', fields.occasionEventId);
+        } else {
+            form.append('occasionText', fields.occasionText.trim());
+        }
+
+        if (image?.file) {
+            form.append('image', image.file);
+        }
 
         try {
             if (art) {
-                await saveArt({ id: art._id, art: body }).unwrap();
+                await saveArt({ id: art._id, art: form }).unwrap();
             } else {
-                await addArt(body).unwrap();
+                await addArt(form).unwrap();
             }
 
             toast.success(art ? 'Art saved' : 'Art saved as a draft. Activate it to send it.');
@@ -178,6 +215,8 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
             toast.error(failureMessage('save the art', err));
         }
     };
+
+    const canChooseImage = !!fields.cardCode && !isReadOnly && !isSubmitting;
 
     return (
         <Dialog
@@ -219,7 +258,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
             <p className='mb-4 text-sm text-ink-dim'>
                 {isReadOnly
                     ? 'This art is locked. Retire it and create a new one to change anything.'
-                    : 'The image is downloaded when you save, and cropped from the centre to card size.'}
+                    : 'The image is uploaded when you save, and cropped from the centre to the card’s exact shape.'}
             </p>
             <form
                 id={FormId}
@@ -243,21 +282,75 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             isDisabled={isReadOnly}
                             isRequired
                         />
-                        <Field
-                            label='Image URL'
-                            type='url'
-                            placeholder='https://'
-                            description={
-                                fields.cardCode
-                                    ? 'A PNG or JPEG, up to 15 MB. It previews here before you save.'
-                                    : 'Choose a card first'
-                            }
-                            value={fields.sourceUrl}
-                            onValueChange={setField('sourceUrl')}
-                            isDisabled={isReadOnly || !fields.cardCode}
-                            errorMessage={preview.state === 'error' ? preview.error : undefined}
-                            isRequired
-                        />
+                        {!isReadOnly && (
+                            <div className='flex flex-col gap-1'>
+                                <span className='label label--required text-sm text-ink-dim'>
+                                    Image
+                                </span>
+                                <input
+                                    ref={fileInput}
+                                    type='file'
+                                    accept={AltArtImageTypes.join(',')}
+                                    hidden
+                                    onChange={(event) => {
+                                        const file = event.target.files?.[0];
+                                        event.target.value = '';
+                                        chooseFile(file);
+                                    }}
+                                />
+                                <button
+                                    type='button'
+                                    disabled={!canChooseImage}
+                                    onClick={() => fileInput.current?.click()}
+                                    onDragOver={(event) => {
+                                        event.preventDefault();
+                                        setIsDragging(canChooseImage);
+                                    }}
+                                    onDragLeave={() => setIsDragging(false)}
+                                    onDrop={(event) => {
+                                        event.preventDefault();
+                                        setIsDragging(false);
+                                        chooseFile(event.dataTransfer.files?.[0]);
+                                    }}
+                                    className={classNames(
+                                        'flex min-h-20 flex-col items-center justify-center gap-1 border border-dashed px-3 py-3 text-center transition-colors',
+                                        canChooseImage
+                                            ? 'border-gold-line text-ink-dim hover:border-gold hover:text-ink'
+                                            : 'cursor-not-allowed border-gold-hair text-ink-faint',
+                                        isDragging && 'outline-2 outline-offset-4 outline-gold'
+                                    )}
+                                >
+                                    {image?.isChecking ? (
+                                        <Spinner color='current' size='sm' />
+                                    ) : (
+                                        <>
+                                            <span className='text-sm'>
+                                                {!fields.cardCode
+                                                    ? 'Choose a card first'
+                                                    : previewSrc
+                                                      ? 'Replace the image: choose one or drop it here'
+                                                      : 'Choose an image or drop one here'}
+                                            </span>
+                                            <span className='text-xs text-ink-faint'>
+                                                {image?.width
+                                                    ? `${image.file.name}, ${image.width} by ${image.height} pixels`
+                                                    : `PNG, JPEG or WebP, up to 15 MB, at least ${size.width} by ${size.height} pixels`}
+                                            </span>
+                                        </>
+                                    )}
+                                </button>
+                                {imageError ? (
+                                    <span role='alert' className='text-sm text-danger'>
+                                        {imageError}
+                                    </span>
+                                ) : (
+                                    <span className='text-sm text-ink-faint'>
+                                        A little larger is better where the card text is small. Up
+                                        to three times card size is kept, for the zoomed card.
+                                    </span>
+                                )}
+                            </div>
+                        )}
                         <RadioField
                             label='Occasion'
                             orientation='horizontal'
@@ -330,34 +423,34 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 )}
                             </CardFrame>
                             <CardFrame landscape={landscape} label='Alt art'>
-                                {preview.state === 'loading' && (
-                                    <Spinner color='current' size='sm' />
-                                )}
-                                {preview.state === 'ready' && (
+                                {previewSrc ? (
                                     <CardHoverable
                                         code={fields.cardCode}
-                                        art={preview.image}
+                                        art={hoverArt}
                                         className='size-full'
                                     >
                                         <img
-                                            src={preview.image}
+                                            src={previewSrc}
                                             alt=''
                                             className='size-full object-cover'
                                         />
                                     </CardHoverable>
-                                )}
-                                {preview.state === 'error' && (
-                                    <span className='px-2 text-center text-xs text-danger'>
-                                        {preview.error}
-                                    </span>
-                                )}
-                                {preview.state === 'empty' && (
+                                ) : (
                                     <span className='px-2 text-center text-xs text-ink-faint'>
-                                        Enter an image URL
+                                        Choose an image
                                     </span>
                                 )}
                             </CardFrame>
                         </div>
+                        {art &&
+                            (art.imageUrl ? (
+                                <CopyLinkButton url={art.imageUrl} />
+                            ) : (
+                                <p className='max-w-72 text-center text-xs text-ink-faint'>
+                                    Image storage isn’t set up on this server, so there’s no link to
+                                    copy.
+                                </p>
+                            ))}
                         <figure className='w-full max-w-72 border-t border-gold-hair pt-3'>
                             <figcaption className='mb-1.5 text-xs text-ink-faint'>
                                 How players see it

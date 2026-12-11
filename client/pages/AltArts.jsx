@@ -15,14 +15,14 @@ import Notice from '../Components/Site/Notice';
 import Pager from '../Components/Site/Pager';
 import FactionFilter from '../Components/Table/FactionFilter';
 import PendingButton from '../Components/Site/PendingButton';
-import RedeemDialog from '../Components/Vault/RedeemDialog';
-import VaultBadge from '../Components/Vault/VaultBadge';
-import { altArtImageSrc, useVault } from '../Components/Vault/useVault';
+import RedeemDialog from '../Components/AltArts/RedeemDialog';
+import AltArtBadge from '../Components/AltArts/AltArtBadge';
+import { useAltArts } from '../Components/AltArts/useAltArts';
 import CardHoverable from '../Components/Images/CardHoverable';
-import { cardLabelOf, failureMessage, isLandscape } from '../Components/Vault/vaultFormat';
-import { cardImageSrc } from '../cardImageSrc';
+import { cardLabelOf, failureMessage, isLandscape } from '../Components/AltArts/altArtFormat';
+import { altArtImageSrc, cardImageSrc } from '../cardImageSrc';
 import { Constants } from '../constants';
-import { createMockVault, isMockMode } from '../dev/mockData';
+import { createMockAltArtCollection, isMockMode } from '../dev/mockData';
 import { navigate } from '../redux/reducers/navigation';
 import { useGetCardsQuery, useSetAltArtInUseMutation } from '../redux/middleware/api';
 
@@ -261,11 +261,11 @@ const Picker = ({ group, isOpen, onSetInUse, onClose }) => {
     );
 };
 
-const Vault = () => {
+const AltArts = () => {
     const dispatch = useDispatch();
-    const live = useVault();
+    const live = useAltArts();
     const [mock, setMock] = useState(() =>
-        import.meta.env.DEV && isMockMode() ? createMockVault() : null
+        import.meta.env.DEV && isMockMode() ? createMockAltArtCollection() : null
     );
     const { owned, pending } = mock ?? live;
     const username = mock ? 'designreview' : live.username;
@@ -349,7 +349,7 @@ const Vault = () => {
         if (requestedCard && groups.some((group) => group.cardCode === requestedCard)) {
             setPicking(requestedCard);
             setIsPickerOpen(true);
-            dispatch(navigate('/vault', '', true));
+            dispatch(navigate('/alt-arts', '', true));
         }
     }, [requestedCard, groups, dispatch]);
 
@@ -370,11 +370,13 @@ const Vault = () => {
 
     let content;
     if (!username) {
-        content = <Notice kind='info'>Log in to see My Vault.</Notice>;
+        content = <Notice kind='info'>Log in to see your alt arts.</Notice>;
     } else if (isLoading) {
         content = <LoadingSpinner className='py-10' />;
     } else if (isError) {
-        content = <Notice kind='error'>My Vault couldn&apos;t be loaded. Try again later.</Notice>;
+        content = (
+            <Notice kind='error'>Your alt arts couldn&apos;t be loaded. Try again later.</Notice>
+        );
     } else if (groups.length === 0) {
         content = (
             <p className='py-10 text-center text-sm text-ink-dim'>
@@ -436,7 +438,7 @@ const Vault = () => {
     return (
         <Page size='wide'>
             <Frame
-                title='My Vault'
+                title='Alt Arts'
                 description='Your alternate art cards. Choose the art each card shows; everyone at the table sees it, unless they turn alt arts off.'
                 actions={
                     username && (
@@ -444,7 +446,7 @@ const Vault = () => {
                             {pending.length > 0 && (
                                 <Button variant='primary' onPress={() => openRedeem('pending')}>
                                     Redeem
-                                    <VaultBadge count={pending.length} isInverted />
+                                    <AltArtBadge count={pending.length} isInverted />
                                 </Button>
                             )}
                             {!mock && (
@@ -483,4 +485,4 @@ const Vault = () => {
     );
 };
 
-export default Vault;
+export default AltArts;

@@ -18,8 +18,13 @@ import {
     failureMessage,
     formatDay,
     isLandscape
-} from '../../Components/Vault/vaultFormat';
-import { useGetAltArtsQuery, useSetAltArtStatusMutation } from '../../redux/middleware/api';
+} from '../../Components/AltArts/altArtFormat';
+import { altArtImageSrc } from '../../cardImageSrc';
+import {
+    useDeleteAltArtMutation,
+    useGetAltArtsQuery,
+    useSetAltArtStatusMutation
+} from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
 
 const StatusTone = { draft: 'warning', active: 'success', retired: undefined };
@@ -35,7 +40,7 @@ const DefaultStatuses = ['draft', 'active'];
 export const ArtThumb = ({ art, className }) => (
     <CardHoverable code={art.cardCode} art={art.publicId} className='shrink-0'>
         <img
-            src={`/img/alt-arts/${art.publicId}.png`}
+            src={altArtImageSrc(art.publicId)}
             alt=''
             loading='lazy'
             className={classNames(
@@ -74,14 +79,25 @@ const ArtActions = ({ art, pendingAction, onEdit, onAction, onSend }) => (
             {art.status === 'draft' ? 'Edit' : 'View'}
         </Button>
         {art.status === 'draft' && (
-            <PendingButton
-                size='sm'
-                variant='primary'
-                isPending={pendingAction === 'activate'}
-                onPress={() => onAction('activate')}
-            >
-                Activate
-            </PendingButton>
+            <>
+                <PendingButton
+                    size='sm'
+                    variant='primary'
+                    isPending={pendingAction === 'activate'}
+                    onPress={() => onAction('activate')}
+                >
+                    Activate
+                </PendingButton>
+                <PendingButton
+                    size='sm'
+                    variant='ghost'
+                    className='text-danger'
+                    isPending={pendingAction === 'delete'}
+                    onPress={() => onAction('delete')}
+                >
+                    Delete
+                </PendingButton>
+            </>
         )}
         {art.status === 'active' && (
             <>
@@ -117,7 +133,10 @@ const ArtsTab = ({ onEdit, onSend }) => {
     const [retiring, setRetiring] = useState();
     const [activating, setActivating] = useState();
     const [isActivateOpen, setIsActivateOpen] = useState(false);
+    const [deleting, setDeleting] = useState();
     const [setStatus, { isLoading, originalArgs }] = useSetAltArtStatusMutation();
+    const [deleteArt, { isLoading: isDeleting, originalArgs: deletingId }] =
+        useDeleteAltArtMutation();
     const searched = useDebounced(search.trim(), 300);
     const filters = useMemo(() => ({ statuses, search: searched }), [statuses, searched]);
 
@@ -136,16 +155,33 @@ const ArtsTab = ({ onEdit, onSend }) => {
         }
     };
 
+    const removeArt = async (art) => {
+        try {
+            await deleteArt(art._id).unwrap();
+            toast.success('Draft deleted');
+        } catch (err) {
+            toast.error(failureMessage('delete the draft', err));
+        }
+    };
+
+    const pendingActionFor = (art) => {
+        if (isDeleting && deletingId === art._id) {
+            return 'delete';
+        }
+
+        return isLoading && originalArgs?.id === art._id ? originalArgs.action : undefined;
+    };
+
     const actionsFor = (art) => (
         <ArtActions
             art={art}
-            pendingAction={
-                isLoading && originalArgs?.id === art._id ? originalArgs.action : undefined
-            }
+            pendingAction={pendingActionFor(art)}
             onEdit={() => onEdit(art)}
             onAction={(action) => {
                 if (action === 'retire') {
                     setRetiring(art);
+                } else if (action === 'delete') {
+                    setDeleting(art);
                 } else {
                     setActivating(art);
                     setIsActivateOpen(true);
@@ -250,7 +286,7 @@ const ArtsTab = ({ onEdit, onSend }) => {
                 dataLoadFn={useArtRows}
                 dataLoadArg={filters}
                 pageResetKey={`${statuses.join()}|${searched}`}
-                emptyContent='No alt arts yet. Create one from an image URL, then activate it to send it.'
+                emptyContent='No alt arts yet. Create one from an image, then activate it to send it.'
                 renderCard={renderCard}
             />
             <ConfirmDialog
@@ -278,6 +314,20 @@ const ArtsTab = ({ onEdit, onSend }) => {
                 onOk={() => {
                     changeStatus(retiring, 'retire');
                     setRetiring(undefined);
+                }}
+            />
+            <ConfirmDialog
+                isOpen={!!deleting}
+                isDestructive
+                title={deleting && `Delete the draft of ${artLabel(deleting)}?`}
+                message='The draft and its image are deleted, here and in storage. This can’t be undone.'
+                okLabel='Delete'
+                cancelLabel='Keep it'
+                onOpenChange={(open) => !open && setDeleting(undefined)}
+                onCancel={() => setDeleting(undefined)}
+                onOk={() => {
+                    removeArt(deleting);
+                    setDeleting(undefined);
                 }}
             />
         </div>

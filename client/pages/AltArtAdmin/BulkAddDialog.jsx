@@ -4,7 +4,7 @@ import { Button } from '@heroui/react';
 import Dialog from '../../Components/Site/Dialog';
 import { TextAreaField } from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
-import { failureMessage } from '../../Components/Vault/vaultFormat';
+import { failureMessage } from '../../Components/AltArts/altArtFormat';
 import { toast } from 'react-toastify';
 
 const NameBlock = ({ title, tone, children }) => (

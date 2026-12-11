@@ -1,7 +1,7 @@
 import React from 'react';
 import classNames from 'classnames';
 
-const VaultBadge = ({ count, isInverted, className }) =>
+const AltArtBadge = ({ count, isInverted, className }) =>
     count > 0 ? (
         <span
             aria-label={`${count} alt ${count === 1 ? 'art' : 'arts'} to redeem`}
@@ -17,4 +17,4 @@ const VaultBadge = ({ count, isInverted, className }) =>
         </span>
     ) : null;
 
-export default VaultBadge;
+export default AltArtBadge;

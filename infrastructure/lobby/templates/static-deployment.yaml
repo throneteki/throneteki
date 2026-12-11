@@ -34,9 +34,6 @@ spec:
                       - name: avatars
                         mountPath: /usr/share/nginx/html/img/avatar
                         readOnly: true
-                      - name: alt-arts
-                        mountPath: /usr/share/nginx/html/img/alt-arts
-                        readOnly: true
                       - name: site-files
                         mountPath: /usr/share/nginx/site
                         readOnly: true
@@ -54,9 +51,6 @@ spec:
                 - name: avatars
                   persistentVolumeClaim:
                       claimName: throneteki-avatars
-                - name: alt-arts
-                  persistentVolumeClaim:
-                      claimName: throneteki-alt-arts
                 - name: site-files
                   persistentVolumeClaim:
                       claimName: throneteki-site-files

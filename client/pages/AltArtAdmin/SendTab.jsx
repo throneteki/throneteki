@@ -8,9 +8,9 @@ import Field from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
 import { RadioOption } from '../../Components/Site/RadioField';
 import LoadingSpinner from '../../Components/Site/LoadingSpinner';
-import { artLabel, endOfDayIso, failureMessage } from '../../Components/Vault/vaultFormat';
+import { artLabel, endOfDayIso, failureMessage } from '../../Components/AltArts/altArtFormat';
 import CardHoverable from '../../Components/Images/CardHoverable';
-import { ArtCard, ArtDetails } from '../../Components/Vault/RedeemDialog';
+import { ArtCard, ArtDetails } from '../../Components/AltArts/RedeemDialog';
 import AccountList from './AccountList';
 import SearchPickerField from './SearchPickerField';
 import {
@@ -171,7 +171,7 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes }) => {
                     <MethodTile
                         value='accounts'
                         title='Add to accounts'
-                        description='Each player is emailed and redeems it in My Vault.'
+                        description='Each player is emailed and redeems it in Alt Arts.'
                         isDisabled={!canAddAccounts}
                         disabledReason='You need permission to manage users to look up accounts. Generate codes instead.'
                         isSelected={method === 'accounts'}
@@ -258,7 +258,7 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes }) => {
             <ConfirmDialog
                 isOpen={isConfirmOpen}
                 title={`Send ${art?.cardName} · ${art?.occasion}?`}
-                message={`${accounts.length} ${accounts.length === 1 ? 'player is' : 'players are'} emailed and can redeem it in My Vault.`}
+                message={`${accounts.length} ${accounts.length === 1 ? 'player is' : 'players are'} emailed and can redeem it in Alt Arts.`}
                 okLabel='Send'
                 cancelLabel='Back'
                 onOpenChange={setIsConfirmOpen}

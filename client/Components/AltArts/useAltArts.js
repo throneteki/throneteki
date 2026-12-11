@@ -1,9 +1,9 @@
 import { useSelector } from 'react-redux';
-import { useGetVaultQuery } from '../../redux/middleware/api';
+import { useGetAltArtCollectionQuery } from '../../redux/middleware/api';
 
-export const useVault = () => {
+export const useAltArts = () => {
     const username = useSelector((state) => state.auth.user?.username);
-    const query = useGetVaultQuery(username, { skip: !username });
+    const query = useGetAltArtCollectionQuery(username, { skip: !username });
 
     return {
         ...query,
@@ -13,34 +13,32 @@ export const useVault = () => {
     };
 };
 
-// A public id never contains a slash; the mock page uses whole addresses instead
-export const altArtImageSrc = (publicId) =>
-    publicId.includes('/') ? publicId : `/img/alt-arts/${publicId}.png`;
-
 const noArts = {};
 const artsInUseCache = new WeakMap();
 
-const artsInUse = (vault) => {
-    if (!vault) {
+const artsInUse = (collection) => {
+    if (!collection) {
         return noArts;
     }
 
-    if (!artsInUseCache.has(vault)) {
+    if (!artsInUseCache.has(collection)) {
         artsInUseCache.set(
-            vault,
+            collection,
             Object.fromEntries(
-                vault.owned.filter((art) => art.inUse).map((art) => [art.cardCode, art.publicId])
+                collection.owned
+                    .filter((art) => art.inUse)
+                    .map((art) => [art.cardCode, art.publicId])
             )
         );
     }
 
-    return artsInUseCache.get(vault);
+    return artsInUseCache.get(collection);
 };
 
 // The art the logged-in player uses for a card, for screens outside games such as their decks
 export const useOwnArt = (code) => {
     const username = useSelector((state) => state.auth.user?.username);
-    const { art } = useGetVaultQuery(username, {
+    const { art } = useGetAltArtCollectionQuery(username, {
         skip: !username,
         selectFromResult: ({ data }) => ({ art: artsInUse(data)[code] })
     });

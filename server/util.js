@@ -1,3 +1,5 @@
+import { rename, writeFile } from 'fs/promises';
+
 export function escapeRegex(regex) {
     return regex.replace(/[-[\]/{}()*+?.\\^$|]/g, '\\$&');
 }
@@ -50,4 +52,11 @@ export function getPublicEvent(event) {
         ...event,
         eventGameOptions: { ...eventGameOptions, hasPassword: !!password }
     };
+}
+
+// nginx serves image directories live, so a file is written under a temporary name and renamed
+// into place, rather than letting a browser cache a half-written image
+export async function writeAtomically(file, data) {
+    await writeFile(`${file}.tmp`, data);
+    await rename(`${file}.tmp`, file);
 }

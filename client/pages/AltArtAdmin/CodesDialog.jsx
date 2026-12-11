@@ -17,7 +17,7 @@ const CodesDialog = ({ codes = [], art, isOpen, onClose }) => {
         );
         downloadBlob(
             new Blob([`code,card,occasion\n${rows.join('\n')}\n`], { type: 'text/csv' }),
-            `vault-codes-${art._id}.csv`
+            `alt-art-codes-${art._id}.csv`
         );
     };
 

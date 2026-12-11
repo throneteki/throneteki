@@ -36,10 +36,9 @@ const AdminAreas = [
     { name: 'canManageEvents', label: 'Events' },
     {
         name: 'canManageAltArts',
-        label: 'Vaults',
-        hint: 'Create and retire alt arts, and revoke them'
+        label: 'Alt arts',
+        hint: 'Create, send, track and revoke alt arts. Sending to accounts also needs Users.'
     },
-    { name: 'canSendAltArts', label: 'Vaults: sending', hint: 'Send alt arts and generate codes' },
     { name: 'canManageUsers', label: 'Users' },
     { name: 'canManagePermissions', label: 'Permissions', hint: 'Can change these switches' },
     { name: 'canManageBanlist', label: 'Ban list' },

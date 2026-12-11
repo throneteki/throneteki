@@ -50,8 +50,18 @@
     refreshTokenRetentionDays: 30,
     sessionHistoryRetentionDays: 180,
     origin: 'http://localhost:4000',
-    // Where alt-art images are written; served at /img/alt-arts
-    altArts: { imageDir: 'public/img/alt-arts' },
+    // Alt-art images are kept in public/img/cards/alts and copied to the alts/ folder of an
+    // S3-compatible bucket (DigitalOcean Spaces). Every value is required to use the bucket; leave
+    // any one empty to keep images on this server only. In production these come from GitHub:
+    altArts: {
+        s3: {
+            endpoint: '', // Variable ALT_ARTS_S3_ENDPOINT, such as https://syd1.digitaloceanspaces.com
+            region: '', // Variable ALT_ARTS_S3_REGION, such as syd1
+            bucket: '', // Variable ALT_ARTS_S3_BUCKET
+            accessKeyId: '', // Secret ALT_ARTS_S3_ACCESS_KEY_ID
+            secretAccessKey: '' // Secret ALT_ARTS_S3_SECRET_ACCESS_KEY
+        }
+    },
     // Number of reverse proxy hops in front of the lobby whose X-Forwarded-For entries are trusted
     trustProxy: 1,
     minLobbyChatTime: 0, // The time (in seconds) an account has to be registered before it can chat in the lobby

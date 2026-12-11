@@ -6,8 +6,8 @@ import { toast } from 'react-toastify';
 import Dialog from '../Site/Dialog';
 import Field from '../Site/Field';
 import PendingButton from '../Site/PendingButton';
-import { errorMessage, failureMessage, formatDay, isLandscape } from './vaultFormat';
-import { altArtImageSrc } from './useVault';
+import { errorMessage, failureMessage, formatDay, isLandscape } from './altArtFormat';
+import { altArtImageSrc } from '../../cardImageSrc';
 import {
     useRedeemAltArtCodeMutation,
     useRedeemAltArtGrantMutation,
@@ -161,12 +161,12 @@ const RedeemDialog = ({
     let footer;
 
     if (redeemed) {
-        title = <>Added to My Vault{counter}</>;
+        title = <>Added to Alt Arts{counter}</>;
         body = (
             <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left'>
                 <ArtCard
                     art={redeemed}
-                    className='motion-safe:animate-[vault-reveal_400ms_ease-out]'
+                    className='motion-safe:animate-[alt-art-reveal_400ms_ease-out]'
                 />
                 <div>
                     <ArtDetails art={redeemed} />

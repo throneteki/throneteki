@@ -1,13 +1,9 @@
 import passport from 'passport';
 import ServiceFactory from '../services/ServiceFactory.js';
 import { AltArtError, MaxCodesPerRequest } from '../services/AltArtService.js';
-import {
-    AltArtImageError,
-    loadArtImage,
-    newPublicId,
-    readImageUrl,
-    saveArtImage
-} from '../altArtImages.js';
+import multer from 'multer';
+import { AltArtImageError, ImageErrors, newPublicId, prepareArtImage } from '../altArtImages.js';
+import { MaxAltArtBytes, isLandscape } from '../../shared/altArts.js';
 import {
     altArtImageLimiter,
     altArtRedeemIpLimiter,
@@ -33,13 +29,11 @@ const GrantMethods = ['direct', 'code'];
 
 const RedeemFailure = 'Code not valid';
 const AlreadyOwned = 'You already have this art. The code is still unused.';
-const DefaultImageDir = 'public/img/alt-arts';
 
 const authenticate = passport.authenticate('jwt', { session: false });
 
 export const canManage = (user) => !!user?.permissions?.canManageAltArts;
-export const canSend = (user) => canManage(user) || !!user?.permissions?.canSendAltArts;
-export const canAddAccounts = (user) => canSend(user) && !!user?.permissions?.canManageUsers;
+export const canAddAccounts = (user) => canManage(user) && !!user?.permissions?.canManageUsers;
 
 function requirePermission(check) {
     return (req, res, next) => {
@@ -52,7 +46,6 @@ function requirePermission(check) {
 }
 
 const requireManager = requirePermission(canManage);
-const requireSender = requirePermission(canSend);
 const requireAccountSender = requirePermission(canAddAccounts);
 
 function requireId(req, res, next) {
@@ -119,11 +112,6 @@ export function parseArt(body = {}) {
         return { error: 'Choose a card' };
     }
 
-    const url = readImageUrl(body.sourceUrl);
-    if (!url) {
-        return { error: 'The image URL must be a web address' };
-    }
-
     const description = readText(body.description, MaxDescriptionLength);
     if (description === undefined) {
         return {
@@ -160,7 +148,6 @@ export function parseArt(body = {}) {
     return {
         art: {
             cardCode,
-            sourceUrl: url.href,
             description: description || null,
             artist: artist || null,
             occasionEventId,
@@ -177,11 +164,37 @@ function readUsernames(value) {
     return typeof value === 'string' ? value.split(/[\n,]/) : [];
 }
 
+const readUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MaxAltArtBytes, files: 1, fields: 20, fieldSize: 4000 }
+}).single('image');
+
+// The art's details and its image come in one multipart form, so nothing is stored until both
+// are good
+function readArtForm(req, res, next) {
+    readUpload(req, res, (err) => {
+        if (err) {
+            const message =
+                err.code === 'LIMIT_FILE_SIZE'
+                    ? ImageErrors.tooLarge
+                    : 'The form could not be read';
+
+            return res.status(400).send({ success: false, message });
+        }
+
+        next();
+    });
+}
+
 export const init = function (server) {
     const configService = ServiceFactory.configService();
     const altArtService = ServiceFactory.altArtService(configService);
     const altArtEmailService = ServiceFactory.altArtEmailService(configService);
-    const imageDir = configService.getValue('altArts')?.imageDir || DefaultImageDir;
+    const storage = ServiceFactory.altArtStorageService(configService);
+
+    if (!storage.isEnabled) {
+        logger.warn('Alt-art S3 storage is not configured, so alt-art images are kept here only');
+    }
 
     const fail = (res, err, fallback) => {
         if (err instanceof AltArtError || err instanceof AltArtImageError) {
@@ -192,31 +205,39 @@ export const init = function (server) {
         res.status(500).send({ success: false, message: fallback });
     };
 
-    const loadImage = async (art) => {
-        const cardType = await altArtService.getCardType(art.cardCode);
-        if (!cardType) {
-            throw new AltArtError('That card does not exist');
-        }
+    const withImageUrl = (art) => art && { ...art, imageUrl: storage.imageUrl(art.publicId) };
 
-        if (cardType === 'title') {
-            throw new AltArtError("Title cards can't have alt art");
-        }
+    // The card's type, once the card and the occasion are known to be good, so no image work is
+    // wasted on an art that can't be saved
+    const checkArt = async (art) => {
+        const cardType = await altArtService.checkCardCode(art.cardCode);
+        await altArtService.resolveOccasion(art);
 
-        return loadArtImage(art.sourceUrl, cardType);
+        return cardType;
     };
 
-    const storeImage = async (art) => {
-        const { image, width, height } = await loadImage(art);
+    const storeImages = async (file, cardType) => {
+        const { full, small, width, height } = await prepareArtImage(file?.buffer, cardType);
         const publicId = newPublicId();
-        await saveArtImage(imageDir, publicId, image);
+        await storage.save(publicId, { full, small });
 
-        return { ...art, publicId, width, height, imageFetchedAt: new Date() };
+        return { publicId, width, height };
+    };
+
+    // The images are stored before the art is saved, and deleted again if it can't be
+    const saveWithImages = async (images, save) => {
+        try {
+            return await save();
+        } catch (err) {
+            await storage.delete(images.publicId);
+            throw err;
+        }
     };
 
     server.get(
         '/api/alt-arts',
         authenticate,
-        requireSender,
+        requireManager,
         wrapAsync(async (req, res) => {
             const { pageSize, limit, offset } = readPaging(req.query);
             const filters = {
@@ -229,14 +250,14 @@ export const init = function (server) {
                 altArtService.countArts(filters)
             ]);
 
-            res.send({ success: true, data: { arts, total, pageSize } });
+            res.send({ success: true, data: { arts: arts.map(withImageUrl), total, pageSize } });
         })
     );
 
     server.get(
         '/api/alt-arts/options',
         authenticate,
-        requireSender,
+        requireManager,
         wrapAsync(async (req, res) => {
             const statuses = req.query.status === 'active' ? ['active'] : undefined;
 
@@ -247,7 +268,7 @@ export const init = function (server) {
     server.get(
         '/api/alt-arts/:id',
         authenticate,
-        requireSender,
+        requireManager,
         requireId,
         wrapAsync(async (req, res) => {
             const [art] = await altArtService.getArts({ id: req.params.id });
@@ -255,38 +276,7 @@ export const init = function (server) {
                 return res.status(404).send({ success: false, message: 'That art does not exist' });
             }
 
-            res.send({ success: true, data: art });
-        })
-    );
-
-    server.post(
-        '/api/alt-arts/image-preview',
-        authenticate,
-        requireManager,
-        altArtImageLimiter,
-        wrapAsync(async (req, res) => {
-            const cardCode = typeof req.body.cardCode === 'string' ? req.body.cardCode : '';
-            if (!CardCodePattern.test(cardCode)) {
-                return res.status(400).send({ success: false, message: 'Choose a card first' });
-            }
-
-            try {
-                const { image, width, height } = await loadImage({
-                    cardCode,
-                    sourceUrl: req.body.url
-                });
-
-                res.set('Cache-Control', 'no-store').send({
-                    success: true,
-                    data: {
-                        image: `data:image/png;base64,${image.toString('base64')}`,
-                        width,
-                        height
-                    }
-                });
-            } catch (err) {
-                fail(res, err, 'An error occurred loading the image');
-            }
+            res.send({ success: true, data: withImageUrl(art) });
         })
     );
 
@@ -295,6 +285,7 @@ export const init = function (server) {
         authenticate,
         requireManager,
         altArtImageLimiter,
+        readArtForm,
         wrapAsync(async (req, res) => {
             const { art, error } = parseArt(req.body);
             if (error) {
@@ -302,9 +293,12 @@ export const init = function (server) {
             }
 
             try {
-                const saved = await altArtService.createArt(await storeImage(art), req.user._id);
+                const images = await storeImages(req.file, await checkArt(art));
+                const saved = await saveWithImages(images, () =>
+                    altArtService.createArt({ ...art, ...images }, req.user._id)
+                );
 
-                res.send({ success: true, data: saved });
+                res.send({ success: true, data: withImageUrl(saved) });
             } catch (err) {
                 fail(res, err, 'An error occurred saving the art');
             }
@@ -317,6 +311,7 @@ export const init = function (server) {
         requireManager,
         requireId,
         altArtImageLimiter,
+        readArtForm,
         wrapAsync(async (req, res) => {
             const { art, error } = parseArt(req.body);
             if (error) {
@@ -335,17 +330,46 @@ export const init = function (server) {
             }
 
             try {
-                const imageChanged =
-                    art.sourceUrl !== existing.sourceUrl || art.cardCode !== existing.cardCode;
-                const saved = await altArtService.updateArt(
-                    req.params.id,
-                    imageChanged ? await storeImage(art) : art,
-                    req.user._id
+                const cardType = await checkArt(art);
+                if (!req.file) {
+                    if (isLandscape(cardType) !== isLandscape(existing.cardType)) {
+                        throw new AltArtImageError(
+                            'That card is a different shape. Choose an image for it.'
+                        );
+                    }
+
+                    const saved = await altArtService.updateArt(req.params.id, art, req.user._id);
+
+                    return res.send({ success: true, data: withImageUrl(saved) });
+                }
+
+                const images = await storeImages(req.file, cardType);
+                const saved = await saveWithImages(images, () =>
+                    altArtService.updateArt(req.params.id, { ...art, ...images }, req.user._id)
                 );
 
-                res.send({ success: true, data: saved });
+                // Drafts are in no game and owned by no one, so the old image can go at once
+                await storage.delete(existing.publicId);
+
+                res.send({ success: true, data: withImageUrl(saved) });
             } catch (err) {
                 fail(res, err, 'An error occurred saving the art');
+            }
+        })
+    );
+
+    server.delete(
+        '/api/alt-arts/:id',
+        authenticate,
+        requireManager,
+        requireId,
+        wrapAsync(async (req, res) => {
+            try {
+                await storage.delete(await altArtService.deleteArt(req.params.id));
+
+                res.send({ success: true });
+            } catch (err) {
+                fail(res, err, 'An error occurred deleting the art');
             }
         })
     );
@@ -363,7 +387,9 @@ export const init = function (server) {
                 try {
                     res.send({
                         success: true,
-                        data: await altArtService.setArtStatus(req.params.id, status, req.user._id)
+                        data: withImageUrl(
+                            await altArtService.setArtStatus(req.params.id, status, req.user._id)
+                        )
                     });
                 } catch (err) {
                     fail(res, err, 'An error occurred changing the art');
@@ -449,7 +475,7 @@ export const init = function (server) {
     server.post(
         '/api/alt-arts/:id/codes',
         authenticate,
-        requireSender,
+        requireManager,
         requireId,
         wrapAsync(async (req, res) => {
             const count = Number(req.body.count);
@@ -488,7 +514,7 @@ export const init = function (server) {
     server.get(
         '/api/alt-art-grants/totals',
         authenticate,
-        requireSender,
+        requireManager,
         wrapAsync(async (req, res) => {
             const artId = IdPattern.test(req.query.art ?? '') ? req.query.art : null;
 
@@ -499,7 +525,7 @@ export const init = function (server) {
     server.get(
         '/api/alt-art-grants',
         authenticate,
-        requireSender,
+        requireManager,
         wrapAsync(async (req, res) => {
             const artId = IdPattern.test(req.query.art ?? '') ? req.query.art : null;
             const { pageSize, limit, offset } = readPaging(req.query);

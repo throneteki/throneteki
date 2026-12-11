@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ComboBox, Description, Input, Label, ListBox } from '@heroui/react';
 
-import { MatchLimit, matchItems } from '../../Components/Vault/vaultFormat';
+import { MatchLimit, matchItems } from '../../Components/AltArts/altArtFormat';
 
 const SearchPickerField = ({
     label,

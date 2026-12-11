@@ -25,6 +25,5 @@ storage:
     className: local-path
     cardImages: 5Gi
     avatars: 1Gi
-    altArts: 1Gi
 
 resources: {}

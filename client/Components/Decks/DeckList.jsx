@@ -25,7 +25,7 @@ import { Checkbox } from '@heroui/react';
 import DeckStatus from './DeckStatus';
 import ConfirmDialog from '../Site/ConfirmDialog';
 import { toast } from 'react-toastify';
-import { OwnCardHoverable, OwnCardImage } from '../Vault/OwnCard';
+import { OwnCardHoverable, OwnCardImage } from '../AltArts/OwnCard';
 import FactionFilter from '../Table/FactionFilter';
 import { Constants } from '../../constants';
 import ImportDeckModal from './ImportDeckModal';

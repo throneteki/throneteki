@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useGetCardsQuery } from '../../redux/middleware/api';
 import { sortBy } from 'underscore';
-import { OwnCardHoverable } from '../Vault/OwnCard';
+import { OwnCardHoverable } from '../AltArts/OwnCard';
 import classNames from 'classnames';
 import ThronesIcon from '../GameBoard/ThronesIcon';
 

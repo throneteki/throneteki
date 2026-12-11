@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import EventEmitter from 'events';
 import defaultDb from '../db/index.js';
 import { codeHint, formatCode, generateCode, hashCode, normaliseCode } from '../altArtCodes.js';
@@ -43,8 +42,8 @@ const likePattern = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 const ArtColumns = `a.id::text AS "_id", a.public_id AS "publicId", a.card_code AS "cardCode",
     COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(c.data->>'type', 'faction') AS "cardType", a.description, a.artist,
-    a.source_url AS "sourceUrl", a.occasion_event_id::text AS "occasionEventId", COALESCE(e.name, a.occasion_text) AS "occasion",
-    a.occasion_text AS "occasionText", a.status, a.width, a.height, a.image_fetched_at AS "imageFetchedAt",
+    a.occasion_event_id::text AS "occasionEventId", COALESCE(e.name, a.occasion_text) AS "occasion",
+    a.occasion_text AS "occasionText", a.status, a.width, a.height, a.image_uploaded_at AS "imageUploadedAt",
     a.created_at AS "createdAt", a.updated_at AS "updatedAt", a.retired_at AS "retiredAt"`;
 
 const ArtFrom = `alt_arts a
@@ -188,20 +187,18 @@ class AltArtService extends EventEmitter {
             await this.checkCardCode(art.cardCode, tx);
             const occasionText = await this.resolveOccasion(art, tx);
             const rows = await tx.query(
-                `INSERT INTO alt_arts (public_id, card_code, description, artist, source_url, occasion_event_id, occasion_text,
-                    width, height, image_fetched_at, created_by, updated_by)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11) RETURNING id`,
+                `INSERT INTO alt_arts (public_id, card_code, description, artist, occasion_event_id, occasion_text,
+                    width, height, image_uploaded_at, created_by, updated_by)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $9) RETURNING id`,
                 [
-                    art.publicId || crypto.randomBytes(16).toString('base64url'),
+                    art.publicId,
                     art.cardCode,
                     art.description || null,
                     art.artist || null,
-                    art.sourceUrl,
                     art.occasionEventId || null,
                     occasionText,
-                    art.width ?? null,
-                    art.height ?? null,
-                    art.imageFetchedAt ?? null,
+                    art.width,
+                    art.height,
                     actorId
                 ]
             );
@@ -233,29 +230,41 @@ class AltArtService extends EventEmitter {
 
             const occasionText = await this.resolveOccasion(art, tx);
             await tx.query(
-                `UPDATE alt_arts SET card_code = $2, description = $3, artist = $4, source_url = $5, occasion_event_id = $6,
-                    occasion_text = $7, width = COALESCE($8, width), height = COALESCE($9, height),
-                    image_fetched_at = COALESCE($10, image_fetched_at), updated_by = $11, updated_at = now(),
-                    public_id = COALESCE($12, public_id)
+                `UPDATE alt_arts SET card_code = $2, description = $3, artist = $4, occasion_event_id = $5,
+                    occasion_text = $6, public_id = COALESCE($7, public_id), width = COALESCE($8, width),
+                    height = COALESCE($9, height),
+                    image_uploaded_at = CASE WHEN $7::text IS NULL THEN image_uploaded_at ELSE now() END,
+                    updated_by = $10, updated_at = now()
                 WHERE id = $1`,
                 [
                     id,
                     art.cardCode,
                     art.description || null,
                     art.artist || null,
-                    art.sourceUrl,
                     art.occasionEventId || null,
                     occasionText,
+                    art.publicId ?? null,
                     art.width ?? null,
                     art.height ?? null,
-                    art.imageFetchedAt ?? null,
-                    actorId,
-                    art.publicId ?? null
+                    actorId
                 ]
             );
         });
 
         return this.getArt(id);
+    }
+
+    // Drafts are never sent, so no one owns one and no game shows it
+    async deleteArt(id) {
+        const rows = await this.db.query(
+            `DELETE FROM alt_arts WHERE id = $1 AND status = 'draft' RETURNING public_id AS "publicId"`,
+            [id]
+        );
+        if (rows.length === 0) {
+            throw new AltArtError('Only draft arts can be deleted');
+        }
+
+        return rows[0].publicId;
     }
 
     async setArtStatus(id, status, actorId) {
@@ -277,7 +286,8 @@ class AltArtService extends EventEmitter {
         return this.getArt(id);
     }
 
-    async checkCardCode(cardCode, db) {
+    // The card's type, when it can have alt art
+    async checkCardCode(cardCode, db = this.db) {
         const type = await this.getCardType(cardCode, db);
         if (!type) {
             throw new AltArtError('That card does not exist');
@@ -286,9 +296,11 @@ class AltArtService extends EventEmitter {
         if (type === 'title') {
             throw new AltArtError("Title cards can't have alt art");
         }
+
+        return type;
     }
 
-    async resolveOccasion(art, db) {
+    async resolveOccasion(art, db = this.db) {
         if (art.occasionEventId) {
             const rows = await db.query('SELECT name FROM events WHERE id = $1', [
                 art.occasionEventId

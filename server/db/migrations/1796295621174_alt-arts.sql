@@ -6,13 +6,12 @@ CREATE TABLE alt_arts (
     card_code text NOT NULL,
     description text,
     artist text,
-    source_url text NOT NULL,
     occasion_event_id bigint REFERENCES events (id) ON DELETE SET NULL,
     occasion_text text,
     status text DEFAULT 'draft' NOT NULL,
-    width integer,
-    height integer,
-    image_fetched_at timestamp with time zone,
+    width integer NOT NULL,
+    height integer NOT NULL,
+    image_uploaded_at timestamp with time zone NOT NULL,
     created_by bigint REFERENCES users (id) ON DELETE SET NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by bigint REFERENCES users (id) ON DELETE SET NULL,
@@ -86,14 +85,13 @@ ALTER TABLE user_permissions ADD CONSTRAINT user_permissions_permission_check CH
         'canManageBanlist',
         'canManageProblemReports',
         'canManageBanners',
-        'canManageAltArts',
-        'canSendAltArts'
+        'canManageAltArts'
     )
 );
 
 -- Down Migration
 
-DELETE FROM user_permissions WHERE permission IN ('canManageAltArts', 'canSendAltArts');
+DELETE FROM user_permissions WHERE permission = 'canManageAltArts';
 
 ALTER TABLE user_permissions DROP CONSTRAINT user_permissions_permission_check;
 

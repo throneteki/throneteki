@@ -23,8 +23,8 @@ import Redirect from './Components/Site/Redirect';
 import NodesAdmin from './pages/NodesAdmin';
 import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
-import VaultAdmin from './pages/VaultAdmin';
-import Vault from './pages/Vault';
+import AltArtAdmin from './pages/AltArtAdmin';
+import AltArts from './pages/AltArts';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
 import Patreon from './pages/Patreon';
@@ -89,7 +89,7 @@ const routes = [
             )
     },
     { path: '/register', action: () => <Register key='register' /> },
-    { path: '/vault', action: () => <Vault key='vault' /> },
+    { path: '/alt-arts', action: () => <AltArts key='altarts' /> },
     {
         path: '/reset-password',
         action: (context) => (
@@ -126,9 +126,9 @@ const routes = [
         permission: 'canManageMotd'
     },
     {
-        path: '/admin/vaults',
-        action: () => <VaultAdmin key='vaultadmin' />,
-        permission: ['canManageAltArts', 'canSendAltArts']
+        path: '/admin/alt-arts',
+        action: () => <AltArtAdmin key='altartadmin' />,
+        permission: 'canManageAltArts'
     },
     {
         path: '/admin/banners',

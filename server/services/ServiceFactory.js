@@ -20,6 +20,7 @@ import ProblemReportService from './ProblemReportService.js';
 import BannerService from './BannerService.js';
 import AltArtService from './AltArtService.js';
 import AltArtEmailService from './AltArtEmailService.js';
+import AltArtStorageService from './AltArtStorageService.js';
 
 let services = {};
 
@@ -150,6 +151,13 @@ const factory = {
         }
 
         return services.altArtService;
+    },
+    altArtStorageService: (configService = factory.configService()) => {
+        if (!services.altArtStorageService) {
+            services.altArtStorageService = new AltArtStorageService(configService);
+        }
+
+        return services.altArtStorageService;
     },
     altArtEmailService: (configService = factory.configService()) => {
         if (!services.altArtEmailService) {

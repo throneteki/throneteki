@@ -51,7 +51,7 @@ data:
                 }
 
                 # Each alt-art image gets a new name when it changes, so it can be cached for good
-                location /img/alt-arts/ {
+                location /img/cards/alts/ {
                     add_header Cache-Control "public, max-age=31536000, immutable";
                     access_log off;
                 }

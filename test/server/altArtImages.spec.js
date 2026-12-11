@@ -1,174 +1,131 @@
-import http from 'http';
+import { readFileSync } from 'fs';
+import { mkdtemp, readdir, rm } from 'fs/promises';
+import { createRequire } from 'module';
+import os from 'os';
+import path from 'path';
 import { Jimp } from 'jimp';
+import encodeWebp, { init as initWebpEncoder } from '@jsquash/webp/encode.js';
 import {
     ImageErrors,
-    fetchRemoteImage,
-    isBlockedAddress,
-    prepareArtImage
+    makeSmallImage,
+    prepareArtImage,
+    removeArtImages,
+    writeArtImages
 } from '../../server/altArtImages.js';
+
+const require = createRequire(import.meta.url);
 
 async function makeImage(width, height, mime = 'image/png') {
     return new Jimp({ width, height, color: 0x336699ff }).getBuffer(mime);
 }
 
+async function makeWebp(width, height) {
+    await initWebpEncoder(
+        await WebAssembly.compile(
+            readFileSync(require.resolve('@jsquash/webp/codec/enc/webp_enc.wasm'))
+        )
+    );
+    const data = new Uint8ClampedArray(width * height * 4).fill(180);
+
+    return Buffer.from(await encodeWebp({ data, width, height }));
+}
+
+const sizeOf = async (buffer) => {
+    const image = await Jimp.read(buffer);
+    return [image.bitmap.width, image.bitmap.height];
+};
+
 describe('alt art images', function () {
-    describe('blocked addresses', function () {
-        it('should block loopback, private, link-local and mapped addresses', function () {
-            for (const address of [
-                '127.0.0.1',
-                '10.1.2.3',
-                '172.20.0.5',
-                '192.168.1.1',
-                '169.254.169.254',
-                '0.0.0.0',
-                '::1',
-                'fd00::1',
-                'fe80::1',
-                '::ffff:127.0.0.1',
-                'not an address'
-            ]) {
-                expect(isBlockedAddress(address)).toBe(true);
-            }
-        });
-
-        it('should allow public addresses', function () {
-            for (const address of ['104.16.1.1', '8.8.8.8', '2606:4700::1111']) {
-                expect(isBlockedAddress(address)).toBe(false);
-            }
-        });
-    });
-
-    describe('fetching', function () {
-        beforeAll(async function () {
-            this.png = await makeImage(10, 10);
-            this.server = http.createServer((req, res) => {
-                const routes = {
-                    '/art.png': () => res.writeHead(200).end(this.png),
-                    '/needs-agent.png': () =>
-                        req.headers['user-agent']
-                            ? res.writeHead(200).end(this.png)
-                            : res.writeHead(403).end(),
-                    '/created.png': () => res.writeHead(201).end(this.png),
-                    '/private.png': () => res.writeHead(403).end(),
-                    '/busy.png': () => res.writeHead(429).end(),
-                    '/broken.png': () => res.writeHead(503).end(),
-                    '/page': () =>
-                        res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>'),
-                    '/unlabelled-page': () => res.writeHead(200).end('  <!doctype html><html>'),
-                    '/hop4': () => res.writeHead(302, { Location: '/hop3' }).end(),
-                    '/hop3': () => res.writeHead(302, { Location: '/hop2' }).end(),
-                    '/hop2': () => res.writeHead(302, { Location: '/hop1' }).end(),
-                    '/hop1': () => res.writeHead(302, { Location: '/art.png' }).end(),
-                    '/big.png': () => res.writeHead(200).end(Buffer.alloc(2048)),
-                    '/to-art': () => res.writeHead(302, { Location: '/art.png' }).end(),
-                    '/to-internal': () =>
-                        res.writeHead(302, { Location: 'http://10.0.0.1/art.png' }).end(),
-                    '/loop': () => res.writeHead(302, { Location: '/loop' }).end()
-                };
-
-                (routes[req.url] || (() => res.writeHead(404).end()))();
-            });
-            await new Promise((resolve) => this.server.listen(0, '127.0.0.1', resolve));
-            this.base = `http://127.0.0.1:${this.server.address().port}`;
-            // The test server is on loopback, so allow only that address
-            this.options = { isBlocked: (address) => address !== '127.0.0.1' };
-        });
-
-        afterAll(function () {
-            this.server.close();
-        });
-
-        it('should refuse addresses inside our network by default', async function () {
-            await expect(fetchRemoteImage(`${this.base}/art.png`)).rejects.toThrow(
-                ImageErrors.unreachable
-            );
-            await expect(
-                fetchRemoteImage(`http://localhost:${this.server.address().port}/art.png`)
-            ).rejects.toThrow(ImageErrors.unreachable);
-        });
-
-        it('should refuse anything that is not a web address', async function () {
-            for (const url of ['ftp://example.com/a.png', 'file:///etc/passwd', 'nonsense']) {
-                await expect(fetchRemoteImage(url)).rejects.toThrow(ImageErrors.badUrl);
-            }
-        });
-
-        it('should download an image, following redirects', async function () {
-            expect(await fetchRemoteImage(`${this.base}/to-art`, this.options)).toEqual(this.png);
-        });
-
-        it('should refuse a redirect to an internal address, and too many redirects', async function () {
-            await expect(
-                fetchRemoteImage(`${this.base}/to-internal`, this.options)
-            ).rejects.toThrow(ImageErrors.unreachable);
-            await expect(fetchRemoteImage(`${this.base}/loop`, this.options)).rejects.toThrow(
-                ImageErrors.unreachable
-            );
-        });
-
-        it('should send a User-Agent, accept any success status and follow four redirects', async function () {
-            expect(await fetchRemoteImage(`${this.base}/needs-agent.png`, this.options)).toEqual(
-                this.png
-            );
-            expect(await fetchRemoteImage(`${this.base}/created.png`, this.options)).toEqual(
-                this.png
-            );
-            expect(await fetchRemoteImage(`${this.base}/hop4`, this.options)).toEqual(this.png);
-        });
-
-        it('should say what the site answered when it sent no image', async function () {
-            await expect(
-                fetchRemoteImage(`${this.base}/private.png`, this.options)
-            ).rejects.toThrow(ImageErrors.refused(403));
-            await expect(fetchRemoteImage(`${this.base}/busy.png`, this.options)).rejects.toThrow(
-                ImageErrors.rateLimited
-            );
-            await expect(fetchRemoteImage(`${this.base}/broken.png`, this.options)).rejects.toThrow(
-                ImageErrors.siteError(503)
-            );
-            await expect(fetchRemoteImage(`${this.base}/page`, this.options)).rejects.toThrow(
-                ImageErrors.webPage
-            );
-            await expect(
-                prepareArtImage(
-                    await fetchRemoteImage(`${this.base}/unlabelled-page`, this.options),
-                    'character'
-                )
-            ).rejects.toThrow(ImageErrors.webPage);
-        });
-
-        it('should report a missing image and one that is too large', async function () {
-            await expect(fetchRemoteImage(`${this.base}/gone.png`, this.options)).rejects.toThrow(
-                ImageErrors.notFound
-            );
-            await expect(
-                fetchRemoteImage(`${this.base}/big.png`, { ...this.options, maxBytes: 1024 })
-            ).rejects.toThrow(ImageErrors.tooLarge);
-        });
-    });
-
     describe('preparing', function () {
-        it('should re-encode a JPEG as a portrait PNG at card size', async function () {
+        it('should keep a large image at up to three times card size, with a card-size copy', async function () {
             const result = await prepareArtImage(
-                await makeImage(600, 840, 'image/jpeg'),
+                await makeImage(950, 1310, 'image/jpeg'),
                 'character'
             );
-            const image = await Jimp.read(result.image);
 
-            expect([image.width, image.height]).toEqual([304, 419]);
-            expect(result.image.subarray(1, 4).toString()).toBe('PNG');
+            expect([result.width, result.height]).toEqual([912, 1257]);
+            expect(await sizeOf(result.full)).toEqual([912, 1257]);
+            expect(await sizeOf(result.small)).toEqual([304, 419]);
+            expect(result.full.subarray(1, 4).toString('ascii')).toBe('PNG');
+        });
+
+        it('should keep an image between one and three times card size as it is', async function () {
+            const result = await prepareArtImage(await makeImage(608, 838), 'agenda');
+
+            expect([result.width, result.height]).toEqual([608, 838]);
+            expect(await sizeOf(result.small)).toEqual([304, 419]);
+        });
+
+        it('should crop a scan of a printed card to the exact card shape', async function () {
+            const result = await prepareArtImage(await makeImage(630, 880), 'character');
+
+            expect([result.width, result.height]).toEqual([630, 868]);
+            expect(await sizeOf(result.full)).toEqual([630, 868]);
         });
 
         it('should make plots landscape', async function () {
-            const result = await prepareArtImage(await makeImage(840, 600), 'plot');
+            const result = await prepareArtImage(await makeImage(838, 608), 'plot');
 
-            expect([result.width, result.height]).toEqual([419, 304]);
+            expect([result.width, result.height]).toEqual([838, 608]);
+            expect(await sizeOf(result.small)).toEqual([419, 304]);
         });
 
-        it('should refuse files that are not PNG or JPEG images', async function () {
+        it('should read WebP images', async function () {
+            const result = await prepareArtImage(await makeWebp(304, 419), 'location');
+
+            expect(await sizeOf(result.full)).toEqual([304, 419]);
+        });
+
+        it('should refuse an image more than 3% off the card shape', async function () {
+            await expect(prepareArtImage(await makeImage(304, 380), 'character')).rejects.toThrow(
+                /shape of this card/
+            );
+            await expect(prepareArtImage(await makeImage(608, 838), 'plot')).rejects.toThrow(
+                /It must be 419 by 304/
+            );
+        });
+
+        it('should refuse an image smaller than card size', async function () {
+            await expect(prepareArtImage(await makeImage(300, 413), 'character')).rejects.toThrow(
+                'That image is 300 by 413. It must be at least 304 by 419.'
+            );
+        });
+
+        it('should refuse files that are not PNG, JPEG or WebP images', async function () {
             await expect(
-                prepareArtImage(Buffer.from('GIF89a', 'ascii'), 'character')
+                prepareArtImage(Buffer.from('GIF89a'.padEnd(64, ' '), 'ascii'), 'character')
             ).rejects.toThrow(ImageErrors.unreadable);
+            await expect(prepareArtImage(Buffer.alloc(0), 'character')).rejects.toThrow(
+                ImageErrors.missing
+            );
+        });
+
+        it('should make the card-size copy again from a full image', async function () {
+            const { full } = await prepareArtImage(await makeImage(912, 1257), 'character');
+
+            expect(await sizeOf(await makeSmallImage(full, 'character'))).toEqual([304, 419]);
+        });
+    });
+
+    describe('storing', function () {
+        let imageDir;
+
+        beforeEach(async () => {
+            imageDir = await mkdtemp(path.join(os.tmpdir(), 'alt-arts-'));
+        });
+
+        afterEach(() => rm(imageDir, { recursive: true, force: true }));
+
+        it('should name the full and small files clearly, and delete both', async function () {
+            await writeArtImages(
+                'abc',
+                { full: Buffer.from('f'), small: Buffer.from('s') },
+                imageDir
+            );
+            expect((await readdir(imageDir)).sort()).toEqual(['abc-full.png', 'abc-small.png']);
+
+            await removeArtImages('abc', imageDir);
+            expect(await readdir(imageDir)).toEqual([]);
         });
     });
 });

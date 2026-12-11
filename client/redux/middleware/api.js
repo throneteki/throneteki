@@ -20,7 +20,7 @@ const TagTypes = {
     Banner: 'Banner',
     AltArt: 'AltArt',
     AltArtGrant: 'AltArtGrant',
-    Vault: 'Vault',
+    AltArtCollection: 'AltArtCollection',
     ThronesDbStatus: 'ThronesDbStatus',
     ThronesDbDecks: 'ThronesDbDecks'
 };
@@ -478,13 +478,6 @@ export const apiSlice = createApi({
             query: (id) => `/alt-arts/${id}`,
             providesTags: [TagTypes.AltArt]
         }),
-        previewAltArtImage: builder.mutation({
-            query: ({ url, cardCode }) => ({
-                url: '/alt-arts/image-preview',
-                method: 'POST',
-                body: { url, cardCode }
-            })
-        }),
         addAltArt: builder.mutation({
             query: (art) => ({ url: '/alt-arts', method: 'POST', body: art }),
             invalidatesTags: [TagTypes.AltArt]
@@ -495,6 +488,10 @@ export const apiSlice = createApi({
         }),
         setAltArtStatus: builder.mutation({
             query: ({ id, action }) => ({ url: `/alt-arts/${id}/${action}`, method: 'POST' }),
+            invalidatesTags: [TagTypes.AltArt]
+        }),
+        deleteAltArt: builder.mutation({
+            query: (id) => ({ url: `/alt-arts/${id}`, method: 'DELETE' }),
             invalidatesTags: [TagTypes.AltArt]
         }),
         previewAltArtRecipients: builder.mutation({
@@ -536,22 +533,22 @@ export const apiSlice = createApi({
                 method: 'POST',
                 body: { reason }
             }),
-            invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant, TagTypes.Vault]
+            invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant, TagTypes.AltArtCollection]
         }),
         deleteAltArtCode: builder.mutation({
             query: (id) => ({ url: `/alt-art-grants/${id}`, method: 'DELETE' }),
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
-        getVault: builder.query({
+        getAltArtCollection: builder.query({
             query: (username) => `/account/${encodeURIComponent(username)}/alt-arts`,
-            providesTags: [TagTypes.Vault]
+            providesTags: [TagTypes.AltArtCollection]
         }),
         redeemAltArtGrant: builder.mutation({
             query: ({ username, id }) => ({
                 url: `/account/${encodeURIComponent(username)}/alt-arts/${id}/redeem`,
                 method: 'POST'
             }),
-            invalidatesTags: [TagTypes.Vault]
+            invalidatesTags: [TagTypes.AltArtCollection]
         }),
         redeemAltArtCode: builder.mutation({
             query: ({ username, code }) => ({
@@ -559,7 +556,7 @@ export const apiSlice = createApi({
                 method: 'POST',
                 body: { code }
             }),
-            invalidatesTags: [TagTypes.Vault]
+            invalidatesTags: [TagTypes.AltArtCollection]
         }),
         setAltArtInUse: builder.mutation({
             query: ({ username, cardCode, grantId }) => ({
@@ -567,7 +564,7 @@ export const apiSlice = createApi({
                 method: 'PUT',
                 body: { cardCode, grantId }
             }),
-            invalidatesTags: [TagTypes.Vault]
+            invalidatesTags: [TagTypes.AltArtCollection]
         }),
         getBanList: builder.query({
             query: () => '/banlist',
@@ -764,7 +761,8 @@ export const apiSlice = createApi({
 });
 
 export const bannersChanged = () => apiSlice.util.invalidateTags([TagTypes.Banner]);
-export const vaultChanged = () => apiSlice.util.invalidateTags([TagTypes.Vault]);
+export const altArtCollectionChanged = () =>
+    apiSlice.util.invalidateTags([TagTypes.AltArtCollection]);
 
 export const {
     useGetNewsQuery,
@@ -818,10 +816,10 @@ export const {
     useGetAltArtsQuery,
     useGetAltArtOptionsQuery,
     useGetAltArtQuery,
-    usePreviewAltArtImageMutation,
     useAddAltArtMutation,
     useSaveAltArtMutation,
     useSetAltArtStatusMutation,
+    useDeleteAltArtMutation,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation,
     useGenerateAltArtCodesMutation,
@@ -829,7 +827,7 @@ export const {
     useGetAltArtGrantTotalsQuery,
     useRevokeAltArtGrantMutation,
     useDeleteAltArtCodeMutation,
-    useGetVaultQuery,
+    useGetAltArtCollectionQuery,
     useRedeemAltArtGrantMutation,
     useRedeemAltArtCodeMutation,
     useSetAltArtInUseMutation,

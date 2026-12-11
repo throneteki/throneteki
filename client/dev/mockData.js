@@ -332,7 +332,7 @@ const MockCards = {
     stark: { cardCode: 'stark', cardName: 'House Stark', cardType: 'faction', faction: 'stark' }
 };
 
-export const createMockVault = () => ({
+export const createMockAltArtCollection = () => ({
     owned: [
         mockArt('doran-1', MockCards.doran, 20, 'Worlds 2026', {
             inUse: true,

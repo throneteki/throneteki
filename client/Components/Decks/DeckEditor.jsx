@@ -18,7 +18,7 @@ import {
 import { navigate } from '../../redux/reducers/navigation';
 import { useDispatch } from 'react-redux';
 import { toast } from 'react-toastify';
-import { OwnCardHoverable } from '../Vault/OwnCard';
+import { OwnCardHoverable } from '../AltArts/OwnCard';
 import FactionFilter from '../Table/FactionFilter';
 import CardTypeFilter from '../Table/CardTypeFilter';
 import ImportDeckModal from './ImportDeckModal';

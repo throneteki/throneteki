@@ -16,7 +16,7 @@ import CardHover from './Components/Images/CardHover';
 import ErrorMessage from './Components/Site/ErrorMessage';
 import classNames from 'classnames';
 import PendingGameAlerter from './Components/Games/PendingGameAlerter';
-import VaultPrompt from './Components/Vault/VaultPrompt';
+import RedeemPrompt from './Components/AltArts/RedeemPrompt';
 import { hidesNavbar, useAdaptiveLayoutMode } from './boardLayoutStore';
 import { customBackgroundUrl } from './util';
 import { builtInBackgroundUrl } from './backgrounds';
@@ -165,7 +165,7 @@ const Application = () => {
                         {currentGame?.started === false && (
                             <PendingGameAlerter game={currentGame} user={user} />
                         )}
-                        {user && <VaultPrompt />}
+                        {user && <RedeemPrompt />}
                     </Sentry.ErrorBoundary>
                 </div>
             </main>

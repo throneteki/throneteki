@@ -18,7 +18,7 @@ import {
     formatDay,
     grantMethod,
     grantStatus
-} from '../../Components/Vault/vaultFormat';
+} from '../../Components/AltArts/altArtFormat';
 import {
     useGetAltArtGrantTotalsQuery,
     useGetAltArtGrantsQuery,
@@ -93,7 +93,7 @@ const RevokeDialog = ({ grant, isOpen, onClose }) => {
             <p className='text-sm text-ink-dim'>
                 <b className='font-medium text-ink'>{artLabel(grant)}</b> {who}.{' '}
                 {grant.status === 'redeemed'
-                    ? 'It is removed from their My Vault.'
+                    ? 'It is removed from their alt arts.'
                     : 'It can no longer be redeemed.'}
             </p>
             <TextAreaField
@@ -193,7 +193,7 @@ const useGrantRows = ({ pageIndex, pageSize, artId, statuses, methods, username 
 const isUnusedCode = (grant) =>
     grant.viaCode && !grant.userId && ['pending', 'expired'].includes(grant.status);
 
-const TrackingTab = ({ canManage, artId, onArtChange }) => {
+const TrackingTab = ({ artId, onArtChange }) => {
     const { data: arts = [] } = useGetAltArtOptionsQuery();
     const artItems = useMemo(
         () =>
@@ -228,10 +228,6 @@ const TrackingTab = ({ canManage, artId, onArtChange }) => {
     };
 
     const revokeButton = (grant) => {
-        if (!canManage) {
-            return null;
-        }
-
         const unused = isUnusedCode(grant);
         if (!unused && !['pending', 'redeemed'].includes(grant.status)) {
             return null;

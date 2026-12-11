@@ -7,6 +7,7 @@ const CardImage = forwardRef(function CardImage(
     {
         code,
         art,
+        full = false,
         type,
         orientation = 'vertical',
         className,
@@ -29,6 +30,7 @@ const CardImage = forwardRef(function CardImage(
             <CardFace
                 code={code}
                 art={art}
+                full={full}
                 type={type}
                 orientation={orientation === 'horizontal' ? 'horizontal' : 'vertical'}
                 disableSkeleton={disableSkeleton}

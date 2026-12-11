@@ -1,6 +1,10 @@
 import express from 'express';
 
-const { redeemCode } = vi.hoisted(() => ({ redeemCode: vi.fn() }));
+const { redeemCode, artService, storage } = vi.hoisted(() => ({
+    redeemCode: vi.fn(),
+    artService: {},
+    storage: {}
+}));
 
 vi.mock('passport', () => ({
     default: {
@@ -19,8 +23,9 @@ vi.mock('passport', () => ({
 vi.mock('../../../server/services/ServiceFactory.js', () => ({
     default: {
         configService: () => ({ getValue: () => undefined }),
-        altArtService: () => ({ redeemCode }),
-        altArtEmailService: () => ({})
+        altArtService: () => ({ redeemCode, ...artService }),
+        altArtEmailService: () => ({}),
+        altArtStorageService: () => storage
     }
 }));
 
@@ -171,16 +176,214 @@ describe('alt art account send routes', function () {
     afterEach(() => stopServer(httpServer));
 
     for (const path of ['/api/alt-arts/1/grants', '/api/alt-arts/1/grants/preview']) {
-        it(`keeps ${path} from senders who cannot manage users`, async function () {
-            const sender = { _id: 1, username: 'sender', permissions: { canSendAltArts: true } };
+        it(`keeps ${path} from alt art managers who cannot manage users`, async function () {
+            const manager = {
+                _id: 1,
+                username: 'manager',
+                permissions: { canManageAltArts: true }
+            };
 
-            expect((await call(path, sender)).status).toBe(403);
+            expect((await call(path, manager)).status).toBe(403);
         });
     }
 
-    it('keeps account sending from users who can manage users but not send arts', async function () {
+    it('keeps account sending from users who can manage users but not alt arts', async function () {
         const admin = { _id: 2, username: 'admin', permissions: { canManageUsers: true } };
 
         expect((await call('/api/alt-arts/1/grants', admin)).status).toBe(403);
+    });
+});
+
+describe('alt art image routes', function () {
+    let httpServer;
+    let baseUrl;
+    let png;
+
+    const manager = { _id: 3, username: 'curator', permissions: { canManageAltArts: true } };
+    const draft = {
+        _id: '5',
+        publicId: 'oldimage',
+        cardCode: '01141',
+        cardType: 'character',
+        status: 'draft'
+    };
+
+    const makePng = async (width, height) => {
+        const { Jimp } = await import('jimp');
+        return new Jimp({ width, height, color: 0x336699ff }).getBuffer('image/png');
+    };
+
+    const send = (method, path, { image, fields = {} } = {}) => {
+        const form = new FormData();
+        for (const [name, value] of Object.entries({
+            cardCode: '01141',
+            occasionText: 'Winter Tour',
+            ...fields
+        })) {
+            form.append(name, value);
+        }
+
+        if (image) {
+            form.append('image', new Blob([image], { type: 'image/png' }), 'art.png');
+        }
+
+        return fetch(`${baseUrl}${path}`, {
+            method,
+            headers: { 'x-test-user': JSON.stringify(manager) },
+            body: method === 'DELETE' ? undefined : form
+        });
+    };
+
+    beforeAll(async () => {
+        png = await makePng(304, 419);
+    });
+
+    beforeEach(async () => {
+        vi.resetModules();
+        Object.assign(artService, {
+            checkCardCode: vi.fn(async (code) => (code === '01188' ? 'plot' : 'character')),
+            resolveOccasion: vi.fn(async () => 'Winter Tour'),
+            createArt: vi.fn(async (art) => ({ _id: '9', ...art })),
+            updateArt: vi.fn(async (id, art) => ({ ...draft, ...art })),
+            getArt: vi.fn(async () => draft),
+            deleteArt: vi.fn(async () => draft.publicId)
+        });
+        Object.assign(storage, {
+            isEnabled: true,
+            save: vi.fn(async () => {}),
+            delete: vi.fn(async () => {}),
+            imageUrl: (publicId) => `https://bucket.example.com/alts/${publicId}-full.png`
+        });
+        ({ httpServer, baseUrl } = await startServer());
+    });
+
+    afterEach(() => stopServer(httpServer));
+
+    it('stores a new art image in full and small, then saves the art with its link', async function () {
+        const response = await send('POST', '/api/alt-arts', { image: png });
+        const body = await response.json();
+
+        expect(response.status).toBe(200);
+        const [publicId, images] = storage.save.mock.calls[0];
+        expect(images.full.subarray(1, 4).toString('ascii')).toBe('PNG');
+        expect(images.small.subarray(1, 4).toString('ascii')).toBe('PNG');
+        expect(artService.createArt).toHaveBeenCalledWith(
+            expect.objectContaining({ publicId, width: 304, height: 419, cardCode: '01141' }),
+            manager._id
+        );
+        expect(body.data.imageUrl).toBe(`https://bucket.example.com/alts/${publicId}-full.png`);
+    });
+
+    it('refuses a new art without an image, or with one the wrong shape, storing nothing', async function () {
+        const missing = await send('POST', '/api/alt-arts');
+        const wide = await send('POST', '/api/alt-arts', { image: await makePng(500, 419) });
+
+        expect(missing.status).toBe(400);
+        expect((await missing.json()).message).toBe('Choose an image');
+        expect(wide.status).toBe(400);
+        expect((await wide.json()).message).toMatch(/shape of this card/);
+        expect(storage.save).not.toHaveBeenCalled();
+        expect(artService.createArt).not.toHaveBeenCalled();
+    });
+
+    it('checks the occasion before any image work', async function () {
+        const { AltArtError } = await import('../../../server/services/AltArtService.js');
+        artService.resolveOccasion.mockRejectedValue(new AltArtError('That event does not exist'));
+
+        const response = await send('POST', '/api/alt-arts', { image: png });
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toBe('That event does not exist');
+        expect(storage.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses an image over 15 MB before reading it', async function () {
+        const response = await send('POST', '/api/alt-arts', {
+            image: Buffer.alloc(15 * 1024 * 1024 + 1)
+        });
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toMatch(/too large/);
+        expect(storage.save).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing when the image cannot be stored', async function () {
+        const { AltArtImageError } = await import('../../../server/altArtImages.js');
+        storage.save.mockRejectedValue(
+            new AltArtImageError('The image could not be uploaded. Try again later.')
+        );
+
+        const response = await send('POST', '/api/alt-arts', { image: png });
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toMatch(/could not be uploaded/);
+        expect(artService.createArt).not.toHaveBeenCalled();
+    });
+
+    it('deletes the stored images again when the art cannot be saved', async function () {
+        artService.createArt.mockRejectedValue(new Error('database down'));
+
+        const response = await send('POST', '/api/alt-arts', { image: png });
+
+        expect(response.status).toBe(500);
+        const [publicId] = storage.save.mock.calls[0];
+        expect(storage.delete).toHaveBeenCalledWith(publicId);
+    });
+
+    it('replaces a draft image, then deletes the old one', async function () {
+        const response = await send('PUT', '/api/alt-arts/5', { image: png });
+
+        expect(response.status).toBe(200);
+        const [publicId] = storage.save.mock.calls[0];
+        expect(publicId).not.toBe(draft.publicId);
+        expect(artService.updateArt).toHaveBeenCalledWith(
+            '5',
+            expect.objectContaining({ publicId, width: 304, height: 419 }),
+            manager._id
+        );
+        expect(storage.delete).toHaveBeenCalledWith(draft.publicId);
+        expect(storage.delete).not.toHaveBeenCalledWith(publicId);
+    });
+
+    it('keeps a draft image when only the details change', async function () {
+        const response = await send('PUT', '/api/alt-arts/5', {
+            fields: { artist: 'A. Painter' }
+        });
+
+        expect(response.status).toBe(200);
+        expect(artService.updateArt).toHaveBeenCalledWith(
+            '5',
+            expect.not.objectContaining({ publicId: expect.anything() }),
+            manager._id
+        );
+        expect(storage.save).not.toHaveBeenCalled();
+        expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it('needs a new image when a draft moves to a card of another shape', async function () {
+        const response = await send('PUT', '/api/alt-arts/5', { fields: { cardCode: '01188' } });
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toMatch(/different shape/);
+        expect(artService.updateArt).not.toHaveBeenCalled();
+    });
+
+    it('deletes a draft and its images', async function () {
+        const response = await send('DELETE', '/api/alt-arts/5');
+
+        expect(response.status).toBe(200);
+        expect(artService.deleteArt).toHaveBeenCalledWith('5');
+        expect(storage.delete).toHaveBeenCalledWith(draft.publicId);
+    });
+
+    it('keeps the images of an art that is not a draft', async function () {
+        const { AltArtError } = await import('../../../server/services/AltArtService.js');
+        artService.deleteArt.mockRejectedValue(new AltArtError('Only draft arts can be deleted'));
+
+        const response = await send('DELETE', '/api/alt-arts/5');
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toBe('Only draft arts can be deleted');
+        expect(storage.delete).not.toHaveBeenCalled();
     });
 });

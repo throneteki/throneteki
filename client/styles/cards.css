@@ -124,7 +124,7 @@
     scale: 1;
 }
 
-@keyframes vault-reveal {
+@keyframes alt-art-reveal {
     from {
         opacity: 0;
         transform: translateY(0.5rem) scale(0.94);

@@ -9,10 +9,9 @@ import CodesDialog from './CodesDialog';
 import SendTab from './SendTab';
 import TrackingTab from './TrackingTab';
 
-const VaultAdmin = () => {
+const AltArtAdmin = () => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
-    const canManage = !!permissions?.canManageAltArts;
-    const [tab, setTab] = useState(canManage ? 'arts' : 'send');
+    const [tab, setTab] = useState('arts');
     const [editing, setEditing] = useState();
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [sendArtId, setSendArtId] = useState(null);
@@ -38,7 +37,7 @@ const VaultAdmin = () => {
     };
 
     const tabs = [
-        canManage && {
+        {
             id: 'arts',
             label: 'Arts',
             panel: <ArtsTab onEdit={openEditor} onSend={sendArt} />
@@ -58,20 +57,14 @@ const VaultAdmin = () => {
         {
             id: 'tracking',
             label: 'Tracking',
-            panel: (
-                <TrackingTab
-                    canManage={canManage}
-                    artId={trackingArtId}
-                    onArtChange={setTrackingArtId}
-                />
-            )
+            panel: <TrackingTab artId={trackingArtId} onArtChange={setTrackingArtId} />
         }
-    ].filter(Boolean);
+    ];
 
     return (
         <AdminPage
-            section='vault'
-            title='Vaults'
+            section='altarts'
+            title='Alt Arts'
             description='Premium alternate art for single cards. Create an art, activate it, then send it to accounts or as single-use codes.'
             actions={
                 tab === 'arts' && (
@@ -83,7 +76,7 @@ const VaultAdmin = () => {
         >
             <Tabs selectedKey={tab} onSelectionChange={setTab}>
                 <Tabs.ListContainer>
-                    <Tabs.List aria-label='Vaults'>
+                    <Tabs.List aria-label='Alt Arts'>
                         {tabs.map((tab) => (
                             <Tabs.Tab key={tab.id} id={tab.id}>
                                 {tab.label}
@@ -109,4 +102,4 @@ const VaultAdmin = () => {
     );
 };
 
-export default VaultAdmin;
+export default AltArtAdmin;

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import CardImage from './CardImage';
-import AltArtMark from '../Vault/AltArtMark';
-import { useShownArt } from '../Vault/useShowAltArts';
+import AltArtMark from '../AltArts/AltArtMark';
+import { useShownArt } from '../AltArts/useShowAltArts';
 import { useGetCardsQuery } from '../../redux/middleware/api';
 import { useCardHover } from './cardHoverStore';
 import classNames from 'classnames';
@@ -143,6 +143,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                 <CardImage
                                     code={code}
                                     art={art}
+                                    full
                                     orientation={orientation}
                                     className='rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]'
                                     onLoad={(e) => {
@@ -210,6 +211,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                     size={size}
                                     code={code}
                                     art={art}
+                                    full
                                     orientation={orientation}
                                     onLoad={(e) => {
                                         setOrientation(

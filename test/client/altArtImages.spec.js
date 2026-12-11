@@ -7,20 +7,30 @@ import {
     grantStatus,
     MatchLimit,
     matchItems
-} from '../../client/Components/Vault/vaultFormat';
+} from '../../client/Components/AltArts/altArtFormat';
 
 describe('alt art on the client', function () {
-    it('should use the alt art image when a card has one, and the card image otherwise', function () {
-        expect(cardImageSrc('01141', 'abc')).toBe('/img/alt-arts/abc.png');
+    it('should use the small alt art image when a card has one, and the card image otherwise', function () {
+        expect(cardImageSrc('01141', 'abc')).toBe('/img/cards/alts/abc-small.png');
         expect(cardImageSrc('01141')).toBe('/img/cards/01141.png');
-        expect(cardImageSrc('stark', 'xyz')).toBe('/img/alt-arts/xyz.png');
+        expect(cardImageSrc('stark', 'xyz')).toBe('/img/cards/alts/xyz-small.png');
+    });
+
+    it('should use the full alt art image for the zoomed card, and the card image without art', function () {
+        expect(cardImageSrc('01141', 'abc', { full: true })).toBe('/img/cards/alts/abc-full.png');
+        expect(cardImageSrc('01141', undefined, { full: true })).toBe('/img/cards/01141.png');
     });
 
     it('should use an image address as it is, for previews of arts not saved yet', function () {
         expect(cardImageSrc('01141', 'data:image/png;base64,AAAA')).toBe(
             'data:image/png;base64,AAAA'
         );
-        expect(cardImageSrc('01141', '/img/alt-arts/abc.png')).toBe('/img/alt-arts/abc.png');
+        expect(cardImageSrc('01141', '/img/cards/alts/abc-full.png')).toBe(
+            '/img/cards/alts/abc-full.png'
+        );
+        expect(cardImageSrc('01141', 'blob:http://localhost/1f2e', { full: true })).toBe(
+            'blob:http://localhost/1f2e'
+        );
     });
 
     it('should show the hover again when only the art changes', function () {

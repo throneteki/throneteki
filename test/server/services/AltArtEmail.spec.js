@@ -13,7 +13,7 @@ const art = {
 };
 
 describe('alt art emails', function () {
-    it('should link to the Vault and show the art, escaping what admins typed', function () {
+    it('should link to Alt Arts and show the art, escaping what admins typed', function () {
         const email = renderAltArtEmail({
             appName: 'The Iron Throne',
             publicUrl: 'https://theironthrone.net',
@@ -23,9 +23,9 @@ describe('alt art emails', function () {
         });
 
         expect(email.subject).toBe("You've received an alternate art for Jon Snow");
-        expect(email.text).toContain('https://theironthrone.net/vault');
+        expect(email.text).toContain('https://theironthrone.net/alt-arts');
         expect(email.text).toContain('until 31 December 2026');
-        expect(email.html).toContain('https://theironthrone.net/img/alt-arts/abc123.png');
+        expect(email.html).toContain('https://theironthrone.net/img/cards/alts/abc123-small.png');
         expect(email.text).toContain('for Jon Snow, from Worlds 2026.\nPainted <live> on stage');
         expect(email.html).toContain('Painted &lt;live&gt; on stage');
         expect(email.html).not.toContain('Painted <live>');

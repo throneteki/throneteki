@@ -72,7 +72,7 @@ export const altArtRedeemUserLimiter = createLimiter({
     failuresOnly: true
 });
 
-// Each request downloads and re-encodes an image
+// Each request decodes and re-encodes an uploaded image
 export const altArtImageLimiter = createLimiter({
     windowMs: OneHour,
     limit: 120,

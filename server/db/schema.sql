@@ -138,13 +138,12 @@ CREATE TABLE public.alt_arts (
     card_code text NOT NULL,
     description text,
     artist text,
-    source_url text NOT NULL,
     occasion_event_id bigint,
     occasion_text text,
     status text DEFAULT 'draft'::text NOT NULL,
-    width integer,
-    height integer,
-    image_fetched_at timestamp with time zone,
+    width integer NOT NULL,
+    height integer NOT NULL,
+    image_uploaded_at timestamp with time zone NOT NULL,
     created_by bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by bigint,
@@ -587,7 +586,7 @@ CREATE TABLE public.user_monthly_stats (
 CREATE TABLE public.user_permissions (
     user_id bigint NOT NULL,
     permission text NOT NULL,
-    CONSTRAINT user_permissions_permission_check CHECK ((permission = ANY (ARRAY['isAdmin'::text, 'isContributor'::text, 'isSupporter'::text, 'canEditNews'::text, 'canManageUsers'::text, 'canManagePermissions'::text, 'canManageGames'::text, 'canManageNodes'::text, 'canModerateChat'::text, 'canManageMotd'::text, 'canManageEvents'::text, 'canManageBanlist'::text, 'canManageProblemReports'::text, 'canManageBanners'::text, 'canManageAltArts'::text, 'canSendAltArts'::text])))
+    CONSTRAINT user_permissions_permission_check CHECK ((permission = ANY (ARRAY['isAdmin'::text, 'isContributor'::text, 'isSupporter'::text, 'canEditNews'::text, 'canManageUsers'::text, 'canManagePermissions'::text, 'canManageGames'::text, 'canManageNodes'::text, 'canModerateChat'::text, 'canManageMotd'::text, 'canManageEvents'::text, 'canManageBanlist'::text, 'canManageProblemReports'::text, 'canManageBanners'::text, 'canManageAltArts'::text])))
 );
 
 --
