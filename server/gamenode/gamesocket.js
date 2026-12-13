@@ -1,5 +1,5 @@
 import EventEmitter from 'events';
-import redis from 'redis';
+import { createRedisClient } from '../redisClient.js';
 import config from 'config';
 import logger from '../log.js';
 import { spawnSync } from 'child_process';
@@ -18,17 +18,22 @@ class GameSocket extends EventEmitter {
         this.nodeName = process.env.SERVER || configService.getValue('nodeIdentity');
 
         this.keyPrefix = configService.getValue('redisKeyPrefix');
-        this.redis = redis.createClient(configService.getValue('redisUrl'));
-        this.subscriber = this.redis.duplicate();
-        this.publisher = this.redis.duplicate();
+        const options = { waitForever: true };
+        this.subscriber = createRedisClient(configService, this.onError, options);
+        this.publisher = createRedisClient(configService, this.onError, options);
 
-        this.subscriber.on('error', this.onError);
-        this.publisher.on('error', this.onError);
-
-        this.subscriber.subscribe(`${this.keyPrefix}:${this.nodeName}`);
-        this.subscriber.subscribe(`${this.keyPrefix}:allnodes`);
-        this.subscriber.on('subscribe', this.onConnect.bind(this));
-        this.subscriber.on('message', this.onMessage.bind(this));
+        const onMessage = (msg, channel) => this.onMessage(channel, msg);
+        const allNodes = `${this.keyPrefix}:allnodes`;
+        Promise.all([
+            this.subscriber.subscribe(`${this.keyPrefix}:${this.nodeName}`, onMessage),
+            this.subscriber.subscribe(allNodes, onMessage)
+        ])
+            .then(() => {
+                this.onConnect(allNodes);
+                // Say hello again after Redis comes back, so the lobby relearns this node
+                this.subscriber.on('ready', () => this.onConnect(allNodes));
+            })
+            .catch(this.onError);
     }
 
     send(command, arg) {
@@ -49,7 +54,7 @@ class GameSocket extends EventEmitter {
             return;
         }
 
-        this.publisher.publish(`${this.keyPrefix}:nodemessage`, data);
+        this.publisher.publish(`${this.keyPrefix}:nodemessage`, data).catch(this.onError);
     }
 
     onError(err) {

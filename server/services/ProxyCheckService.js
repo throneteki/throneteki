@@ -1,6 +1,5 @@
-import { promisify } from 'util';
 import config from 'config';
-import redis from 'redis';
+import { createRedisClient } from '../redisClient.js';
 import logger from '../log.js';
 
 const KnownRiskCacheTtlSeconds = 60 * 60 * 24 * 30;
@@ -16,11 +15,7 @@ class ProxyCheckService {
             configService.getValue('proxyCheckUnknownCacheTtlSeconds') ||
             UnknownRiskCacheTtlSeconds;
 
-        this.redis = redis.createClient(configService.getValue('redisUrl'));
-        this.redis.on('error', this.onRedisError);
-
-        this.getAsync = promisify(this.redis.get).bind(this.redis);
-        this.setexAsync = promisify(this.redis.setex).bind(this.redis);
+        this.redis = createRedisClient(configService, this.onRedisError);
     }
 
     async assessRegistration({ ip }) {
@@ -153,7 +148,7 @@ class ProxyCheckService {
 
     async getCachedResponse(cacheKey) {
         try {
-            let value = await this.getAsync(cacheKey);
+            let value = await this.redis.get(cacheKey);
             return value ? JSON.parse(value) : undefined;
         } catch (err) {
             logger.warn('Failed to read proxycheck cache for %s %s', cacheKey, err);
@@ -163,7 +158,7 @@ class ProxyCheckService {
 
     async cacheResponse(cacheKey, payload, isUnknown) {
         try {
-            await this.setexAsync(
+            await this.redis.setEx(
                 cacheKey,
                 isUnknown ? this.unknownRiskCacheTtlSeconds : this.knownRiskCacheTtlSeconds,
                 JSON.stringify(payload)
