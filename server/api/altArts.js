@@ -2,8 +2,8 @@ import passport from 'passport';
 import ServiceFactory from '../services/ServiceFactory.js';
 import { AltArtError, MaxCodesPerRequest } from '../services/AltArtService.js';
 import multer from 'multer';
-import { AltArtImageError, ImageErrors, newPublicId, prepareArtImage } from '../altArtImages.js';
-import { MaxAltArtBytes, isLandscape } from '../../shared/altArts.js';
+import { AltArtImageError, newPublicId, prepareArtImage } from '../altArtImages.js';
+import { ImageMessages, MaxAltArtBytes, isLandscape } from '../../shared/altArts.js';
 import {
     altArtImageLimiter,
     altArtRedeemIpLimiter,
@@ -176,7 +176,7 @@ function readArtForm(req, res, next) {
         if (err) {
             const message =
                 err.code === 'LIMIT_FILE_SIZE'
-                    ? ImageErrors.tooLarge
+                    ? ImageMessages.fileTooLarge
                     : 'The form could not be read';
 
             return res.status(400).send({ success: false, message });
@@ -333,9 +333,7 @@ export const init = function (server) {
                 const cardType = await checkArt(art);
                 if (!req.file) {
                     if (isLandscape(cardType) !== isLandscape(existing.cardType)) {
-                        throw new AltArtImageError(
-                            'That card is a different shape. Choose an image for it.'
-                        );
+                        throw new AltArtImageError(ImageMessages.wrongOrientation);
                     }
 
                     const saved = await altArtService.updateArt(req.params.id, art, req.user._id);

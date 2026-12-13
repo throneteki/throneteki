@@ -24,6 +24,17 @@
     }
 }
 
+@keyframes link-reveal {
+    from {
+        opacity: 0;
+        clip-path: inset(0 35% round 0.25rem);
+    }
+    to {
+        opacity: 1;
+        clip-path: inset(0 round 0.25rem);
+    }
+}
+
 [data-rescaling] *:not(.overlay-root, .overlay-root *),
 [data-rescaling] *:not(.overlay-root, .overlay-root *)::before,
 [data-rescaling] *:not(.overlay-root, .overlay-root *)::after,

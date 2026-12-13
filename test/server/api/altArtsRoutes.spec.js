@@ -274,16 +274,28 @@ describe('alt art image routes', function () {
         expect(body.data.imageUrl).toBe(`https://bucket.example.com/alts/${publicId}-full.png`);
     });
 
-    it('refuses a new art without an image, or with one the wrong shape, storing nothing', async function () {
+    it('refuses a new art without an image, or with one that cannot be read, storing nothing', async function () {
         const missing = await send('POST', '/api/alt-arts');
-        const wide = await send('POST', '/api/alt-arts', { image: await makePng(500, 419) });
+        const unreadable = await send('POST', '/api/alt-arts', {
+            image: Buffer.from('GIF89a'.padEnd(64, ' '), 'ascii')
+        });
 
         expect(missing.status).toBe(400);
-        expect((await missing.json()).message).toBe('Choose an image');
-        expect(wide.status).toBe(400);
-        expect((await wide.json()).message).toMatch(/shape of this card/);
+        expect((await missing.json()).message).toBe('Image is required.');
+        expect(unreadable.status).toBe(400);
+        expect((await unreadable.json()).message).toMatch(/could not be read/);
         expect(storage.save).not.toHaveBeenCalled();
         expect(artService.createArt).not.toHaveBeenCalled();
+    });
+
+    it('accepts an image of another shape, stretched to the card', async function () {
+        const response = await send('POST', '/api/alt-arts', { image: await makePng(500, 419) });
+
+        expect(response.status).toBe(200);
+        expect(artService.createArt).toHaveBeenCalledWith(
+            expect.objectContaining({ width: 304, height: 419 }),
+            manager._id
+        );
     });
 
     it('checks the occasion before any image work', async function () {
@@ -360,11 +372,11 @@ describe('alt art image routes', function () {
         expect(storage.delete).not.toHaveBeenCalled();
     });
 
-    it('needs a new image when a draft moves to a card of another shape', async function () {
+    it('needs a new image when a draft moves to a card of the other orientation', async function () {
         const response = await send('PUT', '/api/alt-arts/5', { fields: { cardCode: '01188' } });
 
         expect(response.status).toBe(400);
-        expect((await response.json()).message).toMatch(/different shape/);
+        expect((await response.json()).message).toMatch(/orientation of this card/);
         expect(artService.updateArt).not.toHaveBeenCalled();
     });
 

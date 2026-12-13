@@ -1,28 +1,25 @@
 import React, { useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Button, Tabs } from '@heroui/react';
 
 import AdminPage from '../AdminPage';
-import ArtDialog from './ArtDialog';
 import ArtsTab from './ArtsTab';
 import CodesDialog from './CodesDialog';
 import SendTab from './SendTab';
 import TrackingTab from './TrackingTab';
+import { navigate } from '../../redux/reducers/navigation';
 
 const AltArtAdmin = () => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
     const [tab, setTab] = useState('arts');
-    const [editing, setEditing] = useState();
-    const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [sendArtId, setSendArtId] = useState(null);
     const [trackingArtId, setTrackingArtId] = useState(null);
     const [generated, setGenerated] = useState();
     const [isCodesOpen, setIsCodesOpen] = useState(false);
 
-    const openEditor = (art) => {
-        setEditing(art);
-        setIsEditorOpen(true);
-    };
+    const dispatch = useDispatch();
+    const openEditor = (art) =>
+        dispatch(navigate(art ? `/admin/alt-arts/${art._id}` : '/admin/alt-arts/add'));
 
     const sendArt = (art) => {
         setSendArtId(art._id);
@@ -91,7 +88,6 @@ const AltArtAdmin = () => {
                     </Tabs.Panel>
                 ))}
             </Tabs>
-            <ArtDialog art={editing} isOpen={isEditorOpen} onClose={() => setIsEditorOpen(false)} />
             <CodesDialog
                 codes={generated?.codes}
                 art={generated?.art}

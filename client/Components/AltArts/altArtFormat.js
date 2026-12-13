@@ -1,9 +1,16 @@
 import moment from 'moment';
 import { Constants } from '../../constants';
 import { loadBitmap } from '../../imageEncoding';
-import { AltArtImageTypes, MaxAltArtBytes } from '../../../shared/altArts';
+import { AltArtImageTypes, ImageMessages, MaxAltArtBytes } from '../../../shared/altArts';
 
-export { AltArtImageTypes, artImageProblem, artSize, isLandscape } from '../../../shared/altArts';
+export {
+    AltArtImageTypes,
+    ImageMessages,
+    artImageError,
+    artImageWarnings,
+    artSize,
+    isLandscape
+} from '../../../shared/altArts';
 
 export const ArtStatusLabels = { draft: 'Draft', active: 'Active', retired: 'Retired' };
 
@@ -111,17 +118,24 @@ export const cardNameOf = (cards, code) => factionName(code) ?? cards?.[code]?.n
 export const cardLabelOf = (cards, code) =>
     factionName(code) ?? cards?.[code]?.label ?? cards?.[code]?.name;
 
-// The chosen file's size, read once. Whether it fits is checked against the card, which can change.
+// The chosen file's size, read once. How it suits the card is worked out from it, as the card can
+// change.
 export const readArtImage = async (file) => {
     if (file.size > MaxAltArtBytes) {
-        throw new Error('That image is too large. The limit is 15 MB.');
+        throw new Error(ImageMessages.fileTooLarge);
     }
 
     if (!AltArtImageTypes.includes(file.type)) {
-        throw new Error('That isn’t an image we can read. Use a PNG, JPEG or WebP.');
+        throw new Error(ImageMessages.unsupported);
     }
 
-    const bitmap = await loadBitmap(file);
+    let bitmap;
+    try {
+        bitmap = await loadBitmap(file);
+    } catch {
+        throw new Error(ImageMessages.unreadable);
+    }
+
     const size = { width: bitmap.width, height: bitmap.height };
     bitmap.close();
 

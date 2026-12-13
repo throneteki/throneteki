@@ -97,7 +97,7 @@ themselves. Players can't upload art, and an art can never move to another accou
 | 2026-12-03 | The art for a game is worked out when the player selects their deck and travels with the deck to the game node. The map of a player's arts is **never** sent to other players, as it would reveal what is in the deck.                                                                                             |
 | 2026-12-11 | The feature is **Alt Arts** everywhere: the player's page is Alt Arts (no "My") at `/alt-arts`, the admin page is Alt Arts at `/admin/alt-arts`, and code, files and the migration say alt art, not vault.                                                                                                         |
 | 2026-12-11 | One permission, `canManageAltArts`, to see, create, send, track and revoke alt arts. `canSendAltArts` is gone.                                                                                                                                                                                                     |
-| 2026-12-11 | Admins upload the image: PNG, JPEG or WebP, up to 15 MB and 6,000 pixels a side, at least card size, and within 3% of the card's shape (scans of printed cards are about 1.3% narrower). Checked in the browser, and again on the server.                                                                          |
+| 2026-12-11 | ~~Admins upload the image: PNG, JPEG or WebP, up to 15 MB and 6,000 pixels a side, at least card size, and within 3% of the card's shape.~~ Replaced 2026-12-11: only the type, 15 MB and 6,000 pixels refuse an image; shape and size warn.                                                                       |
 | 2026-12-11 | Nothing is stored until Save. The details and the image go in one multipart request (`multer`), so a draft never exists without its image.                                                                                                                                                                         |
 | 2026-12-11 | Two PNG files per art, in `public/img/cards/alts`: `<publicId>-full.png`, cropped to the exact card shape and at most three times card size (912×1257), for the zoomed card; and `<publicId>-small.png`, at card size, everywhere else. PNG for consistency with card images.                                      |
 | 2026-12-11 | The full image is also uploaded to an S3 bucket (DigitalOcean Spaces), as `alts/<publicId>-full.png`, readable by anyone with the link. The `alts` folder is fixed in code, not a setting. The admin's art dialog has a Copy image link button, for drafts and released arts.                                      |
@@ -105,6 +105,10 @@ themselves. Players can't upload art, and an art can never move to another accou
 | 2026-12-11 | Drafts can be deleted, from both places. Replacing a draft's image deletes the old one from both places. Retired arts keep their image.                                                                                                                                                                            |
 | 2026-12-11 | `npm run fetch-alt-arts` is gone. The card fetch (`server/scripts/fetchdata.js`) also restores missing alt-art images, for the arts in the database only, from S3, so deploys need nothing new.                                                                                                                    |
 | 2026-12-11 | The migration was changed (no `source_url`, one permission), so it was renamed `1796295621174_alt-arts.sql`. It isn't merged, so it is edited in place.                                                                                                                                                            |
+| 2026-12-11 | An image is refused only when it can't be used: not PNG, JPEG or WebP, over 15 MB, over 6,000 pixels a side, or unreadable. An image of another shape (more than 3% off) or smaller than the card can still be saved, with a warning on the page that it may look distorted or blurred.                            |
+| 2026-12-11 | Images are stretched to the card's exact shape, not cropped, so nothing on the art is cut off. Smaller images are enlarged to card size.                                                                                                                                                                           |
+| 2026-12-11 | Image messages are short and formal, starting "Image …" (such as "Image is too large. The limit is 15 MB."), from `ImageMessages` in `shared/altArts.js`.                                                                                                                                                          |
+| 2026-12-11 | The art editor is a page, not a modal, built like the event editor: `/admin/alt-arts/add` and `/admin/alt-arts/:id`, with All alt arts in the page actions and Cancel and Save in the footer. It shows a processing state while a file is read and an uploading state while it saves.                              |
 
 ## Terms
 
@@ -245,21 +249,23 @@ How each kind of row looks:
 - **Upload:** the admin chooses or drops a file in the art dialog. Nothing is stored until Save,
   which sends the details and the image as one `multipart/form-data` request (`multer`, held in
   memory, 15 MB limit).
-- **Checks, in the browser and again on the server:** PNG, JPEG or WebP; at most 15 MB and 6,000
-  pixels a side; at least card size (304×419, or 419×304 for plots); and within 3% of the card's
-  shape. The limits and `artImageProblem`, which says what is wrong with an image's type and
-  size, are in [shared/altArts.js](../shared/altArts.js), used by both sides. The browser reads the
+- **Checks, in the browser and again on the server:** an image is refused only if it can't be
+  used: not PNG, JPEG or WebP, over 15 MB, over 6,000 pixels a side, or unreadable
+  (`artImageError`). An image more than 3% off the card's shape, or smaller than card size
+  (304×419, or 419×304 for plots), can be saved; the editor shows a warning that it will be
+  stretched or enlarged (`artImageWarnings`). The limits, rules and messages
+  (`ImageMessages`) are in [shared/altArts.js](../shared/altArts.js), used by both sides. The browser reads the
   file's size once (`readArtImage` in
   [altArtFormat.js](../client/Components/AltArts/altArtFormat.js)) and checks it against the card
   chosen, so changing the card doesn't decode it again. The server reads the size with
   `readImageInfo` in [server/imageInfo.js](../server/imageInfo.js) before decoding, in
   `prepareArtImage` in [server/altArtImages.js](../server/altArtImages.js). The card and the
-  occasion are checked before any image work. Errors say what is wrong
-  and what is needed, such as "That image is 600 by 600, which isn't the shape of this card. It must
-  be 304 by 419, or the same shape larger."
+  occasion are checked before any image work. Messages are short and formal, such as "Image is
+  too large. The limit is 15 MB."
 - **Re-encoding:** Jimp decodes PNG and JPEG; WebP is decoded with `@jsquash/webp`, whose
   WebAssembly is loaded from its file (it would otherwise try to fetch it by URL, which Node can't
-  do). The image is cropped from the centre to the card's exact shape and re-encoded as PNG, which
+  do). The image is stretched to the card's exact shape (not cropped, so no edge is lost) and
+  re-encoded as PNG, which
   drops anything else the file carried.
 - **Two files**, in `public/img/cards/alts` (fixed in code), named by a new `public_id` each time the
   image changes, so browsers never show an old copy:
@@ -449,13 +455,16 @@ its own input.
       chosen. Phones get one card per art, as the deck list does. 10, 25 or 50 to a page. Above it, one row: a search across card names and occasions, and Draft, Active and
       Retired checkboxes, with Draft and Active ticked. Retired arts are archived: hidden until
       Retired is ticked. New art is in the page's actions, beside the title, on this tab.
-    - The new and edit form has these fields:
+    - New art and Edit open the editor page (`/admin/alt-arts/add`, `/admin/alt-arts/:id`), built
+      like the event editor: All alt arts in the page actions, and Cancel and Save draft (Save
+      changes when editing) in the footer, with the reason Save is disabled beside them. The form
+      has these fields:
         - Card (a search picker, without title cards). It lists the first 50 cards whose name
           contains the typed text, once two letters are typed, from the card data the client
           already caches. Cards show ThronesDB's label: the pack code only when a name repeats.
         - Image, a file picker that also takes a dropped file, disabled until a card is chosen. It
-          says the types, the 15 MB limit and the card's minimum size, then the chosen file's name
-          and size.
+          says the types, the 15 MB limit and the card's size, then the chosen file's name and size.
+          While a file is read it shows a spinner and "Processing <file>…".
         - Occasion (required): a TiT event / something else toggle, with an event picker or a
           text field
         - Description (optional, up to 140 characters)
@@ -463,14 +472,17 @@ its own input.
     - **How players see it:** under the image previews, the card name, occasion, description and
       artist, laid out as in the redeem pop-up.
     - The form's heading shows the same status chip, so a draft is obvious while editing.
-    - **Preview:** once a file is chosen and passes the checks, it shows beside the original card,
-      at the same size and cropped as it will be saved. Both are landscape for plots and portrait
-      otherwise. On failure the field shows the error under it and Save is disabled. Choosing a card
-      of the other shape checks the file again; for a saved draft, it asks for a new image.
+    - **Preview:** once a file is read, it shows beside the original card, at the same size and
+      stretched as it will be saved. Both are landscape for plots and portrait otherwise. An image
+      that can't be used shows its message under the field, and Save is disabled. One that will be
+      stretched or enlarged shows a short warning line under the field instead, such as "Image is not
+      card-shaped (608 × 838) and will be stretched.", and can still be saved.
+      Changing the card checks the same file again without reading it again; for a saved draft,
+      a card of the other orientation needs a new image. While saving a new image, the preview dims
+      under "Uploading image…" and Save reads "Uploading image…".
     - **Copy image link:** for a saved art, draft or released, a button under the previews copies
       its S3 link. The icon turns to a check for two seconds and a toast confirms it. Without S3
       settings, a line says there is no link.
-    - Buttons: Save draft (Save changes when editing) and Cancel.
 - **Send**:
     - Pick the art from a search picker (active arts only; drafts and retired arts aren't listed), then a method toggle: Add to accounts or Generate codes.
     - Once an art is chosen, its card and how players see it show on the right (under the picker
@@ -685,20 +697,21 @@ Add review concerns as V1, V2, …, each marked **fix now** or given a phase.
 
 ## Progress log
 
-| Date       | Note                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                                                                                                                                                                                                                                                                                 |
-| 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                                                                                                                                                                                                                                                                          |
-| 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                                                                                                                                                                                                                                                                            |
-| 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                                                                                                                                                                                                                                                                                 |
-| 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                                                                                                                                                                                                                                                                                |
-| 2026-12-03 | Phase 5 done: volume, nginx, fetch script, docs. A real image downloaded from DigitalOcean Spaces came through at card size. **Still to do:** the end-to-end check on a running dev stack.                                                                                                                                                                                                                      |
-| 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                                                                                                                                                                                                                                      |
-| 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                                                                                                                                                                                                                                           |
-| 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                                                                                                                                                                                                                                         |
-| 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                                                                                                                                                                                                                                      |
-| 2026-12-04 | Review V7: checkbox filters on one row, New art in the page actions, faction icons on the Vault page.                                                                                                                                                                                                                                                                                                           |
-| 2026-12-04 | Review V8: User-Agent on image downloads, clearer download errors, relaxed limits.                                                                                                                                                                                                                                                                                                                              |
-| 2026-12-04 | Review V9: Tracking across all arts, tables with phone cards, newest first, Send from the Arts list, Send preview. Local alt-art data cleared.                                                                                                                                                                                                                                                                  |
-| 2026-12-04 | Review V13: art editor as a modal (View for locked arts); accounts added one at a time and checked; Add to accounts needs `canManageUsers` (the page only, the API still lets senders look up names); codes dialog restyled and opens Tracking on the art; unused codes are deleted, everything else revoked; revoking tells the player's open page; no "next game" wording; `/vault?mock=1` for design review. |
-| 2026-12-11 | Phase 6: renamed to Alt Arts, one permission, image uploads (PNG, JPEG, WebP) with full and small copies, S3 storage with a copy link, draft deletion, alt-art restore in `fetchdata`, images on the card-images volume. Unit, DB and route specs pass; not yet tried against a real bucket.                                                                                                                    |
+| Date       | Note                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-03 | Plan written from the shared page. No code yet.                                                                                                                                                                                                                                                                                                                                                                                           |
+| 2026-12-03 | Image URLs from any host, with a live preview; titles out; Draft chip.                                                                                                                                                                                                                                                                                                                                                                    |
+| 2026-12-03 | Phase 2 done: image import and preview, admin API, Vault admin page.                                                                                                                                                                                                                                                                                                                                                                      |
+| 2026-12-03 | Phase 3 done: player API, redeem limiters, email, live notice, expiry timer, Vault page, redeem pop-up, badges.                                                                                                                                                                                                                                                                                                                           |
+| 2026-12-03 | Phase 4 done: arts reach games and every card view; Appearance setting; client and engine specs.                                                                                                                                                                                                                                                                                                                                          |
+| 2026-12-03 | Phase 5 done: volume, nginx, fetch script, docs. A real image downloaded from DigitalOcean Spaces came through at card size. **Still to do:** the end-to-end check on a running dev stack.                                                                                                                                                                                                                                                |
+| 2026-12-03 | Phase 1 done on `feature/vault`: migration, permissions, `AltArtService`, code helpers. 22 DB specs and 5 unit specs pass; the full DB suite (158) passes.                                                                                                                                                                                                                                                                                |
+| 2026-12-04 | Review V1–V3: faster card picker, required For fields, paged Tracking, phone layouts.                                                                                                                                                                                                                                                                                                                                                     |
+| 2026-12-04 | Review V4–V5: picker saves on Save; art name replaced by an optional description; For renamed Occasion.                                                                                                                                                                                                                                                                                                                                   |
+| 2026-12-04 | Review V6: paged Arts list and Vault grid, retired arts archived behind a filter, search pickers for arts.                                                                                                                                                                                                                                                                                                                                |
+| 2026-12-04 | Review V7: checkbox filters on one row, New art in the page actions, faction icons on the Vault page.                                                                                                                                                                                                                                                                                                                                     |
+| 2026-12-04 | Review V8: User-Agent on image downloads, clearer download errors, relaxed limits.                                                                                                                                                                                                                                                                                                                                                        |
+| 2026-12-04 | Review V9: Tracking across all arts, tables with phone cards, newest first, Send from the Arts list, Send preview. Local alt-art data cleared.                                                                                                                                                                                                                                                                                            |
+| 2026-12-04 | Review V13: art editor as a modal (a page since 2026-12-11) (View for locked arts); accounts added one at a time and checked; Add to accounts needs `canManageUsers` (the page only, the API still lets senders look up names); codes dialog restyled and opens Tracking on the art; unused codes are deleted, everything else revoked; revoking tells the player's open page; no "next game" wording; `/vault?mock=1` for design review. |
+| 2026-12-11 | Phase 6: renamed to Alt Arts, one permission, image uploads (PNG, JPEG, WebP) with full and small copies, S3 storage with a copy link, draft deletion, alt-art restore in `fetchdata`, images on the card-images volume. Unit, DB and route specs pass; not yet tried against a real bucket.                                                                                                                                              |
+| 2026-12-11 | Editor page instead of the modal; images refused only when unusable, otherwise stretched or enlarged with a warning; formal "Image …" messages; processing and uploading states. Unit specs and the build pass.                                                                                                                                                                                                                           |

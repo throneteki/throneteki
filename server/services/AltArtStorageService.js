@@ -18,6 +18,7 @@ import {
     writeArtImages
 } from '../altArtImages.js';
 import logger from '../log.js';
+import { ImageMessages } from '../../shared/altArts.js';
 
 const readSettings = (configService) => {
     const s3 = configService.getValue('altArts')?.s3 ?? {};
@@ -89,7 +90,7 @@ class AltArtStorageService {
         if (failure) {
             logger.error('Could not store alt-art image %s: %s', publicId, failure.reason);
             await this.delete(publicId);
-            throw new AltArtImageError('The image could not be uploaded. Try again later.');
+            throw new AltArtImageError(ImageMessages.uploadFailed);
         }
     }
 

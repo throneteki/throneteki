@@ -24,6 +24,7 @@ import NodesAdmin from './pages/NodesAdmin';
 import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
 import AltArtAdmin from './pages/AltArtAdmin';
+import ArtEditor from './pages/AltArtAdmin/ArtEditor';
 import AltArts from './pages/AltArts';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
@@ -128,6 +129,16 @@ const routes = [
     {
         path: '/admin/alt-arts',
         action: () => <AltArtAdmin key='altartadmin' />,
+        permission: 'canManageAltArts'
+    },
+    {
+        path: '/admin/alt-arts/add',
+        action: () => <ArtEditor key='altartadd' />,
+        permission: 'canManageAltArts'
+    },
+    {
+        path: '/admin/alt-arts/:id',
+        action: (context) => <ArtEditor artId={context.params.id} key='altartedit' />,
         permission: 'canManageAltArts'
     },
     {

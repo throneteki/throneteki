@@ -6,12 +6,12 @@ import path from 'path';
 import { Jimp } from 'jimp';
 import encodeWebp, { init as initWebpEncoder } from '@jsquash/webp/encode.js';
 import {
-    ImageErrors,
     makeSmallImage,
     prepareArtImage,
     removeArtImages,
     writeArtImages
 } from '../../server/altArtImages.js';
+import { ImageMessages } from '../../shared/altArts.js';
 
 const require = createRequire(import.meta.url);
 
@@ -56,7 +56,7 @@ describe('alt art images', function () {
             expect(await sizeOf(result.small)).toEqual([304, 419]);
         });
 
-        it('should crop a scan of a printed card to the exact card shape', async function () {
+        it('should stretch a scan of a printed card to the exact card shape', async function () {
             const result = await prepareArtImage(await makeImage(630, 880), 'character');
 
             expect([result.width, result.height]).toEqual([630, 868]);
@@ -76,27 +76,34 @@ describe('alt art images', function () {
             expect(await sizeOf(result.full)).toEqual([304, 419]);
         });
 
-        it('should refuse an image more than 3% off the card shape', async function () {
-            await expect(prepareArtImage(await makeImage(304, 380), 'character')).rejects.toThrow(
-                /shape of this card/
-            );
-            await expect(prepareArtImage(await makeImage(608, 838), 'plot')).rejects.toThrow(
-                /It must be 419 by 304/
-            );
+        it('should stretch an image of another shape to fit the card', async function () {
+            const squat = await prepareArtImage(await makeImage(304, 380), 'character');
+            const portraitPlot = await prepareArtImage(await makeImage(608, 838), 'plot');
+
+            expect([squat.width, squat.height]).toEqual([304, 419]);
+            expect([portraitPlot.width, portraitPlot.height]).toEqual([608, 441]);
+            expect(await sizeOf(portraitPlot.full)).toEqual([608, 441]);
         });
 
-        it('should refuse an image smaller than card size', async function () {
-            await expect(prepareArtImage(await makeImage(300, 413), 'character')).rejects.toThrow(
-                'That image is 300 by 413. It must be at least 304 by 419.'
+        it('should enlarge an image smaller than the card to card size', async function () {
+            const result = await prepareArtImage(await makeImage(150, 207), 'character');
+
+            expect([result.width, result.height]).toEqual([304, 419]);
+            expect(await sizeOf(result.full)).toEqual([304, 419]);
+        });
+
+        it('should refuse an image over 6,000 pixels on a side', async function () {
+            await expect(prepareArtImage(await makeImage(6001, 20), 'character')).rejects.toThrow(
+                ImageMessages.tooManyPixels
             );
         });
 
         it('should refuse files that are not PNG, JPEG or WebP images', async function () {
             await expect(
                 prepareArtImage(Buffer.from('GIF89a'.padEnd(64, ' '), 'ascii'), 'character')
-            ).rejects.toThrow(ImageErrors.unreadable);
+            ).rejects.toThrow(ImageMessages.unreadable);
             await expect(prepareArtImage(Buffer.alloc(0), 'character')).rejects.toThrow(
-                ImageErrors.missing
+                ImageMessages.required
             );
         });
 

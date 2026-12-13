@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import classNames from 'classnames';
 import { Button, Spinner } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faCopy, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 
+import AdminPage from '../AdminPage';
 import CardHoverable from '../../Components/Images/CardHoverable';
 import Field, { TextAreaField } from '../../Components/Site/Field';
-import Dialog from '../../Components/Site/Dialog';
+import LoadingSpinner from '../../Components/Site/LoadingSpinner';
+import Notice from '../../Components/Site/Notice';
 import RadioField from '../../Components/Site/RadioField';
 import PendingButton from '../../Components/Site/PendingButton';
 import Tag from '../../Components/Site/Tag';
@@ -18,8 +21,10 @@ import { altArtImageSrc, cardImageSrc } from '../../cardImageSrc';
 import {
     AltArtImageTypes,
     ArtStatusLabels,
+    ImageMessages,
     artCardItems,
-    artImageProblem,
+    artImageError,
+    artImageWarnings,
     artSize,
     cardNameOf,
     cardTypeOf,
@@ -29,13 +34,16 @@ import {
 } from '../../Components/AltArts/altArtFormat';
 import {
     useAddAltArtMutation,
+    useGetAltArtQuery,
     useGetCardsQuery,
     useGetEventsQuery,
     useSaveAltArtMutation
 } from '../../redux/middleware/api';
+import { navigate } from '../../redux/reducers/navigation';
 
 const FormId = 'art-form';
 const CopiedMs = 2000;
+const ListPath = '/admin/alt-arts';
 
 const initialFields = (art) => ({
     cardCode: art?.cardCode ?? null,
@@ -46,31 +54,17 @@ const initialFields = (art) => ({
     occasionText: art?.occasionEventId ? '' : (art?.occasionText ?? '')
 });
 
-const CardFrame = ({ landscape, label, children }) => (
-    <figure className='flex flex-col items-center gap-1.5'>
-        <div
-            className={classNames(
-                'flex items-center justify-center overflow-hidden rounded border border-gold-hair bg-well',
-                landscape ? 'aspect-419/304 w-44 sm:w-56' : 'aspect-304/419 w-32 sm:w-40'
-            )}
-        >
-            {children}
-        </div>
-        <figcaption className='text-xs text-ink-faint'>{label}</figcaption>
-    </figure>
-);
-
 function formError({ fields, image, imageError, previewSrc }) {
     if (!fields.cardCode) {
         return 'Choose a card';
     }
 
-    if (image?.isChecking) {
-        return 'Checking the image…';
+    if (image?.isReading) {
+        return 'Processing image…';
     }
 
     if (imageError) {
-        return 'The image doesn’t fit this card';
+        return 'Image cannot be used';
     }
 
     if (!previewSrc) {
@@ -84,8 +78,55 @@ function formError({ fields, image, imageError, previewSrc }) {
     return undefined;
 }
 
+const CardFrame = ({ landscape, label, children }) => (
+    <figure className='flex flex-col items-center gap-1.5'>
+        <div
+            className={classNames(
+                'relative flex items-center justify-center overflow-hidden rounded border border-gold-hair bg-well',
+                landscape ? 'aspect-419/304 w-44 sm:w-56' : 'aspect-304/419 w-32 sm:w-40'
+            )}
+        >
+            {children}
+        </div>
+        <figcaption className='text-xs text-ink-faint'>{label}</figcaption>
+    </figure>
+);
+
+const Working = ({ label }) => (
+    <span className='flex flex-col items-center gap-2 px-2 text-center text-xs text-ink-dim'>
+        <Spinner color='current' size='sm' />
+        {label}
+    </span>
+);
+
+const ManualLink = ({ url }) => {
+    const input = useRef();
+
+    useEffect(() => {
+        input.current?.focus();
+        input.current?.select();
+    }, []);
+
+    return (
+        <label className='flex w-full max-w-72 flex-col gap-1 motion-safe:animate-[link-reveal_240ms_ease-out]'>
+            <input
+                ref={input}
+                readOnly
+                value={url}
+                aria-label='Image link'
+                onFocus={(event) => event.target.select()}
+                className='w-full rounded border border-gold-line bg-well px-2 py-1.5 font-mono text-xs text-ink outline-none focus:border-gold'
+            />
+            <span className='text-center text-xs text-ink-faint'>
+                Clipboard copy failed. Manually copy above
+            </span>
+        </label>
+    );
+};
+
 const CopyLinkButton = ({ url }) => {
     const [copied, setCopied] = useState(false);
+    const [isManual, setIsManual] = useState(false);
 
     useEffect(() => {
         if (!copied) {
@@ -102,9 +143,13 @@ const CopyLinkButton = ({ url }) => {
             setCopied(true);
             toast.success('Image link copied');
         } catch {
-            toast.error(`Couldn’t copy the link. It is ${url}`);
+            setIsManual(true);
         }
     };
+
+    if (isManual) {
+        return <ManualLink url={url} />;
+    }
 
     return (
         <Button size='sm' variant='secondary' onPress={copy}>
@@ -117,11 +162,10 @@ const CopyLinkButton = ({ url }) => {
     );
 };
 
-const ArtDialog = ({ art, isOpen, onClose }) => {
+const ArtForm = ({ art, onDone }) => {
     const [fields, setFields] = useState(() => initialFields(art));
     const [image, setImage] = useState();
     const [isDragging, setIsDragging] = useState(false);
-    const [wasOpen, setWasOpen] = useState(isOpen);
     const fileInput = useRef();
     const isReadOnly = !!art && art.status !== 'draft';
     const { data: cards } = useGetCardsQuery({});
@@ -129,20 +173,13 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
     const [addArt, { isLoading: isAdding }] = useAddAltArtMutation();
     const [saveArt, { isLoading: isSaving }] = useSaveAltArtMutation();
     const isSubmitting = isAdding || isSaving;
+    const isUploading = isSubmitting && !!image?.file;
 
     const cardItems = useMemo(() => artCardItems(cards), [cards]);
     const cardType = cardTypeOf(cards, fields.cardCode);
     const landscape = isLandscape(cardType);
     const size = artSize(cardType);
     const savedImageFits = !!art && isLandscape(art.cardType) === landscape;
-
-    if (isOpen !== wasOpen) {
-        setWasOpen(isOpen);
-        if (isOpen) {
-            setFields(initialFields(art));
-            setImage(undefined);
-        }
-    }
 
     const setField = (name) => (value) => setFields((current) => ({ ...current, [name]: value }));
 
@@ -155,11 +192,11 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
     }, [image?.url]);
 
     const chooseFile = async (file) => {
-        if (!file || !fields.cardCode || isReadOnly) {
+        if (!file || !fields.cardCode || isReadOnly || isSubmitting) {
             return;
         }
 
-        setImage({ file, isChecking: true });
+        setImage({ file, isReading: true });
         try {
             const dimensions = await readArtImage(file);
             setImage((current) =>
@@ -176,16 +213,15 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
 
     const imageError =
         image?.error ??
-        (image?.url && artImageProblem({ type: image.file.type, ...image }, cardType)) ??
-        (art && !image && !savedImageFits
-            ? 'This card is a different shape from the saved image. Choose an image for it.'
-            : undefined);
+        (image?.url && artImageError({ type: image.file.type, ...image })) ??
+        (art && !image && !savedImageFits ? ImageMessages.wrongOrientation : undefined);
+    const warnings = image?.url && !imageError ? artImageWarnings(image, cardType) : [];
     const previewSrc = image
         ? !imageError && image.url
         : savedImageFits && altArtImageSrc(art.publicId);
     const hoverArt = image ? image.url : art?.publicId;
-
     const validationError = formError({ fields, image, imageError, previewSrc });
+    const canChooseImage = !!fields.cardCode && !isReadOnly && !isSubmitting;
 
     const onSave = async () => {
         const form = new FormData();
@@ -210,35 +246,39 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
             }
 
             toast.success(art ? 'Art saved' : 'Art saved as a draft. Activate it to send it.');
-            onClose();
+            onDone();
         } catch (err) {
             toast.error(failureMessage('save the art', err));
         }
     };
 
-    const canChooseImage = !!fields.cardCode && !isReadOnly && !isSubmitting;
-
     return (
-        <Dialog
-            isOpen={isOpen}
-            size='lg'
-            className='sm:max-w-4xl'
-            isDismissable={!isSubmitting}
-            onOpenChange={(open) => !open && !isSubmitting && onClose()}
+        <AdminPage
+            section='altarts'
             title={
                 <span className='inline-flex flex-wrap items-center gap-2'>
                     {!art ? 'New art' : isReadOnly ? 'View art' : 'Edit art'}
                     <Tag>{ArtStatusLabels[art?.status ?? 'draft']}</Tag>
                 </span>
             }
+            description={
+                isReadOnly
+                    ? 'This art is locked. Retire it and create a new one to change anything.'
+                    : 'The image is uploaded when you save, and resized to the card’s exact shape.'
+            }
+            actions={
+                <Button variant='tertiary' isDisabled={isSubmitting} onPress={onDone}>
+                    All alt arts
+                </Button>
+            }
             footer={
-                <div className='flex w-full flex-wrap items-center justify-end gap-2'>
+                <div className='flex flex-wrap items-center justify-end gap-2'>
                     {!isReadOnly && validationError && (
                         <span className='w-full text-sm text-ink-faint sm:me-auto sm:w-auto'>
                             {validationError}
                         </span>
                     )}
-                    <Button variant='tertiary' isDisabled={isSubmitting} onPress={onClose}>
+                    <Button variant='tertiary' isDisabled={isSubmitting} onPress={onDone}>
                         {isReadOnly ? 'Close' : 'Cancel'}
                     </Button>
                     {!isReadOnly && (
@@ -249,17 +289,12 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             isDisabled={!!validationError}
                             isPending={isSubmitting}
                         >
-                            {art ? 'Save changes' : 'Save draft'}
+                            {isUploading ? 'Uploading image…' : art ? 'Save changes' : 'Save draft'}
                         </PendingButton>
                     )}
                 </div>
             }
         >
-            <p className='mb-4 text-sm text-ink-dim'>
-                {isReadOnly
-                    ? 'This art is locked. Retire it and create a new one to change anything.'
-                    : 'The image is uploaded when you save, and cropped from the centre to the card’s exact shape.'}
-            </p>
             <form
                 id={FormId}
                 className='flex flex-col gap-5'
@@ -279,7 +314,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             placeholder='Type a card name'
                             selectedKey={fields.cardCode}
                             onSelectionChange={setField('cardCode')}
-                            isDisabled={isReadOnly}
+                            isDisabled={isReadOnly || isSubmitting}
                             isRequired
                         />
                         {!isReadOnly && (
@@ -301,6 +336,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 <button
                                     type='button'
                                     disabled={!canChooseImage}
+                                    aria-busy={!!image?.isReading}
                                     onClick={() => fileInput.current?.click()}
                                     onDragOver={(event) => {
                                         event.preventDefault();
@@ -320,8 +356,13 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                         isDragging && 'outline-2 outline-offset-4 outline-gold'
                                     )}
                                 >
-                                    {image?.isChecking ? (
-                                        <Spinner color='current' size='sm' />
+                                    {image?.isReading ? (
+                                        <>
+                                            <Spinner color='current' size='sm' />
+                                            <span className='text-sm'>
+                                                Processing {image.file.name}…
+                                            </span>
+                                        </>
                                     ) : (
                                         <>
                                             <span className='text-sm'>
@@ -333,20 +374,41 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                             </span>
                                             <span className='text-xs text-ink-faint'>
                                                 {image?.width
-                                                    ? `${image.file.name}, ${image.width} by ${image.height} pixels`
-                                                    : `PNG, JPEG or WebP, up to 15 MB, at least ${size.width} by ${size.height} pixels`}
+                                                    ? `${image.file.name}, ${image.width} × ${image.height}`
+                                                    : `PNG, JPEG or WebP, up to 15 MB. ${size.width} × ${size.height} or larger, in the same shape.`}
                                             </span>
                                         </>
                                     )}
                                 </button>
-                                {imageError ? (
+                                {imageError && (
                                     <span role='alert' className='text-sm text-danger'>
                                         {imageError}
                                     </span>
-                                ) : (
+                                )}
+                                {!imageError && warnings.length > 0 && (
+                                    <ul
+                                        role='status'
+                                        className='flex flex-col gap-0.5 text-sm text-warning'
+                                    >
+                                        {warnings.map((warning) => (
+                                            <li
+                                                key={warning}
+                                                className='flex items-baseline gap-1.5'
+                                            >
+                                                <FontAwesomeIcon
+                                                    icon={faTriangleExclamation}
+                                                    className='shrink-0 text-xs'
+                                                />
+                                                {warning}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                {!imageError && warnings.length === 0 && (
                                     <span className='text-sm text-ink-faint'>
-                                        A little larger is better where the card text is small. Up
-                                        to three times card size is kept, for the zoomed card.
+                                        Larger is better where the card text is small. Up to{' '}
+                                        {size.width * 3} × {size.height * 3} is kept, for the zoomed
+                                        card.
                                     </span>
                                 )}
                             </div>
@@ -355,7 +417,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             label='Occasion'
                             orientation='horizontal'
                             value={fields.occasionKind}
-                            isDisabled={isReadOnly}
+                            isDisabled={isReadOnly || isSubmitting}
                             isRequired
                             onChange={setField('occasionKind')}
                             options={[
@@ -372,7 +434,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 onSelected={(event) =>
                                     setField('occasionEventId')(event?._id ?? null)
                                 }
-                                isDisabled={isReadOnly}
+                                isDisabled={isReadOnly || isSubmitting}
                                 isRequired
                             />
                         ) : (
@@ -383,7 +445,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 maxLength={80}
                                 value={fields.occasionText}
                                 onValueChange={setField('occasionText')}
-                                isDisabled={isReadOnly}
+                                isDisabled={isReadOnly || isSubmitting}
                                 isRequired
                             />
                         )}
@@ -394,7 +456,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             maxLength={140}
                             value={fields.description}
                             onValueChange={setField('description')}
-                            isDisabled={isReadOnly}
+                            isDisabled={isReadOnly || isSubmitting}
                         />
                         <Field
                             label='Artist'
@@ -402,7 +464,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                             maxLength={60}
                             value={fields.artist}
                             onValueChange={setField('artist')}
-                            isDisabled={isReadOnly}
+                            isDisabled={isReadOnly || isSubmitting}
                         />
                     </div>
                     <div className='flex flex-col items-center gap-5'>
@@ -413,7 +475,7 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                         <img
                                             src={cardImageSrc(fields.cardCode)}
                                             alt=''
-                                            className='size-full object-cover'
+                                            className='size-full'
                                         />
                                     </CardHoverable>
                                 ) : (
@@ -423,7 +485,8 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 )}
                             </CardFrame>
                             <CardFrame landscape={landscape} label='Alt art'>
-                                {previewSrc ? (
+                                {image?.isReading && <Working label='Processing image…' />}
+                                {!image?.isReading && previewSrc && (
                                     <CardHoverable
                                         code={fields.cardCode}
                                         art={hoverArt}
@@ -432,12 +495,21 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                         <img
                                             src={previewSrc}
                                             alt=''
-                                            className='size-full object-cover'
+                                            className={classNames(
+                                                'size-full',
+                                                isUploading && 'opacity-40'
+                                            )}
                                         />
                                     </CardHoverable>
-                                ) : (
+                                )}
+                                {!image?.isReading && !previewSrc && (
                                     <span className='px-2 text-center text-xs text-ink-faint'>
                                         Choose an image
+                                    </span>
+                                )}
+                                {isUploading && (
+                                    <span className='absolute inset-0 grid place-items-center'>
+                                        <Working label='Uploading image…' />
                                     </span>
                                 )}
                             </CardFrame>
@@ -447,8 +519,8 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                                 <CopyLinkButton url={art.imageUrl} />
                             ) : (
                                 <p className='max-w-72 text-center text-xs text-ink-faint'>
-                                    Image storage isn’t set up on this server, so there’s no link to
-                                    copy.
+                                    Image storage is not set up on this server, so there is no link
+                                    to copy.
                                 </p>
                             ))}
                         <figure className='w-full max-w-72 border-t border-gold-hair pt-3'>
@@ -472,8 +544,38 @@ const ArtDialog = ({ art, isOpen, onClose }) => {
                     </div>
                 </div>
             </form>
-        </Dialog>
+        </AdminPage>
     );
 };
 
-export default ArtDialog;
+const ArtEditor = ({ artId }) => {
+    const dispatch = useDispatch();
+    const backToList = useCallback(() => dispatch(navigate(ListPath)), [dispatch]);
+    const { data: art, isLoading, error } = useGetAltArtQuery(artId, { skip: !artId });
+
+    if (isLoading || error || (artId && !art)) {
+        return (
+            <AdminPage
+                section='altarts'
+                title='Alt art'
+                actions={
+                    <Button variant='tertiary' onPress={backToList}>
+                        All alt arts
+                    </Button>
+                }
+            >
+                {isLoading ? (
+                    <LoadingSpinner className='py-10' />
+                ) : (
+                    <Notice kind='error'>
+                        {error?.data?.message || 'The alt art could not be loaded.'}
+                    </Notice>
+                )}
+            </AdminPage>
+        );
+    }
+
+    return <ArtForm key={art?._id ?? 'new'} art={art} onDone={backToList} />;
+};
+
+export default ArtEditor;
