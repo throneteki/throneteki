@@ -7,7 +7,6 @@ typings
 coverage
 *.log
 .vscode/mcp.json
-migrate-from-mongo-report.json
 nodeconfig.js
 server/events.txt
 server/logs/*.gz

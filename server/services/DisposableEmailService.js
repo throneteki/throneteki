@@ -1,6 +1,5 @@
-import { promisify } from 'util';
 import config from 'config';
-import redis from 'redis';
+import { createRedisClient } from '../redisClient.js';
 import logger from '../log.js';
 import disposableEmailDomains from '../data/disposableEmailDomains.js';
 
@@ -19,11 +18,7 @@ class DisposableEmailService {
         this.unknownVerdictTtlSeconds =
             configService.getValue('disposableEmailUnknownCacheTtlSeconds') || 60 * 15;
 
-        this.redis = redis.createClient(configService.getValue('redisUrl'));
-        this.redis.on('error', this.onRedisError);
-
-        this.getAsync = promisify(this.redis.get).bind(this.redis);
-        this.setexAsync = promisify(this.redis.setex).bind(this.redis);
+        this.redis = createRedisClient(configService, this.onRedisError);
     }
 
     async evaluateRegistrationEmail(email) {
@@ -138,7 +133,7 @@ class DisposableEmailService {
 
     async getCachedDisposableEmailVerdict(domain) {
         try {
-            let cachedVerdict = await this.getAsync(this.getCacheKey(domain));
+            let cachedVerdict = await this.redis.get(this.getCacheKey(domain));
             if (!cachedVerdict) {
                 return undefined;
             }
@@ -157,7 +152,7 @@ class DisposableEmailService {
                 : this.knownVerdictTtlSeconds;
 
         try {
-            await this.setexAsync(this.getCacheKey(domain), ttl, JSON.stringify(verdict));
+            await this.redis.setEx(this.getCacheKey(domain), ttl, JSON.stringify(verdict));
         } catch (err) {
             logger.warn('Failed to write disposable email cache for %s %s', domain, err);
         }

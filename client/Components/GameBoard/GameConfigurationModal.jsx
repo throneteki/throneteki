@@ -39,7 +39,7 @@ const GameConfigurationModal = ({
             setDraft(saved);
         }
         // Only on opening: what is saved changing while open must not undo what is being changed
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, [isOpen]);
 
     const changedKeys = Object.keys(saved).filter((key) => changed(draft[key], saved[key]));

@@ -1,4 +1,4 @@
-import redis from 'redis';
+import { createRedisClient } from './redisClient.js';
 import logger from './log.js';
 import EventEmitter from 'events';
 import ServiceFactory from './services/ServiceFactory.js';
@@ -14,18 +14,22 @@ class GameRouter extends EventEmitter {
         this.gameService = ServiceFactory.gameService();
         this.problemReportService = ServiceFactory.problemReportService();
 
-        this.subscriber = redis.createClient(configService.getValue('redisUrl'));
         this.keyPrefix = configService.getValue('redisKeyPrefix');
-        this.publisher = this.subscriber.duplicate();
+        const options = { waitForever: true };
+        this.subscriber = createRedisClient(configService, this.onError, options);
+        this.publisher = createRedisClient(configService, this.onError, options);
 
-        this.subscriber.on('error', this.onError);
-        this.publisher.on('error', this.onError);
-
-        this.subscriber.subscribe(`${this.keyPrefix}:nodemessage`);
-        this.subscriber.on('message', this.onMessage.bind(this));
-        this.subscriber.on('subscribe', () => {
-            this.sendCommand('allnodes', 'LOBBYHELLO');
-        });
+        const sayHello = () => this.sendCommand('allnodes', 'LOBBYHELLO');
+        this.subscriber
+            .subscribe(`${this.keyPrefix}:nodemessage`, (msg, channel) =>
+                this.onMessage(channel, msg)
+            )
+            .then(() => {
+                sayHello();
+                // Say hello again after Redis comes back, so the nodes report their games
+                this.subscriber.on('ready', sayHello);
+            })
+            .catch(this.onError);
 
         setInterval(this.checkTimeouts.bind(this), 1000 * 60);
         const problemReportCleanup = setInterval(
@@ -311,11 +315,7 @@ class GameRouter extends EventEmitter {
             return;
         }
 
-        try {
-            this.publisher.publish(`${this.keyPrefix}:${channel}`, objectStr);
-        } catch (err) {
-            logger.error(err);
-        }
+        this.publisher.publish(`${this.keyPrefix}:${channel}`, objectStr).catch(this.onError);
     }
 
     checkTimeouts() {

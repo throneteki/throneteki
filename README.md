@@ -50,7 +50,7 @@ Run and Debug configurations are available to debug the client, lobby & game nod
 ### Non-Docker
 #### Required Software:
 - Git
-- Node.js 20.x
+- Node.js 22.x or later
 - PostgreSQL 16
 - Redis 7.2.x or higher
 

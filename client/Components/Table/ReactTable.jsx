@@ -184,7 +184,7 @@ function ReactTable({
         } else {
             onRowSelectionChange && onRowSelectionChange([]);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, [rowSelection]);
 
     if (isLoading) {

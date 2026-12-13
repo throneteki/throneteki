@@ -129,7 +129,6 @@ class PatreonService {
         }
 
         let userDetails = user.getDetails();
-        // eslint-disable-next-line require-atomic-updates
         user.patreon = userDetails.patreon = {
             ...response,
             relinkRequired: false,
@@ -225,7 +224,6 @@ class PatreonService {
             relinkMessage: message
         };
 
-        // eslint-disable-next-line require-atomic-updates
         user.patreon = userDetails.patreon = patreon;
 
         try {
@@ -249,7 +247,6 @@ class PatreonService {
             relinkMessage: undefined
         };
 
-        // eslint-disable-next-line require-atomic-updates
         user.patreon = userDetails.patreon = patreon;
 
         try {
