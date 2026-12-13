@@ -17,6 +17,7 @@ import {
     sendDragDropMessage,
     sendGameChatMessage,
     sendLeaveGameMessage,
+    sendTypingMessage,
     sendShowDrawDeckMessage,
     sendShuffleDeckMessage,
     sendToggleDupesMessage,
@@ -46,6 +47,7 @@ import {
     predictions,
     pressFor
 } from '../../Components/GameBoard/predictions';
+import { typingStore } from '../../Components/GameBoard/typingStore';
 
 const GameEvent = Object.freeze({
     Connected: 'connect',
@@ -77,7 +79,8 @@ const GameMessage = Object.freeze({
     LeaveGame: 'leavegame',
     Concede: 'concede',
     ClearGameState: 'cleargamestate',
-    Ping: 'ping'
+    Ping: 'ping',
+    Typing: 'typing'
 });
 
 // Development only: localStorage.simulatedLag = <ms> delays the game socket by that round trip
@@ -200,6 +203,7 @@ const gameMiddleware = (store) => {
             lag = simulatedLag();
             resetPredictions();
             resetClockSync();
+            typingStore.reset();
 
             socket = io(`${action.payload.url}`, {
                 path: `/${action.payload.name}/socket.io`,
@@ -231,6 +235,7 @@ const gameMiddleware = (store) => {
                 gameState = undefined;
                 resyncing = false;
                 resetPredictions();
+                typingStore.reset();
                 dispatch(
                     reason === 'io client disconnect' || !store.getState().lobby.currentGame
                         ? gameDisconnected()
@@ -255,6 +260,15 @@ const gameMiddleware = (store) => {
                 delayed(() => {
                     gameState = undefined;
                     dispatch(receiveClearGameState());
+                })
+            );
+
+            socket.on(
+                GameMessage.Typing,
+                delayed((name) => {
+                    if (typeof name === 'string') {
+                        typingStore.note(name);
+                    }
                 })
             );
 
@@ -389,6 +403,8 @@ const gameMiddleware = (store) => {
             );
         } else if (sendGameChatMessage.match(action)) {
             emitGame(GameMessage.Chat, action.payload);
+        } else if (sendTypingMessage.match(action)) {
+            later(() => socket.volatile.emit(GameMessage.Typing));
         } else if (sendToggleMuteSpectatorsMessage.match(action)) {
             emitGame(GameMessage.ToggleMuteSpectators);
         } else if (sendToggleManualModeMessage.match(action)) {
