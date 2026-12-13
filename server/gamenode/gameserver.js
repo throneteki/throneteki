@@ -485,7 +485,28 @@ class GameServer {
 
         socket.registerEvent('game', this.onGameMessage.bind(this));
         socket.registerEvent('resync', this.onResync.bind(this));
+        socket.registerEvent('typing', this.onTyping.bind(this));
         socket.on('disconnect', this.onSocketDisconnected.bind(this));
+    }
+
+    onTyping(socket) {
+        const game = this.findGameForUser(socket.user.username);
+        const typist = game?.playersAndSpectators[socket.user.username];
+        if (!typist || (typist.isSpectator() && game.muteSpectators)) {
+            return;
+        }
+
+        const now = Date.now();
+        if (now - (typist.typingSentAt ?? 0) < 1000) {
+            return;
+        }
+        typist.typingSentAt = now;
+
+        for (const other of Object.values(game.getPlayersAndSpectators())) {
+            if (other !== typist && other.socket && !other.left && !game.isDisconnected(other)) {
+                other.socket.send('typing', typist.name);
+            }
+        }
     }
 
     onSocketDisconnected(socket, reason) {

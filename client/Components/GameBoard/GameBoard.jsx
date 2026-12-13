@@ -15,7 +15,8 @@ import {
     sendToggleDupesMessage,
     sendToggleKeywordSettingMessage,
     sendTogglePromptedActionWindowMessage,
-    sendToggleHideResponsesMessage
+    sendToggleHideResponsesMessage,
+    sendTypingMessage
 } from '../../redux/reducers/game';
 
 import { DndContext, MouseSensor, pointerWithin, rectIntersection, useSensor } from '@dnd-kit/core';
@@ -163,6 +164,14 @@ const GameBoard = () => {
     const onSettingsClick = useCallback(() => setShowModal((show) => !show), []);
     const onChatToggle = useCallback(() => setShowGameChat((show) => !show), []);
     const onSendChat = useCallback((message) => dispatch(sendGameChatMessage(message)), [dispatch]);
+    const typingSentAt = useRef(0);
+    const onChatTyping = useCallback(() => {
+        const now = Date.now();
+        if (now - typingSentAt.current > 2000) {
+            typingSentAt.current = now;
+            dispatch(sendTypingMessage());
+        }
+    }, [dispatch]);
     const onModalClose = useCallback(() => setShowModal(false), []);
 
     const onDragStart = useCallback((event) => {
@@ -517,6 +526,7 @@ const GameBoard = () => {
                         onToggle={onChatToggle}
                         messages={currentGame.messages}
                         onSendChat={onSendChat}
+                        onTyping={onChatTyping}
                         muted={!thisPlayer && currentGame.muteSpectators}
                         inputRef={chatInputRef}
                         onUnreadChange={setChatUnread}

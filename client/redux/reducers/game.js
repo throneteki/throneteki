@@ -89,6 +89,7 @@ const gameSlice = createSlice({
             () => {}
         ),
         sendGameChatMessage: () => {},
+        sendTypingMessage: () => {},
         sendToggleMuteSpectatorsMessage: () => {},
         sendToggleManualModeMessage: () => {},
         sendReportProblemMessage: () => {},
@@ -126,6 +127,7 @@ export const {
     sendShuffleDeckMessage,
     sendDragDropMessage,
     sendGameChatMessage,
+    sendTypingMessage,
     sendToggleMuteSpectatorsMessage,
     sendToggleManualModeMessage,
     sendReportProblemMessage,

@@ -16,6 +16,7 @@ import { remSize } from '../../../cardScale';
 import { nameOf } from './followTarget';
 import { Heading, OverlayBackdrop, OverlayButton, zoom } from './OverlayParts';
 import { Constants } from '../../../constants';
+import TypingNote from '../TypingNote';
 
 const replayListeners = new Set();
 export const replayEndOverlay = () => replayListeners.forEach((listener) => listener());
@@ -1153,6 +1154,7 @@ const Over = ({ players, me, portrait, winners, buttons, onButtonClick, onClose 
                     View board
                 </OverlayButton>
             </div>
+            <TypingNote className='text-ink [text-shadow:0_1px_4px_#000]' />
             <button
                 type='button'
                 onClick={() => dispatch(sendLeaveGameMessage())}
