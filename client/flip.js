@@ -107,7 +107,12 @@ const measureCards = (root = document, clone = true) => {
 const measureDecks = (root = document) => {
     const decks = new Map();
     root.querySelectorAll('[data-flip-deck]').forEach((el) => {
-        decks.set(el.dataset.flipDeck, { ...topOfPile(el), scale: cardScaleOf(el), el });
+        decks.set(el.dataset.flipDeck, {
+            ...topOfPile(el),
+            scale: cardScaleOf(el),
+            el,
+            shell: deckShells.get(el.dataset.flipDeck)
+        });
     });
     return decks;
 };
@@ -395,7 +400,7 @@ export const planFlip = ({
     for (const [uuid, deckKey] of deckLeft) {
         const origin = decks.get(deckKey);
         const pile = !before.has(uuid) && !after.has(uuid) && findPile(uuid);
-        const faceNode = origin?.el?.querySelector('[data-card-body]')?.cloneNode(true);
+        const faceNode = origin?.shell && cardBackLike(origin.shell);
         if (!pile || pile.source === 'draw deck' || !faceNode) {
             continue;
         }
@@ -664,6 +669,7 @@ export const drawHoldRemaining = () => Math.max(0, drawHoldUntil - performance.n
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
 
 let deckLeft = new Map();
+let deckShells = new Map();
 
 const deckCards = (game) =>
     new Map(
@@ -681,6 +687,14 @@ const leftDecks = (previous, next) => {
 export const captureCards = (previous, next) => {
     const cards = motionOff() ? null : measureCards();
     deckLeft = previous && next ? leftDecks(previous, next) : new Map();
+    deckShells = new Map(
+        deckLeft.size === 0
+            ? []
+            : [...document.querySelectorAll('[data-flip-deck]')].map((el) => [
+                  el.dataset.flipDeck,
+                  el.querySelector('[data-card-body]')?.cloneNode(false)
+              ])
+    );
     if (dropOrigin) {
         if (cards) {
             const { uuid, rect, source, rot, faceNode, under } = dropOrigin;
@@ -952,6 +966,12 @@ const landHighlight = (el, { delay, duration, reveal = false }) => {
         ],
         { id: 'flip', duration: total, delay, easing: 'linear', fill: 'backwards' }
     );
+    surface.animate([{ '--ring-glow': 'hidden' }, { '--ring-glow': 'hidden' }], {
+        id: 'flip',
+        duration: total,
+        delay,
+        fill: 'backwards'
+    });
     if (reveal) {
         surface.animate(revealGlow, { id: 'flip', duration: glowLength, delay: delay + duration });
     }
@@ -1075,6 +1095,7 @@ const animateGhost = (item) => {
     const el = item.el ?? buildGhost(item.built, rect);
     detach(el, rect, item.behind, item.area);
     surfaceOf(el)?.style.setProperty('box-shadow', 'none');
+    surfaceOf(el)?.style.setProperty('--ring-glow', 'hidden');
     if (origin) {
         el.style.transformOrigin = `${origin.x}px ${origin.y}px`;
     } else if (size) {
@@ -1155,9 +1176,8 @@ const animateStay = (item) => {
     return el;
 };
 
-// A flight follows the place it is going to as the board moves or resizes under it, a little more of the way as it
-// goes. Places are read just after a frame is painted, when the layout is already worked out and reading it costs
-// next to nothing, and the flights are moved in the next frame.
+// A flight follows its destination as the board moves under it, a little more of the way as it goes. Places are read
+// just after a paint, when layout is worked out and cheap to read, and the flights move in the next frame.
 const steering = new Set();
 let steerFrame = 0;
 let measuring = 0;
@@ -1527,6 +1547,11 @@ const waitForFaces = (faces, touched, started) => {
     ];
     animations.forEach((animation) => animation.pause());
     const paused = performance.now();
+    const times = started.map(({ land, end }) => ({ land, end }));
+    for (const flight of started) {
+        flight.land = Infinity;
+        flight.end = Infinity;
+    }
     const loaded = faces.map((src) => {
         const image = new Image();
         image.src = src;
@@ -1535,10 +1560,10 @@ const waitForFaces = (faces, touched, started) => {
     const waited = new Promise((resolve) => setTimeout(resolve, faceWait));
     Promise.race([Promise.all(loaded), waited]).then(() => {
         const late = performance.now() - paused;
-        for (const flight of started) {
-            flight.land += late;
-            flight.end += late;
-        }
+        started.forEach((flight, index) => {
+            flight.land = times[index].land + late;
+            flight.end = times[index].end + late;
+        });
         animations.forEach((animation) => animation.playState === 'paused' && animation.play());
     });
 };

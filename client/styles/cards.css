@@ -72,6 +72,7 @@
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
+    visibility: var(--ring-glow, inherit);
 }
 .ring-selectable::after {
     box-shadow: 0 0 calc(var(--ring) * 9) calc(var(--ring) * 3)
