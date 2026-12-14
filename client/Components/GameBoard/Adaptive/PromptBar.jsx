@@ -142,7 +142,7 @@ const PhaseOrLog = ({ phase, feed, className }) => (
                             {feed.queued > 0 && (
                                 <span
                                     data-log-queued=''
-                                    className='absolute -right-2 -top-2 flex h-3 min-w-3 items-center justify-center rounded-full bg-quiet-hover px-0.5 text-[0.5rem] font-bold leading-none text-foreground'
+                                    className='absolute -right-2 -top-2 flex h-3 min-w-3 items-center justify-center rounded-full bg-quiet-hover px-0.5 text-[--spacing(2)] font-bold leading-none text-foreground'
                                 >
                                     {feed.queued > 99 ? '99+' : feed.queued}
                                 </span>
@@ -261,7 +261,7 @@ const MorePanel = ({ heading, buttons, onPress, onClose, children }) => (
         className='fixed inset-x-0 bottom-0 z-320 flex flex-col border-t border-gold-line bg-panel/95 pb-(--safe-bottom)'
         style={{ maxHeight: 'calc(100% - var(--board-divider-bottom, 30%))' }}
     >
-        <div className='grid grid-cols-[2rem_1fr_2rem] items-center gap-1 px-1 pt-1'>
+        <div className='grid grid-cols-[--spacing(8)_1fr_--spacing(8)] items-center gap-1 px-1 pt-1'>
             <span />
             <div className='min-w-0 text-center leading-snug'>{heading}</div>
             <Button isIconOnly size='sm' variant='ghost' title='Close' onPress={onClose}>
