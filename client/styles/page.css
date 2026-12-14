@@ -74,9 +74,8 @@ html.card-dragging * {
     animation: none;
 }
 
-/* The panel slides over the board and the board gives up its room once, when the slide ends (and takes it back
-   as one starts): resizing the board on every frame of the slide refits every card, which low-power devices
-   cannot keep up with */
+/* The panel slides over the board, which gives up or takes back its room once, as the slide ends or starts:
+   refitting every card on each frame of the slide is too much for low-power devices */
 .chat-drawer {
     --chat-width: calc(var(--ui-scale, 1) * 24rem);
     --chat-slide: 300ms;
@@ -126,7 +125,7 @@ html.card-dragging * {
         position: relative;
         width: 100%;
         translate: none;
-        visibility: visible;
+        visibility: inherit;
         transition: none;
     }
 }
@@ -141,7 +140,7 @@ html[data-board-layout='short'] {
         position: relative;
         width: 100%;
         translate: none;
-        visibility: visible;
+        visibility: inherit;
         transition: none;
     }
     .chat-drawer,
