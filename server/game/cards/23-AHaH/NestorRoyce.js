@@ -16,7 +16,7 @@ class NestorRoyce extends DrawCard {
         this.reaction({
             when: {
                 afterChallenge: (event, context) =>
-                    context.source.isAttacking() &&
+                    context.source.isParticipating() &&
                     event.challenge.isMatch({ winner: context.source.controller })
             },
             cost: ability.costs.kneel({

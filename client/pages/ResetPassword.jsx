@@ -69,7 +69,8 @@ const ResetPassword = ({ id, token }) => {
                         isDisabled={!password}
                         variant='primary'
                     >
-                        {isLoading && <Spinner color='current' size='sm' />}Set password
+                        {isLoading && <Spinner color='current' size='sm' />}
+                        <span className='contents'>Set password</span>
                     </Button>
                 </form>
             </Frame>

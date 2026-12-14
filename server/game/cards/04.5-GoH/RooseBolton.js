@@ -2,9 +2,9 @@ import DrawCard from '../../drawcard.js';
 import GameActions from '../../GameActions/index.js';
 
 const strengthWhenSacrificed = (context) => {
-    const sacrifice = (context.costEvents || []).find(
-        (event) => event.name === 'onSacrificed' && event.card === context.source
-    );
+    const sacrifice = (context.costEvents || [])
+        .flatMap((event) => event.getConcurrentEvents())
+        .find((event) => event.name === 'onSacrificed' && event.card === context.source);
     return sacrifice
         ? sacrifice.cardStateWhenSacrificed.getStrength()
         : context.source.getStrength();

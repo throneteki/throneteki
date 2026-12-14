@@ -89,7 +89,9 @@ Simultaneous changes are one event (`SimultaneousEvents`, `AtomicEvent`), so the
 reactions share windows:
 
 - When a card leaves play, its attachments and duplicates are removed in the same event and can't
-  be saved (Rules Reference: Leaves Play).
+  be saved (Rules Reference: Leaves Play). One that leaves play in the same event as its parent
+  goes where that event sends it, not back to hand (`Game.openInterruptWindowForAttachedEvents`;
+  The Doom of Valyria FAQ).
 - When several cards are discarded or killed together, their owner chooses the order they enter
   the discard pile or dead pile, even when another player controls one of them. Cards placed on a
   deck or into shadows are ordered by the player who places them.
@@ -134,9 +136,16 @@ chooses targets, then raises `onCardAbilityInitiated`, which is where cancels in
   "any number" is this path, not a cancel.
 - **Prevented costs.** A cost prevented partway through ends initiation once every payable cost
   is paid. The card is not played and the limit does not increment (Rules Reference: Costs).
+- **Gold costs together.** Costs are paid simultaneously, so an ability with more than one gold
+  cost (an event's reduced cost plus "give 1 gold", say) is offered only when the player can spend
+  their total. Gold costs report their amount with `getGoldAmount` (`BaseAbility.canPayTotalGold`;
+  Growing Influence FAQ).
 - **Game state check.** An ability whose effect could not change the game state is not offered.
 - **Limits** are counted per player (Rules Reference: Limits and Maxima). A use recorded without a
-  player counts for everyone.
+  player counts for everyone. "At the end of the phase" (after `onPhaseEnded`) is not in any
+  phase, so per phase limits and maximums neither apply there nor count uses made there (community
+  ruling, istaril on the FFG forum, 24 Nov 2016). The same goes for the end of the round, after
+  taxation ends. Interrupts to `onPhaseEnded` resolve before the phase ends, so they still count.
 - **"You" and "an opponent"** mean the player who initiated the ability, not the controller of
   its card (FAQ 2.7). Cancels of "an opponent's" ability compare the initiating player.
 - **Claim events.** A kill or discard made to satisfy claim has `isClaim` and `claimWinner`. Claim
@@ -252,6 +261,9 @@ Text without a trigger has its own constructs:
   as the last non-Scheme plot is revealed.
 - Duplicates are in play. A card placed as a duplicate from play (Alayne Stone) does not leave
   play and keeps its power and tokens.
+- Whether a unique card put into play enters as a duplicate is checked again as it enters. When two
+  copies are put into play at once (two Missandeis discarded together), the second becomes a
+  duplicate on the first (Rules Reference: Unique Cards).
 
 ## Windows and hidden information
 
@@ -373,8 +385,10 @@ Rules readings and design choices that stand until changed:
 
 - Outside manual mode an ability can't be cancelled once it is resolving (Rules Reference:
   Initiating Abilities). Prompts before that point (confirming a card action, choosing how to
-  play a card, choosing cost cards) keep Cancel; target, player and choice prompts during resolution
-  don't. A choice is still declinable when the text says "may": keyword targets (stealth,
+  play a card, choosing cost cards, choosing X) keep Cancel; target, player and choice prompts
+  during resolution don't. A cost card prompt shows Cancel while cards are selected, and Done with
+  nothing selected cancels it too. Choosing how much gold to take from each source (such as The
+  Iron Bank) happens while costs are paid, so it has no Cancel. A choice is still declinable when the text says "may": keyword targets (stealth,
   intimidate, assault) are `declinable`, and a `GameActions.choose` with a `cancelMessage` keeps its
   skip button.
 - Fake waits cover every prompted window (cancels, interrupts, reactions) and last a random 3 to 5

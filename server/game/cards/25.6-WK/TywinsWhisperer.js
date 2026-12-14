@@ -16,17 +16,24 @@ class TywinsWhisperer extends DrawCard {
             location: 'hand',
             message:
                 '{player} uses {source} to put {source} into play from their hand, and have it gain a power icon and stealth until the end of the phase',
-            gameAction: GameActions.simultaneously([
-                GameActions.putIntoPlay((context) => ({ card: context.source })),
-                GameActions.lastingEffect((context) => ({
-                    duration: 'untilEndOfPhase',
-                    match: context.source,
-                    effect: [
-                        ability.effects.addIcon('power'),
-                        ability.effects.addKeyword('stealth')
-                    ]
-                }))
-            ])
+            gameAction: GameActions.simultaneously((context) => {
+                const putIntoPlay = GameActions.putIntoPlay({ card: context.source });
+                if (!putIntoPlay.allow(context)) {
+                    return [putIntoPlay];
+                }
+
+                return [
+                    putIntoPlay,
+                    GameActions.lastingEffect(() => ({
+                        duration: 'untilEndOfPhase',
+                        match: context.source,
+                        effect: [
+                            ability.effects.addIcon('power'),
+                            ability.effects.addKeyword('stealth')
+                        ]
+                    }))
+                ];
+            })
         });
     }
 }

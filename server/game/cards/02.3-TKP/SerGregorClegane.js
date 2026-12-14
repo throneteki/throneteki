@@ -38,8 +38,13 @@ class SerGregorClegane extends DrawCard {
                         sameCost(card, context.parentContext.event.card),
                     gameAction: 'kill'
                 },
-                message: 'Then {player} uses {source} to kill {target}',
-                gameAction: GameActions.kill((context) => ({ card: context.target }))
+                gameAction: GameActions.ifCondition({
+                    condition: (context) => !!context.target,
+                    thenAction: {
+                        message: 'Then {player} uses {source} to kill {target}',
+                        gameAction: GameActions.kill((context) => ({ card: context.target }))
+                    }
+                })
             })
         });
     }

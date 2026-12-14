@@ -12,7 +12,7 @@ const CardNameLookup = ({ cards, onValueSelected, compact }) => {
             values={cardNames}
             onValueSelected={onValueSelected}
             compact={compact}
-            width='12rem'
+            width='calc(var(--spacing) * 48)'
             placeholder='Type a card name'
         />
     );

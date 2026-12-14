@@ -2,7 +2,7 @@ describe('Growing Influence', function () {
     beforeEach(function () {
         this.setupTest({
             phase: 'marshal',
-            player1: { faction: 'tyrell', hand: ['Growing Influence'], gold: 1 },
+            player1: { faction: 'tyrell', hand: ['Growing Influence'], gold: 2 },
             player2: {
                 inPlay: ['Magister Illyrio (Core)', { card: 'Tumblestone Knight', kneeling: true }],
                 gold: 2
@@ -29,7 +29,7 @@ describe("Growing Influence when an opponent uses your character's ability", fun
                 faction: 'tyrell',
                 hand: ['Growing Influence'],
                 inPlay: ['Bronn (CoW)'],
-                gold: 1
+                gold: 2
             },
             player2: { gold: 1 }
         });
@@ -44,9 +44,30 @@ describe("Growing Influence when an opponent uses your character's ability", fun
 
         this.player1.triggerAbility(this.growingInfluence);
 
-        expect(this.player1Object.gold).toBe(player1Gold - 1);
+        expect(this.player1Object.gold).toBe(player1Gold - 2);
         expect(this.player2Object.gold).toBe(player2Gold + 1);
         expect(this.bronn.controller).toBe(this.player1Object);
+        expect(this.player2).isReadyToTakeAction();
+    });
+});
+
+describe('Growing Influence without gold for both costs', function () {
+    it('is not offered with only enough gold to play it', function () {
+        this.setupTest({
+            phase: 'marshal',
+            player1: { faction: 'tyrell', hand: ['Growing Influence'], gold: 1 },
+            player2: {
+                inPlay: ['Magister Illyrio (Core)', { card: 'Tumblestone Knight', kneeling: true }],
+                gold: 2
+            }
+        });
+        this.player1.clickPrompt('Done');
+        this.player2.clickCard(this.magisterIllyrio);
+        this.player2.clickCard(this.tumblestoneKnight);
+
+        expect(this.player1).not.toAllowAbilityTrigger(this.growingInfluence);
+        expect(this.tumblestoneKnight.kneeled).toBe(false);
+        expect(this.player1Object.gold).toBe(1);
         expect(this.player2).isReadyToTakeAction();
     });
 });

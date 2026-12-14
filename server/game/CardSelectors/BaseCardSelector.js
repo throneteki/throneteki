@@ -24,6 +24,9 @@ class BaseCardSelector {
      * @param {boolean} properties.isCardEffect
      * indicates whether the selector is part of a card effect and thus should
      * check for card immunity
+     * @param {boolean} properties.referential
+     * indicates that the target is referential (FAQ 2.3): immunity and the game action do not
+     * restrict it, but restrictions on targeting it still do
      */
     constructor(properties) {
         this.cardCondition = CardMatcher.createMatcher(properties.cardCondition);
@@ -35,6 +38,7 @@ class BaseCardSelector {
         this.gameActionFilter = properties.gameActionFilter;
         this.singleController = properties.singleController;
         this.isCardEffect = properties.isCardEffect;
+        this.referential = !!properties.referential;
         this.optional = !!properties.optional;
         this.ifAble = !!properties.ifAble;
 
@@ -65,6 +69,9 @@ class BaseCardSelector {
     }
 
     isAllowedForGameAction(card, context) {
+        if (this.referential) {
+            return card.allowGameAction('target', context, { ignoreImmunity: true });
+        }
         return (
             !this.isCardEffect ||
             (card.allowGameAction('target', context) && card.allowGameAction(this.gameAction))

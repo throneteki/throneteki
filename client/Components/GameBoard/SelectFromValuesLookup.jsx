@@ -9,7 +9,7 @@ const SelectFromValuesLookup = (props) => {
             values={props.selectableValues}
             onValueSelected={props.onValueSelected}
             compact={props.compact}
-            width={`calc(${longest}ch + 3.5rem)`}
+            width={`calc(${longest}ch + var(--spacing) * 14)`}
             placeholder={props.compact ? 'X' : 'Choose a value'}
         />
     );

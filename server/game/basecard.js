@@ -852,11 +852,13 @@ class BaseCard {
         }
     }
 
-    allowGameAction(actionType, context) {
+    allowGameAction(actionType, context, { ignoreImmunity = false } = {}) {
         let currentAbilityContext = context || this.game.currentAbilityContext;
         return !this.abilityRestrictions.some(
             (restriction) =>
-                restriction.isActive(this) && restriction.isMatch(actionType, currentAbilityContext)
+                !(ignoreImmunity && restriction.name === 'immunity') &&
+                restriction.isActive(this) &&
+                restriction.isMatch(actionType, currentAbilityContext)
         );
     }
 

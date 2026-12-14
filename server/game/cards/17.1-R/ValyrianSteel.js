@@ -47,16 +47,16 @@ class ValyrianSteel extends AgendaCard {
                     (context.player.canDraw() || context.player.canGainGold())
             },
             choices: {
-                'Gain 1 gold': {
-                    message: '{player} uses {source} to gain 1 gold',
-                    gameAction: GameActions.gainGold((context) => ({
+                'Draw 1 card': {
+                    message: '{player} uses {source} to draw 1 card',
+                    gameAction: GameActions.drawCards((context) => ({
                         player: context.player,
                         amount: 1
                     }))
                 },
-                'Draw 1 card': {
-                    message: '{player} uses {source} to draw 1 card',
-                    gameAction: GameActions.drawCards((context) => ({
+                'Gain 1 gold': {
+                    message: '{player} uses {source} to gain 1 gold',
+                    gameAction: GameActions.gainGold((context) => ({
                         player: context.player,
                         amount: 1
                     }))

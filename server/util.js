@@ -45,7 +45,6 @@ export function getPublicEvent(event) {
         return event;
     }
 
-    // eslint-disable-next-line no-unused-vars
     const { password, ...eventGameOptions } = event.eventGameOptions;
 
     return {

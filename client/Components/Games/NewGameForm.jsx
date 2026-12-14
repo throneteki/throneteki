@@ -7,6 +7,7 @@ import { getIn, useFormikContext } from 'formik';
 import { Button } from '@heroui/react';
 import { useSelector } from 'react-redux';
 import PendingButton from '../Site/PendingButton';
+import FilterChip from '../Site/FilterChip';
 
 import GameOptions from './GameOptions';
 import GameTypes from './GameTypes';
@@ -18,7 +19,7 @@ import { GameNameMaxLength } from './NewGame';
 import { useGetEventsQuery } from '../../redux/middleware/api';
 import { toast } from 'react-toastify';
 
-const NewGameForm = ({ quickJoin, defaultEventId, onClosed = () => true }) => {
+const NewGameForm = ({ quickJoin, nameChoices = [], defaultEventId, onClosed = () => true }) => {
     const isCreating = useSelector((state) => state.lobby.pendingAction?.kind === 'New');
     const { values, errors, touched, isSubmitting, getFieldProps, setFieldValue, handleSubmit } =
         useFormikContext();
@@ -179,6 +180,23 @@ const NewGameForm = ({ quickJoin, defaultEventId, onClosed = () => true }) => {
                                 {...getValidationProps('eventId')}
                             />
                         </div>
+                        {nameChoices.length > 0 && (
+                            <div
+                                role='group'
+                                aria-label='Recent names'
+                                className='mt-2 flex flex-wrap items-center gap-1.5'
+                            >
+                                <span className='text-xs text-ink-faint'>Recent</span>
+                                {nameChoices.map((name) => (
+                                    <FilterChip
+                                        key={name}
+                                        label={name}
+                                        isOn={values.name === name}
+                                        onToggle={() => setFieldValue('name', name)}
+                                    />
+                                ))}
+                            </div>
+                        )}
                         {values.eventId && (
                             <p className='mt-2 text-sm text-ink-faint'>
                                 {isEventGameOptions

@@ -61,9 +61,9 @@ describe('alt art in card summaries', function () {
         expect(
             this.game
                 .getState(this.player2Object.name)
-                .players[
-                    this.player1Object.name
-                ].cardPiles.cardsInPlay.find((card) => card.uuid === this.houseMaester.uuid).art
+                .players[this.player1Object.name].cardPiles.cardsInPlay.find(
+                    (card) => card.uuid === this.houseMaester.uuid
+                ).art
         ).toBe('maester-art');
         expect(this.player1).isReadyToTakeAction();
     });

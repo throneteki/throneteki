@@ -897,14 +897,12 @@ export const init = function (server) {
 
             if (userDetails.patreon.status === 'pledged' && !userDetails.permissions.isSupporter) {
                 await userService.setSupporterStatus(user.username, true);
-                // eslint-disable-next-line require-atomic-updates
                 userDetails.permissions.isSupporter = req.user.permissions.isSupporter = true;
             } else if (
                 userDetails.patreon.status !== 'pledged' &&
                 userDetails.permissions.isSupporter
             ) {
                 await userService.setSupporterStatus(user.username, false);
-                // eslint-disable-next-line require-atomic-updates
                 userDetails.permissions.isSupporter = req.user.permissions.isSupporter = false;
             }
 
@@ -1534,11 +1532,9 @@ export const init = function (server) {
 
             if (patreonState?.status === 'pledged' && !user.permissions.isSupporter) {
                 await userService.setSupporterStatus(user.username, true);
-                // eslint-disable-next-line require-atomic-updates
                 user.permissions.isSupporter = req.user.permissions.isSupporter = true;
             } else if (patreonState?.status !== 'pledged' && user.permissions.isSupporter) {
                 await userService.setSupporterStatus(user.username, false);
-                // eslint-disable-next-line require-atomic-updates
                 user.permissions.isSupporter = req.user.permissions.isSupporter = false;
             }
 

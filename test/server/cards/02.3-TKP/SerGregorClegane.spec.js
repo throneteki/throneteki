@@ -23,6 +23,15 @@ describe('Ser Gregor Clegane (TKP)', function () {
         expect(this.bastardInHiding.location).toBe('dead pile');
     });
 
+    it('places a pillaged character in the dead pile when the kill is declined', function () {
+        setup.call(this, ['Hedge Knight']);
+        this.player1.triggerAbility('Ser Gregor Clegane');
+        this.player1.clickPrompt('Done');
+        expect(this.hedgeKnight.location).toBe('dead pile');
+        expect(this.bastardInHiding.location).toBe('play area');
+        expect(this.player1).not.toHavePrompt('Select a character');
+    });
+
     it('places a pillaged character in the dead pile without a kill prompt when no character has its printed cost', function () {
         setup.call(this, ['Maester Cressen (Core)']);
         this.player1.triggerAbility('Ser Gregor Clegane');

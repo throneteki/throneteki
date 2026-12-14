@@ -67,6 +67,33 @@ class RepeatableAbilityLimit extends FixedAbilityLimit {
     }
 }
 
+// Rules Reference: Limits and Maxima. Nothing counts towards a per phase limit at the end of a
+// phase, after onPhaseEnded, as that is not in any phase (community ruling, istaril, Nov 2016).
+class PhaseAbilityLimit extends RepeatableAbilityLimit {
+    constructor(max) {
+        super(max, 'onPhaseEnded');
+    }
+
+    isBetweenPhases() {
+        return this.game?.currentPhase === '';
+    }
+
+    isAtMax(context) {
+        return !this.isBetweenPhases() && super.isAtMax(context);
+    }
+
+    increment(player) {
+        if (!this.isBetweenPhases()) {
+            super.increment(player);
+        }
+    }
+
+    registerEvents(game) {
+        this.game = game;
+        super.registerEvents(game);
+    }
+}
+
 var AbilityLimit = {};
 
 AbilityLimit.fixed = function (max) {
@@ -82,7 +109,7 @@ AbilityLimit.perChallenge = function (max) {
 };
 
 AbilityLimit.perPhase = function (max) {
-    return new RepeatableAbilityLimit(max, 'onPhaseEnded');
+    return new PhaseAbilityLimit(max);
 };
 
 AbilityLimit.perRound = function (max) {

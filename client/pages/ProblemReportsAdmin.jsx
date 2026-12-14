@@ -237,7 +237,7 @@ const ProblemReportsAdmin = () => {
                     ) : (
                         <FontAwesomeIcon icon={faRotateRight} />
                     )}
-                    Refresh
+                    <span className='contents'>Refresh</span>
                 </Button>
             }
         >
@@ -289,7 +289,7 @@ const ProblemReportsAdmin = () => {
                                 }}
                             >
                                 {isDeleting && <Spinner color='current' size='sm' />}
-                                Delete {checked.size}
+                                <span className='contents'>Delete {checked.size}</span>
                             </Button>
                         )}
                     </div>

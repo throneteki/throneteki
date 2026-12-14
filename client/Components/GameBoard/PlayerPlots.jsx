@@ -60,7 +60,7 @@ const PlayerPlots = ({
                 })}
                 hiddenTopCard={!showSelectedPlot}
                 hideUnderCard
-                disablePopup={!isMe}
+                disablePopup={!isMe && !plotDeck?.some((card) => card.selectable)}
                 numColumns={4}
                 numRows={2.2}
                 onCardClick={onCardClick}

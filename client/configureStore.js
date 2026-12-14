@@ -9,11 +9,11 @@ import navigation from './redux/reducers/navigation.js';
 import game from './redux/reducers/game.js';
 import gameMiddleware from './redux/middleware/game.js';
 import flipMiddleware from './redux/middleware/flip.js';
+import { actionForSentry, stateForSentry } from './sentryRedux.js';
 
 const sentryReduxEnhancer = Sentry.createReduxEnhancer({
-    actionTransformer: (action) => {
-        return action;
-    }
+    actionTransformer: actionForSentry,
+    stateTransformer: stateForSentry
 });
 export const store = configureStore({
     reducer: {

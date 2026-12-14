@@ -101,7 +101,7 @@ export const AreaBackground = ({ name, upright = false, className }) => {
             {name && (
                 <span
                     className={classNames(
-                        'select-none overflow-hidden whitespace-nowrap text-center text-[calc(var(--card-scale,1)*0.55rem)] font-semibold leading-none text-white/30',
+                        'select-none overflow-hidden whitespace-nowrap text-center text-[calc(var(--card-scale,1)*0.55rem)] font-semibold leading-normal text-white/30',
                         upright
                             ? 'max-h-[90%] rotate-180 [writing-mode:vertical-rl]'
                             : 'max-w-[90%]'

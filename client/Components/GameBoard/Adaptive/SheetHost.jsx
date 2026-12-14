@@ -17,7 +17,7 @@ const chipFade = ({ start, end }) => {
     if (!start && !end) {
         return undefined;
     }
-    const mask = `linear-gradient(to right, ${start ? 'transparent' : 'black'} 0, black 1.25rem, black calc(100% - 1.25rem), ${end ? 'transparent' : 'black'} 100%)`;
+    const mask = `linear-gradient(to right, ${start ? 'transparent' : 'black'} 0, black calc(var(--spacing) * 5), black calc(100% - var(--spacing) * 5), ${end ? 'transparent' : 'black'} 100%)`;
     return { maskImage: mask, WebkitMaskImage: mask };
 };
 const swipeDistance = 24;
@@ -768,7 +768,7 @@ const SheetFrame = ({ sheetKey, sheet, open, mode, piles }) => {
                             current
                                 ? 'border-gold bg-quiet text-gold'
                                 : choose
-                                  ? 'ring-selectable border-select bg-select/10 text-ink [--ring-scale:1]'
+                                  ? 'ring-selectable relative border-select bg-select/10 text-ink [--ring-scale:1]'
                                   : 'border-edge text-ink-dim'
                         )}
                         onClick={() => !current && pile.open()}

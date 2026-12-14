@@ -145,3 +145,24 @@ describe('the marshaling action window', function () {
         });
     });
 });
+
+describe('ending your marshaling', function () {
+    beforeEach(function () {
+        this.setupTest({
+            phase: 'marshal',
+            player2: { actionWindows: { marshal: true } }
+        });
+    });
+
+    it('logs that the player has finished marshaling', function () {
+        this.player1.clickPrompt('Done');
+
+        expect(this.game.getPlainTextLog()).toContain('player1 has finished marshaling');
+        expect(this.game.getPlainTextLog()).not.toContain('player2 has finished marshaling');
+
+        this.player2.clickPrompt('Pass');
+
+        expect(this.player2).toHavePrompt('Marshal your cards');
+        expect(this.player2).isReadyToTakeAction();
+    });
+});

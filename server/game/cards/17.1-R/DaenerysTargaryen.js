@@ -19,7 +19,8 @@ class DaenerysTargaryen extends DrawCard {
                 reveal: false,
                 message: '{player} {gameAction}',
                 gameAction: GameActions.putIntoPlay((context) => ({
-                    card: context.searchTarget
+                    card: context.searchTarget,
+                    dupeIsValid: true
                 })).then({
                     gameAction: GameActions.delayedEffect((context) => {
                         const card = context.event.card;
@@ -31,7 +32,7 @@ class DaenerysTargaryen extends DrawCard {
                             gameAction: GameActions.ifCondition({
                                 condition: () =>
                                     ['play area', 'duplicate'].includes(card.location) &&
-                                    (!card.parent || card.parent.name !== 'Daenerys Targaryen'),
+                                    card.parent !== context.source,
                                 thenAction: {
                                     message:
                                         '{player} resolves the delayed effect from {source}: {gameAction}',

@@ -99,3 +99,53 @@ describe('AbilityLimit', function () {
         });
     });
 });
+
+describe('AbilityLimit.perPhase', function () {
+    beforeEach(function () {
+        this.game = new EventEmitter();
+        this.game.currentPhase = 'challenge';
+        this.limit = AbilityLimit.perPhase(1);
+        this.limit.registerEvents(this.game);
+        this.context = { player: {} };
+    });
+
+    afterEach(function () {
+        this.limit.unregisterEvents(this.game);
+    });
+
+    it('counts uses during a phase', function () {
+        this.limit.increment(this.context.player);
+
+        expect(this.limit.isAtMax(this.context)).toBe(true);
+    });
+
+    it('resets when the phase ends', function () {
+        this.limit.increment(this.context.player);
+        this.game.emit('onPhaseEnded');
+
+        expect(this.limit.useCount).toBe(0);
+    });
+
+    describe('between phases, at the end of a phase or of a round', function () {
+        beforeEach(function () {
+            this.limit.increment(this.context.player);
+            this.game.emit('onPhaseEnded');
+            this.game.currentPhase = '';
+        });
+
+        it('does not apply', function () {
+            this.limit.increment(this.context.player);
+
+            expect(this.limit.isAtMax(this.context)).toBe(false);
+        });
+
+        it('does not count uses against the next phase', function () {
+            this.limit.increment(this.context.player);
+            this.limit.increment(this.context.player);
+            this.game.currentPhase = 'plot';
+
+            expect(this.limit.useCount).toBe(0);
+            expect(this.limit.isAtMax(this.context)).toBe(false);
+        });
+    });
+});

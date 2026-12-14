@@ -133,7 +133,8 @@ const IntegrationSettings = ({ user, formProps }) => {
                         onPress={onRefreshAvatarClick}
                         variant='tertiary'
                     >
-                        {avatarLoading && <Spinner color='current' size='sm' />}Refresh avatar
+                        {avatarLoading && <Spinner color='current' size='sm' />}
+                        <span className='contents'>Refresh avatar</span>
                     </Button>
                 </div>
             </Group>
@@ -200,7 +201,8 @@ const IntegrationSettings = ({ user, formProps }) => {
                                 onPress={onUnlinkClick}
                                 variant='tertiary'
                             >
-                                {unlinkLoading && <Spinner color='current' size='sm' />}Unlink
+                                {unlinkLoading && <Spinner color='current' size='sm' />}
+                                <span className='contents'>Unlink</span>
                             </Button>
                         )}
                     </div>

@@ -1299,8 +1299,25 @@ class Game extends EventEmitter {
     }
 
     openInterruptWindowForAttachedEvents(event) {
+        const concurrentEvents = event.getConcurrentEvents();
+        // An attachment or duplicate that leaves play in the same event as its parent goes where
+        // that event sends it, not back to hand (Doom of Valyria FAQ).
+        const leftPlay = new Set(
+            concurrentEvents
+                .filter((concurrentEvent) => concurrentEvent.name === 'onCardLeftPlay')
+                .filter((concurrentEvent) => !concurrentEvent.invalid)
+                .map((concurrentEvent) => concurrentEvent.card)
+        );
         let attachedEvents = [];
-        for (let concurrentEvent of event.getConcurrentEvents()) {
+        for (let concurrentEvent of concurrentEvents) {
+            for (const attachedEvent of concurrentEvent.attachedEvents) {
+                if (leftPlay.has(attachedEvent.leftPlayWithParent)) {
+                    attachedEvent.leftPlayWithParent.isBeingRemoved = false;
+                }
+            }
+            concurrentEvent.attachedEvents = concurrentEvent.attachedEvents.filter(
+                (attachedEvent) => !leftPlay.has(attachedEvent.leftPlayWithParent)
+            );
             attachedEvents = attachedEvents.concat(concurrentEvent.attachedEvents);
             concurrentEvent.clearAttachedEvents();
         }

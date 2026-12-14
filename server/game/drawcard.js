@@ -437,6 +437,10 @@ class DrawCard extends BaseCard {
      * attach the passed attachment card.
      */
     allowAttachment(attachment) {
+        if (this.hasFlag(Flags.losesAspect.keywords)) {
+            return true;
+        }
+
         let requiredTraits = this.keywords.getRequiredAttachmentTraits();
 
         if (requiredTraits.length === 0) {

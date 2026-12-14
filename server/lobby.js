@@ -583,7 +583,6 @@ class Lobby {
                 }
 
                 // The event and restricted list must come from the server, never from the client
-                // eslint-disable-next-line no-unused-vars
                 const { event: _event, restrictedList: _restrictedList, ...details } = gameDetails;
 
                 if (event._id !== 'none') {

@@ -29,14 +29,15 @@ const BlankFallback = ({ watermark }) => (
     </div>
 );
 
-// Mounted only once an image has failed or is slow, so the card list is only fetched when it is needed
-const CardFallback = ({ code, orientation = 'vertical', watermark = failedWatermark }) => {
+// Mounted only once an image has failed or is slow, so the card list is only fetched when it is needed. Until the
+// list arrives the card shows what it showed while loading, not a blank card.
+const CardFallback = ({ code, orientation = 'vertical', watermark = failedWatermark, loading }) => {
     const isBack = code?.startsWith('cardback');
-    const { data: cards } = useGetCardsQuery({}, { skip: isBack });
+    const { data: cards, isLoading } = useGetCardsQuery({}, { skip: isBack });
     const card = cards?.[code];
 
     if (!card) {
-        return <BlankFallback watermark={watermark} />;
+        return isLoading && loading ? loading : <BlankFallback watermark={watermark} />;
     }
 
     return (

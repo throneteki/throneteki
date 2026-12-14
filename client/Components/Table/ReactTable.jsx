@@ -44,8 +44,6 @@ function ReactTable({
     emptyContent,
     onRowClick,
     onRowSelectionChange,
-    onPageChanged,
-    startPageNumber = 0,
     selectedRows,
     remote = false,
     renderCard,
@@ -55,7 +53,7 @@ function ReactTable({
 }) {
     const tableRef = useRef(null);
     const [pagination, setPagination] = useState({
-        pageIndex: startPageNumber,
+        pageIndex: 0,
         pageSize: 10
     });
     const [sorting, setSorting] = useState(defaultSort);
@@ -127,10 +125,7 @@ function ReactTable({
             getSortedRowModel: getSortedRowModel(),
             onSortingChange: setSorting,
             onColumnFiltersChange: setColumnFilters,
-            onPaginationChange: (pi) => {
-                setPagination(pi);
-                onPageChanged(table.getState().pagination.pageIndex);
-            },
+            onPaginationChange: setPagination,
             state: {
                 sorting,
                 rowSelection: [...rowSelection].reduce((keys, v) => {
@@ -194,7 +189,7 @@ function ReactTable({
         } else {
             onRowSelectionChange && onRowSelectionChange([]);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, [rowSelection]);
 
     if (isLoading) {

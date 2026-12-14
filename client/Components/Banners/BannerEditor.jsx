@@ -254,7 +254,7 @@ const BannerEditor = ({ banner, onDone }) => {
                                     onPress={() => fileInput.current?.click()}
                                 >
                                     {isPreparing && <Spinner color='current' size='sm' />}
-                                    Replace image
+                                    <span className='contents'>Replace image</span>
                                 </Button>
                             </div>
                         </>
@@ -364,7 +364,7 @@ const BannerEditor = ({ banner, onDone }) => {
                         isPending={isSubmitting}
                     >
                         {isSubmitting && <Spinner color='current' size='sm' />}
-                        {savedId ? 'Save changes' : 'Add banner'}
+                        <span className='contents'>{savedId ? 'Save changes' : 'Add banner'}</span>
                     </Button>
                 </div>
             </form>

@@ -39,6 +39,16 @@ class MarshalingActionWindow extends ActionWindow {
         };
     }
 
+    onMenuCommand(player, arg) {
+        const endsMarshaling = player === this.marshalingPlayer && player === this.currentPlayer;
+        const handled = super.onMenuCommand(player, arg);
+        if (handled && endsMarshaling) {
+            this.game.addMessage('{0} has finished marshaling', player);
+        }
+
+        return handled;
+    }
+
     markActionAsTaken(player) {
         super.markActionAsTaken(player);
         this.syncMarshalPermission();

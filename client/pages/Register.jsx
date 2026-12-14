@@ -201,7 +201,8 @@ const Register = () => {
                                 type='submit'
                                 variant='primary'
                             >
-                                {isLoading && <Spinner color='current' size='sm' />}Register
+                                {isLoading && <Spinner color='current' size='sm' />}
+                                <span className='contents'>Register</span>
                             </Button>
                             <p className='border-t border-gold-hair pt-4 text-center text-sm text-ink-dim'>
                                 Already registered?{' '}

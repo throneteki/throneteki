@@ -36,3 +36,34 @@ describe('The Doom of Valyria', function () {
         expect(this.theRoseroad.location).toBe('hand');
     });
 });
+
+describe('The Doom of Valyria and attachments', function () {
+    it('discards an attachment along with its character rather than returning it to hand', function () {
+        this.setupTest({
+            phase: 'plot',
+            player1: {
+                plotDeck: ['The Doom of Valyria'],
+                usedPlots: ['A Noble Cause', 'Sneak Attack', 'Trading with the Pentoshi'],
+                inPlay: [{ card: 'Hedge Knight', attachments: ['Little Bird (Core)'] }]
+            },
+            player2: {
+                inPlay: [
+                    {
+                        card: 'Winterfell Steward',
+                        attachments: [{ card: 'Secret Pact', owner: 'player1' }]
+                    }
+                ]
+            }
+        });
+        this.player1.selectPlot('The Doom of Valyria');
+        this.player2.selectPlot('Filler Plot');
+        this.selectFirstPlayer(this.player1);
+        this.player1.clickPrompt('Done');
+
+        expect(this.hedgeKnight.location).toBe('discard pile');
+        expect(this.secretPact.location).toBe('discard pile');
+        expect(this.winterfellSteward.location).toBe('discard pile');
+        expect(this.littleBird.location).toBe('discard pile');
+        expect(this.player1).isReadyToTakeAction();
+    });
+});

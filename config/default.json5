@@ -20,7 +20,6 @@
     //thronesDbClientId: 'your-client-id',
     //thronesDbSecret: 'your-client-secret',
 
-    dbPath: 'mongodb://mongo:27017/throneteki',
     db: {
         host: 'postgres',
         port: 5432,

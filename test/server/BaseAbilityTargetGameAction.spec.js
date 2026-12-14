@@ -202,3 +202,55 @@ describe('BaseAbility with a target and a game action', function () {
         expect(ability.isGameActionAllowed(this.context)).toBe(true);
     });
 });
+
+describe('BaseAbility with a referential target', function () {
+    beforeEach(function () {
+        this.unchanged = {
+            getType: () => 'character',
+            allowGameAction: () => true
+        };
+        this.immune = {
+            getType: () => 'character',
+            allowGameAction: (type, context, options) => !!options?.ignoreImmunity
+        };
+        this.cannotBeTargeted = {
+            getType: () => 'character',
+            allowGameAction: (type) => type !== 'target'
+        };
+        this.context = { targets: {} };
+        this.gameAction = { allow: (context) => context.target !== this.unchanged };
+        const ability = new BaseAbility({
+            target: { referential: true, cardCondition: () => true },
+            gameAction: this.gameAction
+        });
+        this.selector = CardSelector.for({
+            ...ability.targets[0].properties,
+            context: this.context
+        });
+    });
+
+    it('allows a card the game action could not change', function () {
+        expect(this.selector.canTarget(this.unchanged, this.context)).toBe(true);
+    });
+
+    it('allows a card that is immune', function () {
+        expect(this.selector.canTarget(this.immune, this.context)).toBe(true);
+    });
+
+    it('rules out a card that cannot be targeted', function () {
+        expect(this.selector.canTarget(this.cannotBeTargeted, this.context)).toBe(false);
+    });
+
+    it('cannot have its own game action', function () {
+        expect(
+            () =>
+                new BaseAbility({
+                    target: {
+                        referential: true,
+                        cardCondition: () => true,
+                        gameAction: this.gameAction
+                    }
+                })
+        ).toThrow();
+    });
+});

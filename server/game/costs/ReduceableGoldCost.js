@@ -26,6 +26,22 @@ class ReduceableGoldCost {
         return payingPlayer.getSpendableGold() >= minValue - reduction;
     }
 
+    getGoldAmount(context) {
+        const card = context.source;
+        const baseCost = this.getBaseCost(this.playingType, card);
+        const hasDupe = context.player.getDuplicateInPlay(card);
+        if (baseCost === 'X' || (hasDupe && this.playingType === 'marshal')) {
+            return undefined;
+        }
+
+        const reduction = context.player.getCostReduction(this.playingType, card);
+        return {
+            player: context.payingPlayer,
+            amount: Math.max(baseCost - reduction, card.getMinCost()),
+            spendParams: { playingType: this.playingType }
+        };
+    }
+
     resolve(context, result = { resolved: false }) {
         const baseCost = this.getBaseCost(this.playingType, context.source);
 
@@ -42,7 +58,7 @@ class ReduceableGoldCost {
         let max = Math.min(maxXValue, gold + reduction);
         let min = context.source.xValueDefinition.getMinValue(context);
 
-        context.game.queueStep(new XValuePrompt(min, max, context));
+        context.game.queueStep(new XValuePrompt(min, max, context, result));
 
         result.value = true;
         result.resolved = true;
