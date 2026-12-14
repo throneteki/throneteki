@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { forwardRef } from 'react';
 import { Formik } from 'formik';
 import { useDispatch, useSelector } from 'react-redux';
@@ -9,6 +9,37 @@ import { sendNewGameMessage } from '../../redux/reducers/lobby';
 import NewGameForm from './NewGameForm';
 
 export const GameNameMaxLength = 64;
+const RecentNamesKey = 'recentGameNames';
+const RecentNamesCount = 5;
+
+const recentNames = () => {
+    try {
+        const names = JSON.parse(localStorage.getItem(RecentNamesKey) || '[]');
+        return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : [];
+    } catch {
+        return [];
+    }
+};
+
+const rememberName = (name, defaultName) => {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === defaultName) {
+        return;
+    }
+    try {
+        localStorage.setItem(
+            RecentNamesKey,
+            JSON.stringify(
+                [trimmed, ...recentNames().filter((other) => other !== trimmed)].slice(
+                    0,
+                    RecentNamesCount
+                )
+            )
+        );
+    } catch {
+        // Remembering names is a nicety
+    }
+};
 
 const NewGame = forwardRef(function NewGame(
     {
@@ -24,6 +55,8 @@ const NewGame = forwardRef(function NewGame(
     const dispatch = useDispatch();
     const connected = useSelector((state) => state.lobby.connected);
     const user = useSelector((state) => state.auth.user);
+    const [recent] = useState(recentNames);
+    const defaultName = `${user?.username}'s game`;
 
     const schema = yup.object({
         name: yup
@@ -87,7 +120,7 @@ const NewGame = forwardRef(function NewGame(
     });
 
     const initialValues = {
-        name: `${user?.username}'s game`,
+        name: quickJoin ? defaultName : (recent[0] ?? defaultName),
         password: '',
         eventId: null,
         allowSpectators: true,
@@ -131,6 +164,9 @@ const NewGame = forwardRef(function NewGame(
             <Formik
                 validationSchema={schema}
                 onSubmit={(values, { setSubmitting }) => {
+                    if (!quickJoin) {
+                        rememberName(values.name, defaultName);
+                    }
                     dispatch(sendNewGameMessage(values));
                     setSubmitting(false);
                 }}
@@ -138,6 +174,7 @@ const NewGame = forwardRef(function NewGame(
             >
                 <NewGameForm
                     quickJoin={quickJoin}
+                    nameChoices={recent.length > 0 ? [...new Set([...recent, defaultName])] : []}
                     defaultEventId={defaultEventId}
                     onClosed={onClosed}
                 />

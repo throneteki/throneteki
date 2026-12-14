@@ -1,7 +1,7 @@
 import logger from './log.js';
 import EventEmitter from 'events';
 import jwt from 'jsonwebtoken';
-import Sentry from '@sentry/node';
+import * as Sentry from '@sentry/node';
 import User from './models/User.js';
 
 class Socket extends EventEmitter {
@@ -23,7 +23,7 @@ class Socket extends EventEmitter {
 
     // Commands
     registerEvent(event, callback) {
-        this.socket.on(event, this.onSocketEvent.bind(this, callback));
+        this.socket.on(event, this.onSocketEvent.bind(this, event, callback));
     }
 
     joinChannel(channelName) {
@@ -43,7 +43,7 @@ class Socket extends EventEmitter {
     }
 
     // Events
-    onSocketEvent(callback, ...args) {
+    onSocketEvent(event, callback, ...args) {
         if (!this.user) {
             return;
         }
@@ -52,19 +52,16 @@ class Socket extends EventEmitter {
             const result = callback(this, ...args);
 
             if (result && typeof result.catch === 'function') {
-                result.catch((err) => this.reportEventError(err, args));
+                result.catch((err) => this.reportEventError(err, event));
             }
         } catch (err) {
-            this.reportEventError(err, args);
+            this.reportEventError(err, event);
         }
     }
 
-    reportEventError(err, args) {
+    reportEventError(err, event) {
         logger.info(err);
-        Sentry.configureScope((scope) => {
-            scope.setExtra('extra', args);
-        });
-        Sentry.captureException(err);
+        Sentry.captureException(err, { tags: { socketEvent: event } });
     }
 
     onAuthenticate(token) {

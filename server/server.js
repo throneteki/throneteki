@@ -6,12 +6,13 @@ import passport from 'passport';
 import logger from './log.js';
 import { init as ApiInit } from './api/index.js';
 import http from 'http';
-import Sentry from '@sentry/node';
+import * as Sentry from '@sentry/node';
 import passportJwt from 'passport-jwt';
 const JwtStrategy = passportJwt.Strategy;
 const ExtractJwt = passportJwt.ExtractJwt;
 
 import ServiceFactory from './services/ServiceFactory.js';
+import { sentryDataCollection } from '../shared/sentryDataCollection.js';
 
 const __dirname = import.meta.dirname;
 
@@ -32,10 +33,8 @@ class Server {
             Sentry.init({
                 dsn: this.configService.getValue('sentryDsn'),
                 release: process.env.VERSION || 'Local build',
-                includeLocalVariables: true
+                dataCollection: sentryDataCollection
             });
-            app.use(Sentry.Handlers.requestHandler());
-            app.use(Sentry.Handlers.errorHandler());
         }
 
         var opts = {};
@@ -73,6 +72,10 @@ class Server {
         // In development Vite serves the client, so a dist folder left by a local build must not shadow it
         if (!this.isDeveloping) {
             app.use(express.static(__dirname + '/../dist'));
+        }
+
+        if (!this.isDeveloping) {
+            Sentry.setupExpressErrorHandler(app);
         }
 
         // Define error middleware last

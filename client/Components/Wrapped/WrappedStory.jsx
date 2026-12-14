@@ -169,7 +169,8 @@ const WrappedStory = ({ wrapped, username }) => {
                 </Button>
                 <Button isPending={isSharing} size='sm' onPress={share} variant='primary'>
                     {!isSharing && <FontAwesomeIcon icon={faShareNodes} />}
-                    {isSharing && <Spinner color='current' size='sm' />}Share this page
+                    {isSharing && <Spinner color='current' size='sm' />}
+                    <span className='contents'>Share this page</span>
                 </Button>
                 <Button
                     aria-label='Next'

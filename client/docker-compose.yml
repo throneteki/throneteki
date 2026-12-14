@@ -17,10 +17,6 @@ services:
         ports:
             - '4000:4000'
             - '9229:9229'
-        links:
-            - mongo
-        depends_on:
-            - mongo
         command:
             - node
             - '--inspect=0.0.0.0'
@@ -35,10 +31,5 @@ services:
             - node
             - '--inspect=0.0.0.0:9339'
             - 'server/gamenode'
-    mongo:
-        image: mongo
-        volumes:
-            - mongodb:/data/db
 volumes:
-    mongodb:
     node_modules:

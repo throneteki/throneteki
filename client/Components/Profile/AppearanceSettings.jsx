@@ -192,7 +192,8 @@ const AppearanceSettings = ({ user, formProps }) => {
                             onPress={chooseFile}
                             variant='tertiary'
                         >
-                            {isUploadBusy && <Spinner color='current' size='sm' />}Replace image
+                            {isUploadBusy && <Spinner color='current' size='sm' />}
+                            <span className='contents'>Replace image</span>
                         </Button>
                         <Button
                             size='sm'
@@ -201,7 +202,8 @@ const AppearanceSettings = ({ user, formProps }) => {
                             onPress={onRemoveClick}
                             variant='danger-soft'
                         >
-                            {isRemoving && <Spinner color='current' size='sm' />}Remove image
+                            {isRemoving && <Spinner color='current' size='sm' />}
+                            <span className='contents'>Remove image</span>
                         </Button>
                     </div>
                 </SettingReveal>

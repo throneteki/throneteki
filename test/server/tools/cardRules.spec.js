@@ -5,7 +5,7 @@ describe('card implementation guardrails', function () {
     it('rejects generic callbacks even when their bodies contain no legacy helper', function () {
         const linter = new Linter();
         const config = {
-            parserOptions: { ecmaVersion: 2022 },
+            languageOptions: { ecmaVersion: 2022 },
             rules: { 'no-restricted-syntax': ['error', Rules['generic-handler']] }
         };
         expect(linter.verify('GameActions.genericHandler(() => true)', config)).toHaveLength(1);
@@ -15,7 +15,7 @@ describe('card implementation guardrails', function () {
     it('rejects this passed to a game action', function () {
         const linter = new Linter();
         const config = {
-            parserOptions: { ecmaVersion: 2022 },
+            languageOptions: { ecmaVersion: 2022 },
             rules: { 'no-restricted-syntax': ['error', Rules['this-in-game-action']] }
         };
         expect(linter.verify('GameActions.standCard({ card: this })', config)).toHaveLength(1);

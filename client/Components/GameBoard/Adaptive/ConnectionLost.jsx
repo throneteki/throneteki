@@ -83,7 +83,7 @@ const ConnectionLost = () => {
         if (lost && online) {
             dispatch(reconnectGameNow());
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line @eslint-react/exhaustive-deps
     }, [online]);
 
     // Outside the page, as the panels are, to be over them. Under the mock board's controls (z-500).

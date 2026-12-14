@@ -141,7 +141,7 @@ const EventsAdmin = () => {
                                     {deletingId === event._id && (
                                         <Spinner color='current' size='sm' />
                                     )}
-                                    Delete
+                                    <span className='contents'>Delete</span>
                                 </Button>
                             </div>
                         </li>

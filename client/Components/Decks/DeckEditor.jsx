@@ -400,7 +400,8 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
                         onPress={() => onSaveClick(false)}
                         variant='primary'
                     >
-                        {isSaving && <Spinner color='current' size='sm' />}Save
+                        {isSaving && <Spinner color='current' size='sm' />}
+                        <span className='contents'>Save</span>
                     </Button>
                 </>
             }

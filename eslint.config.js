@@ -1,23 +1,10 @@
-import prettier from 'eslint-plugin-prettier';
-import reactHooks from 'eslint-plugin-react-hooks';
-import reactRecommended from 'eslint-plugin-react/configs/recommended.js';
+import eslintReact from '@eslint-react/eslint-plugin';
+import js from '@eslint/js';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
-import js from '@eslint/js';
 
 export default [
     js.configs.recommended,
-    reactRecommended,
-    prettierRecommended,
-    {
-        plugins: {
-            'react-hooks': reactHooks
-        },
-
-        rules: {
-            ...reactHooks.configs.recommended.rules
-        }
-    },
     {
         files: [
             'client/**/*.jsx',
@@ -28,7 +15,6 @@ export default [
         ],
         ignores: ['coverage'],
         languageOptions: {
-            ...reactRecommended.languageOptions,
             globals: {
                 ...globals.browser,
                 ...globals.node,
@@ -43,30 +29,44 @@ export default [
                 }
             }
         },
-        plugins: { prettier },
         rules: {
-            'react/prop-types': 'off',
-            'react/no-deprecated': 'off',
-            'react/no-string-refs': 'off',
             'no-unused-vars': [
                 'warn',
                 {
                     argsIgnorePattern: '^_',
-                    varsIgnorePattern: '^_',
-                    caughtErrorsIgnorePattern: '^_'
+                    varsIgnorePattern: '^(_|React$)',
+                    caughtErrors: 'none'
                 }
             ],
+            // TODO: rules new since ESLint 8, off until the codebase is fixed
+            'no-useless-assignment': 'off',
+            'preserve-caught-error': 'off'
+        }
+    },
+    {
+        ...eslintReact.configs.recommended,
+        files: ['client/**/*.{js,jsx}'],
+        rules: {
+            ...eslintReact.configs.recommended.rules,
+            // TODO: rules new with @eslint-react, off until the codebase is fixed
+            '@eslint-react/set-state-in-effect': 'off',
+            '@eslint-react/no-array-index-key': 'off',
+            '@eslint-react/naming-convention-ref-name': 'off',
+            '@eslint-react/use-state': 'off',
+            '@eslint-react/purity': 'off',
+            '@eslint-react/no-forward-ref': 'off',
+            '@eslint-react/no-unsafe-component-will-receive-props': 'off'
+        }
+    },
+    prettierRecommended,
+    {
+        rules: {
             'prettier/prettier': [
                 'error',
                 {
                     endOfLine: 'auto'
                 }
             ]
-        },
-        settings: {
-            react: {
-                version: 'detect'
-            }
         }
     }
 ];

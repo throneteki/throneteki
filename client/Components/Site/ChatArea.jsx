@@ -19,6 +19,8 @@ const ChatArea = forwardRef(function ChatArea(
         placeholder,
         maxInputLength,
         onUnreadMessagesChange = () => {},
+        onTyping,
+        status,
         inputRef,
         glide = false
     },
@@ -112,6 +114,13 @@ const ChatArea = forwardRef(function ChatArea(
         }
     }, [isAnchored, messagesRef, scrollToBottom]);
 
+    const onValueChange = (value) => {
+        if (value.trim()) {
+            onTyping?.();
+        }
+        setMessage(value);
+    };
+
     // Triggers send message
     const onKeyDown = (event) => {
         if (event.key === 'Escape') {
@@ -150,6 +159,7 @@ const ChatArea = forwardRef(function ChatArea(
                             : 'Jump to latest'}
                     </button>
                 )}
+                {status}
                 <TextAreaField
                     className={
                         typeof classNamesProp?.input === 'string' ? classNamesProp.input : undefined
@@ -161,7 +171,7 @@ const ChatArea = forwardRef(function ChatArea(
                     aria-label={placeholder || 'Message'}
                     ref={inputRef}
                     onKeyDown={onKeyDown}
-                    onValueChange={setMessage}
+                    onValueChange={onValueChange}
                     maxLength={maxInputLength}
                     placeholder={placeholder}
                     isDisabled={isInputDisabled}

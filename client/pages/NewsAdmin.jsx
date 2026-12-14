@@ -175,7 +175,9 @@ const NewsAdmin = () => {
                                 isPending={isBusy}
                             >
                                 {isBusy && <Spinner color='current' size='sm' />}
-                                {editing ? 'Save changes' : 'Post'}
+                                <span className='contents'>
+                                    {editing ? 'Save changes' : 'Post'}
+                                </span>
                             </Button>
                         </div>
                     </form>

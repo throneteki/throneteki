@@ -26,7 +26,8 @@ const SaveBar = ({ status, tone = 'quiet', isDirty, isSaving, onDiscard, form })
             isPending={isSaving}
             variant='primary'
         >
-            {isSaving && <Spinner color='current' size='sm' />}Save changes
+            {isSaving && <Spinner color='current' size='sm' />}
+            <span className='contents'>Save changes</span>
         </Button>
     </div>
 );

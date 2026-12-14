@@ -96,7 +96,6 @@ const AltCard = ({ card }) => {
                     {card.traits.length > 0 ? '.' : null}
                 </div>
                 <span className='text-inner' dangerouslySetInnerHTML={{ __html: cardText }} />{' '}
-                {/* eslint-disable-line */}
                 {['attachment'].includes(card.type) && (
                     <div className='card-name'>
                         {card.unique ? <span className='card-unique' /> : null} {card.name}
