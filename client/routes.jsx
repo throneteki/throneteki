@@ -25,6 +25,7 @@ import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
 import AltArtAdmin from './pages/AltArtAdmin';
 import ArtEditor from './pages/AltArtAdmin/ArtEditor';
+import SendHistory from './pages/AltArtAdmin/SendHistory';
 import AltArts from './pages/AltArts';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
@@ -128,7 +129,12 @@ const routes = [
     },
     {
         path: '/admin/alt-arts',
-        action: () => <AltArtAdmin key='altartadmin' />,
+        action: (context) => <AltArtAdmin key='altartadmin' initialTab={context.params.tab} />,
+        permission: 'canManageAltArts'
+    },
+    {
+        path: '/admin/alt-arts/sends',
+        action: () => <SendHistory key='altartsends' />,
         permission: 'canManageAltArts'
     },
     {

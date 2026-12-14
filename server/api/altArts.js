@@ -3,7 +3,13 @@ import ServiceFactory from '../services/ServiceFactory.js';
 import { AltArtError, MaxCodesPerRequest } from '../services/AltArtService.js';
 import multer from 'multer';
 import { AltArtImageError, newPublicId, prepareArtImage } from '../altArtImages.js';
-import { ImageMessages, MaxAltArtBytes, isLandscape } from '../../shared/altArts.js';
+import {
+    ImageMessages,
+    MaxAltArtBytes,
+    MaxMessageLength,
+    MaxNoteLength,
+    isLandscape
+} from '../../shared/altArts.js';
 import {
     altArtImageLimiter,
     altArtRedeemIpLimiter,
@@ -17,7 +23,6 @@ const CardCodePattern = /^[a-z0-9]{1,20}$/i;
 const MaxNameLength = 60;
 const MaxOccasionLength = 80;
 const MaxDescriptionLength = 140;
-const MaxNoteLength = 200;
 const MaxReasonLength = 200;
 const MaxCodeInputLength = 40;
 const MaxPageSize = 50;
@@ -154,6 +159,25 @@ export function parseArt(body = {}) {
             occasionText
         }
     };
+}
+
+export function readSendOptions(body = {}) {
+    const { expiresAt, error } = readExpiry(body.expiresAt);
+    if (error) {
+        return { error };
+    }
+
+    const note = readText(body.note, MaxNoteLength);
+    if (note === undefined) {
+        return { error: `The admin note can be at most ${MaxNoteLength} characters` };
+    }
+
+    const message = readText(body.message, MaxMessageLength);
+    if (message === undefined) {
+        return { error: `The message can be at most ${MaxMessageLength} characters` };
+    }
+
+    return { options: { expiresAt, note: note || null, message: message || null } };
 }
 
 function readUsernames(value) {
@@ -416,6 +440,8 @@ export const init = function (server) {
                             username: user.username,
                             verified: user.verified
                         })),
+                        unverified: result.unverified.map((user) => user.username),
+                        disabled: result.disabled.map((user) => user.username),
                         notFound: result.notFound,
                         alreadyHave: result.alreadyHave
                     }
@@ -432,41 +458,120 @@ export const init = function (server) {
         requireAccountSender,
         requireId,
         wrapAsync(async (req, res) => {
-            const { expiresAt, error } = readExpiry(req.body.expiresAt);
-            const note = readText(req.body.note, MaxNoteLength);
-            if (error || note === undefined) {
-                return res.status(400).send({
-                    success: false,
-                    message: error || `The note can be at most ${MaxNoteLength} characters`
-                });
+            const { options, error } = readSendOptions(req.body);
+            if (error) {
+                return res.status(400).send({ success: false, message: error });
             }
 
             try {
-                const result = await altArtService.sendToUsers(
+                const send = await altArtService.createSend(
                     req.params.id,
                     readUsernames(req.body.usernames),
-                    { expiresAt, note },
+                    options,
                     req.user._id
                 );
+                altArtService.startSend(send._id);
 
-                if (result.sent.length > 0) {
-                    const art = await altArtService.getArt(req.params.id);
-                    altArtEmailService
-                        .sendGrantEmails(art, result.sent, expiresAt)
-                        .catch((err) => logger.error('Error sending alt art emails %s', err));
-                }
-
-                res.send({
-                    success: true,
-                    data: {
-                        sent: result.sent.map((user) => user.username),
-                        notFound: result.notFound,
-                        alreadyHave: result.alreadyHave
-                    }
-                });
+                res.send({ success: true, data: send });
             } catch (err) {
                 fail(res, err, 'An error occurred sending the art');
             }
+        })
+    );
+
+    server.get(
+        '/api/alt-arts/:id/recipients/eligible',
+        authenticate,
+        requireAccountSender,
+        requireId,
+        wrapAsync(async (req, res) => {
+            res.send({
+                success: true,
+                data: await altArtService.getEligibleRecipients(req.params.id)
+            });
+        })
+    );
+
+    server.post(
+        '/api/alt-arts/:id/email-preview',
+        authenticate,
+        requireManager,
+        requireId,
+        wrapAsync(async (req, res) => {
+            const { options, error } = readSendOptions(req.body);
+            if (error) {
+                return res.status(400).send({ success: false, message: error });
+            }
+
+            const art = await altArtService.getArt(req.params.id);
+            if (!art) {
+                return res.status(404).send({ success: false, message: 'That art does not exist' });
+            }
+
+            const { subject, html } = altArtEmailService.render({
+                username: req.user.username,
+                art,
+                expiresAt: options.expiresAt,
+                message: options.message
+            });
+
+            res.send({ success: true, data: { subject, html } });
+        })
+    );
+
+    server.get(
+        '/api/alt-art-sends',
+        authenticate,
+        requireManager,
+        wrapAsync(async (req, res) => {
+            if (req.query.active) {
+                const keep = (typeof req.query.keep === 'string' ? req.query.keep.split(',') : [])
+                    .filter((id) => IdPattern.test(id))
+                    .slice(0, MaxPageSize);
+
+                return res.send({
+                    success: true,
+                    data: { sends: await altArtService.getSends({ active: true, keep }) }
+                });
+            }
+
+            const { pageSize, limit, offset } = readPaging(req.query);
+            const [sends, total] = await Promise.all([
+                altArtService.getSends({ limit, offset }),
+                altArtService.countSends()
+            ]);
+
+            res.send({ success: true, data: { sends, total, pageSize } });
+        })
+    );
+
+    server.post(
+        '/api/alt-art-sends/:id/retry',
+        authenticate,
+        requireAccountSender,
+        requireId,
+        wrapAsync(async (req, res) => {
+            try {
+                const send = await altArtService.retrySend(req.params.id);
+                altArtService.startSend(send._id);
+
+                res.send({ success: true, data: send });
+            } catch (err) {
+                fail(res, err, 'An error occurred retrying the send');
+            }
+        })
+    );
+
+    server.post(
+        '/api/alt-art-sends/:id/retry-emails',
+        authenticate,
+        requireAccountSender,
+        requireId,
+        wrapAsync(async (req, res) => {
+            const grantIds = await altArtService.retrySendEmails(req.params.id);
+            altArtEmailService.enqueue(grantIds);
+
+            res.send({ success: true, data: { retried: grantIds.length } });
         })
     );
 
@@ -477,13 +582,12 @@ export const init = function (server) {
         requireId,
         wrapAsync(async (req, res) => {
             const count = Number(req.body.count);
-            const { expiresAt, error } = readExpiry(req.body.expiresAt);
-            const note = readText(req.body.note, MaxNoteLength);
+            const { options, error } = readSendOptions(req.body);
             const lockedUsername = readText(req.body.lockedUsername, MaxNameLength);
-            if (error || note === undefined || lockedUsername === undefined) {
+            if (error || lockedUsername === undefined) {
                 return res.status(400).send({
                     success: false,
-                    message: error || 'Check the note and username'
+                    message: error || `The username can be at most ${MaxNameLength} characters`
                 });
             }
 
@@ -498,7 +602,7 @@ export const init = function (server) {
                 const codes = await altArtService.generateCodes(
                     req.params.id,
                     count,
-                    { expiresAt, note, lockedUsername: lockedUsername || undefined },
+                    { ...options, lockedUsername: lockedUsername || undefined },
                     req.user._id
                 );
 

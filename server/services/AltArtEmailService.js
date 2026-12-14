@@ -1,5 +1,6 @@
 import moment from 'moment';
 import logger from '../log.js';
+import { sleep } from '../util.js';
 
 const escapeHtml = (value) =>
     String(value)
@@ -9,7 +10,7 @@ const escapeHtml = (value) =>
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt }) {
+export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt, message }) {
     const altArtsUrl = `${publicUrl}/alt-arts`;
     const logoUrl = `${publicUrl}/email/logo.png`;
     const imageUrl = `${publicUrl}/img/cards/alts/${art.publicId}-small.png`;
@@ -24,6 +25,7 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
         (art.occasion ? `, from ${art.occasion}` : '') +
         '.\n' +
         (art.description ? `${art.description}\n` : '') +
+        (message ? `\n${message}\n` : '') +
         '\n' +
         `Redeem it in Alt Arts: ${altArtsUrl}\n` +
         (expiry ? `It can be redeemed until ${expiry}.\n` : '') +
@@ -58,6 +60,7 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
 <div style="font-size:22px;line-height:28px;font-weight:700;padding-top:16px;">${escapeHtml(cardName)}</div>
 ${art.occasion ? `<div style="font-size:16px;line-height:22px;color:${gold};">${escapeHtml(art.occasion)}</div>` : ''}
 ${art.description ? `<p style="font-size:15px;line-height:21px;margin:8px 0 0;">${escapeHtml(art.description)}</p>` : ''}
+${message ? `<p style="font-size:15px;line-height:22px;margin:16px 0 0;padding:10px 14px;border-left:3px solid ${gold};text-align:left;white-space:pre-line;">${escapeHtml(message)}</p>` : ''}
 ${expiry ? `<p style="font-size:14px;line-height:20px;margin:12px 0 0;">Redeem it by ${escapeHtml(expiry)}.</p>` : ''}
 </td></tr>
 <tr><td align="center" style="padding:24px 28px 36px;">
@@ -74,41 +77,91 @@ ${expiry ? `<p style="font-size:14px;line-height:20px;margin:12px 0 0;">Redeem i
     return { subject, text, html };
 }
 
+const EmailsPerSecond = 10;
+// Grants are looked up a few at a time, so a queue of thousands holds only their ids
+const LoadChunk = 50;
+
+// One queue for every send, so sends that overlap share the same steady rate
 class AltArtEmailService {
     constructor(configService, emailService, altArtService) {
         this.configService = configService;
         this.emailService = emailService;
         this.altArtService = altArtService;
+        this.queue = [];
+        this.isWorking = false;
+
+        altArtService.on('altArtGrantsCreated', (grantIds) => this.enqueue(grantIds));
+    }
+
+    get appName() {
+        return this.configService.getValue('appName') || 'The Iron Throne';
+    }
+
+    get publicUrl() {
+        return (this.configService.getValue('origin') || '').replace(/\/+$/, '');
+    }
+
+    render({ username, art, expiresAt, message }) {
+        return renderAltArtEmail({
+            appName: this.appName,
+            publicUrl: this.publicUrl,
+            username,
+            art,
+            expiresAt,
+            message
+        });
+    }
+
+    enqueue(grantIds) {
+        this.queue.push(...grantIds);
+        if (!this.isWorking) {
+            this.isWorking = true;
+            this.work()
+                .catch((err) => logger.error('Error sending alt art emails %s', err))
+                .finally(() => {
+                    this.isWorking = false;
+                });
+        }
+    }
+
+    async resumeEmails() {
+        this.enqueue(await this.altArtService.getUnsentEmailGrantIds());
+    }
+
+    async work() {
+        while (this.queue.length > 0) {
+            const grants = await this.altArtService.getGrantEmails(this.queue.splice(0, LoadChunk));
+            for (const grant of grants) {
+                const started = Date.now();
+                await this.sendGrantEmail(grant);
+                await sleep(Math.max(0, 1000 / EmailsPerSecond - (Date.now() - started)));
+            }
+        }
     }
 
     // Emails are a courtesy: the grant stands, and shows in Alt Arts, whether or not one is sent
-    async sendGrantEmails(art, recipients, expiresAt) {
-        const appName = this.configService.getValue('appName') || 'The Iron Throne';
-        const publicUrl = (this.configService.getValue('origin') || '').replace(/\/+$/, '');
+    async sendGrantEmail(grant) {
+        const { subject, text, html } = this.render({
+            username: grant.username,
+            art: grant,
+            expiresAt: grant.expiresAt,
+            message: grant.message
+        });
 
-        for (const user of recipients) {
-            if (!user.verified || !user.email) {
-                continue;
+        let sent = false;
+        try {
+            sent = await this.emailService.sendEmail(grant.email, subject, text, { html });
+            if (!sent) {
+                logger.warn('Alt art email to %s was not sent', grant.username);
             }
-
-            const { subject, text, html } = renderAltArtEmail({
-                appName,
-                publicUrl,
-                username: user.username,
-                art,
-                expiresAt
-            });
-
-            try {
-                if (await this.emailService.sendEmail(user.email, subject, text, { html })) {
-                    await this.altArtService.markEmailSent(user.grantId);
-                } else {
-                    logger.warn('Alt art email to %s was not sent', user.username);
-                }
-            } catch (err) {
-                logger.error('Error sending alt art email to %s %s', user.username, err);
-            }
+        } catch (err) {
+            logger.error('Error sending alt art email to %s %s', grant.username, err);
         }
+
+        await (sent
+            ? this.altArtService.markEmailSent(grant.grantId)
+            : this.altArtService.markEmailFailed(grant.grantId));
+        this.altArtService.emit('altArtSendProgress', grant.sendId);
     }
 }
 

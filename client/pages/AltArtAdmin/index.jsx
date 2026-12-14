@@ -8,12 +8,19 @@ import CodesDialog from './CodesDialog';
 import SendTab from './SendTab';
 import TrackingTab from './TrackingTab';
 import { navigate } from '../../redux/reducers/navigation';
+import { createMockSendableArts, isDevMock } from '../../dev/mockData';
 
-const AltArtAdmin = () => {
+const TabIds = ['arts', 'send', 'tracking'];
+
+const AltArtAdmin = ({ initialTab }) => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
-    const [tab, setTab] = useState('arts');
-    const [sendArtId, setSendArtId] = useState(null);
+    const [isMock] = useState(isDevMock);
+    const [tab, setTab] = useState(
+        TabIds.includes(initialTab) ? initialTab : isMock ? 'send' : 'arts'
+    );
+    const [sendArtId, setSendArtId] = useState(isMock ? createMockSendableArts()[0]._id : null);
     const [trackingArtId, setTrackingArtId] = useState(null);
+    const [startedSendIds, setStartedSendIds] = useState([]);
     const [generated, setGenerated] = useState();
     const [isCodesOpen, setIsCodesOpen] = useState(false);
 
@@ -24,6 +31,12 @@ const AltArtAdmin = () => {
     const sendArt = (art) => {
         setSendArtId(art._id);
         setTab('send');
+    };
+
+    const showSend = (art, send) => {
+        setStartedSendIds((current) => [...current, send._id]);
+        setTrackingArtId(art._id);
+        setTab('tracking');
     };
 
     const showCodes = (result) => {
@@ -48,13 +61,20 @@ const AltArtAdmin = () => {
                     onArtChange={setSendArtId}
                     canAddAccounts={!!permissions?.canManageUsers}
                     onCodes={showCodes}
+                    onSent={showSend}
                 />
             )
         },
         {
             id: 'tracking',
             label: 'Tracking',
-            panel: <TrackingTab artId={trackingArtId} onArtChange={setTrackingArtId} />
+            panel: (
+                <TrackingTab
+                    artId={trackingArtId}
+                    onArtChange={setTrackingArtId}
+                    startedSendIds={startedSendIds}
+                />
+            )
         }
     ];
 

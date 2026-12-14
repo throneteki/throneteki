@@ -1,9 +1,10 @@
 import express from 'express';
 
-const { redeemCode, artService, storage } = vi.hoisted(() => ({
+const { redeemCode, artService, storage, emailService } = vi.hoisted(() => ({
     redeemCode: vi.fn(),
     artService: {},
-    storage: {}
+    storage: {},
+    emailService: {}
 }));
 
 vi.mock('passport', () => ({
@@ -24,7 +25,7 @@ vi.mock('../../../server/services/ServiceFactory.js', () => ({
     default: {
         configService: () => ({ getValue: () => undefined }),
         altArtService: () => ({ redeemCode, ...artService }),
-        altArtEmailService: () => ({}),
+        altArtEmailService: () => emailService,
         altArtStorageService: () => storage
     }
 }));
@@ -186,6 +187,15 @@ describe('alt art account send routes', function () {
             expect((await call(path, manager)).status).toBe(403);
         });
     }
+
+    it('keeps the list of every eligible account from alt art managers who cannot manage users', async function () {
+        const manager = { _id: 1, username: 'manager', permissions: { canManageAltArts: true } };
+        const response = await fetch(`${baseUrl}/api/alt-arts/1/recipients/eligible`, {
+            headers: { 'x-test-user': JSON.stringify(manager) }
+        });
+
+        expect(response.status).toBe(403);
+    });
 
     it('keeps account sending from users who can manage users but not alt arts', async function () {
         const admin = { _id: 2, username: 'admin', permissions: { canManageUsers: true } };
@@ -397,5 +407,115 @@ describe('alt art image routes', function () {
         expect(response.status).toBe(400);
         expect((await response.json()).message).toBe('Only draft arts can be deleted');
         expect(storage.delete).not.toHaveBeenCalled();
+    });
+});
+
+describe('alt art send routes', function () {
+    let httpServer;
+    let baseUrl;
+
+    const sender = {
+        _id: 4,
+        username: 'herald',
+        permissions: { canManageAltArts: true, canManageUsers: true }
+    };
+    const send = { _id: '12', status: 'running', total: 2, processed: 0 };
+
+    beforeEach(async () => {
+        vi.resetModules();
+        Object.assign(artService, {
+            createSend: vi.fn(async () => send),
+            startSend: vi.fn(),
+            retrySend: vi.fn(async () => ({ ...send, status: 'running' })),
+            retrySendEmails: vi.fn(async () => ['3', '5']),
+            getArt: vi.fn(async () => ({ _id: '1', cardName: 'Jon Snow' })),
+            getSends: vi.fn(async () => [send]),
+            countSends: vi.fn(async () => 31)
+        });
+        Object.assign(emailService, {
+            enqueue: vi.fn(),
+            render: vi.fn(() => ({ subject: 'Subject', html: '<p>Email</p>', text: 'Email' }))
+        });
+        ({ httpServer, baseUrl } = await startServer());
+    });
+
+    afterEach(() => stopServer(httpServer));
+
+    it('saves a send and starts it in the background, answering at once', async function () {
+        const response = await postAs(
+            baseUrl,
+            '/api/alt-arts/1/grants',
+            { usernames: ['raven', 'lady'], message: '  Welcome to the realm  ' },
+            sender
+        );
+
+        expect(response.status).toBe(200);
+        expect((await response.json()).data).toEqual(send);
+        expect(artService.createSend).toHaveBeenCalledWith(
+            '1',
+            ['raven', 'lady'],
+            { expiresAt: null, note: null, message: 'Welcome to the realm' },
+            sender._id
+        );
+        expect(artService.startSend).toHaveBeenCalledWith('12');
+    });
+
+    it('refuses a message over 500 characters', async function () {
+        const response = await postAs(
+            baseUrl,
+            '/api/alt-arts/1/grants',
+            { usernames: ['raven'], message: 'x'.repeat(501) },
+            sender
+        );
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).message).toMatch(/message can be at most 500/);
+        expect(artService.createSend).not.toHaveBeenCalled();
+    });
+
+    const getAs = (path) =>
+        fetch(`${baseUrl}${path}`, { headers: { 'x-test-user': JSON.stringify(sender) } });
+
+    it('lists the sends worth watching, keeping only well-formed ids', async function () {
+        const response = await getAs('/api/alt-art-sends?active=1&keep=3,x,5');
+
+        expect((await response.json()).data).toEqual({ sends: [send] });
+        expect(artService.getSends).toHaveBeenCalledWith({ active: true, keep: ['3', '5'] });
+    });
+
+    it('lists every send a page at a time, with the total', async function () {
+        const response = await getAs('/api/alt-art-sends?page=2&pageSize=20');
+
+        expect((await response.json()).data).toEqual({ sends: [send], total: 31, pageSize: 20 });
+        expect(artService.getSends).toHaveBeenCalledWith({ limit: 20, offset: 20 });
+    });
+
+    it('retries a failed send in the background', async function () {
+        const response = await postAs(baseUrl, '/api/alt-art-sends/12/retry', {}, sender);
+
+        expect(response.status).toBe(200);
+        expect(artService.retrySend).toHaveBeenCalledWith('12');
+        expect(artService.startSend).toHaveBeenCalledWith('12');
+    });
+
+    it('queues a send’s failed emails again', async function () {
+        const response = await postAs(baseUrl, '/api/alt-art-sends/12/retry-emails', {}, sender);
+
+        expect((await response.json()).data).toEqual({ retried: 2 });
+        expect(emailService.enqueue).toHaveBeenCalledWith(['3', '5']);
+    });
+
+    it('previews the email for the admin, with the message', async function () {
+        const response = await postAs(
+            baseUrl,
+            '/api/alt-arts/1/email-preview',
+            { message: 'Welcome' },
+            sender
+        );
+
+        expect((await response.json()).data).toEqual({ subject: 'Subject', html: '<p>Email</p>' });
+        expect(emailService.render).toHaveBeenCalledWith(
+            expect.objectContaining({ username: 'herald', message: 'Welcome' })
+        );
     });
 });

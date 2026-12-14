@@ -11,6 +11,7 @@ import { sortBy } from './Array.js';
 import { deckCardCodes } from './services/DeckService.js';
 
 const AltArtExpiryIntervalMs = 10 * 60 * 1000;
+const AltArtAdminUpdateMs = 1000;
 
 const MaxChatMessageLength = 512;
 
@@ -41,6 +42,13 @@ class Lobby {
         this.userService.on('onBlocklistChanged', this.onBlocklistChanged.bind(this));
         this.altArtService.on('altArtsSent', this.onAltArtsSent.bind(this));
         this.altArtService.on('altArtsChanged', this.onAltArtsSent.bind(this));
+        this.altArtService.on('altArtSendProgress', (sendId) =>
+            this.notifyAltArtAdmins(`send:${sendId}`, 'altartsendprogress', sendId)
+        );
+        this.altArtService.on('altArtGrantsChanged', () =>
+            this.notifyAltArtAdmins('grants', 'altartgrantschanged')
+        );
+        this.altArtAdminUpdates = new Map();
 
         this.io = options.io || new socketio(server, { perMessageDeflate: false });
         this.io.use(this.handshake.bind(this));
@@ -1149,6 +1157,38 @@ class Lobby {
             if (socket.user && recipients.has(socket.user.username)) {
                 socket.send('altartspending');
             }
+        }
+    }
+
+    // At most once a second for each key. The update goes at the end of the second, so the last
+    // change is always reported.
+    notifyAltArtAdmins(key, ...message) {
+        if (this.altArtAdminUpdates.has(key)) {
+            return;
+        }
+
+        this.altArtAdminUpdates.set(
+            key,
+            setTimeout(() => {
+                this.altArtAdminUpdates.delete(key);
+                for (let socket of Object.values(this.sockets)) {
+                    if (socket.user?.permissions?.canManageAltArts) {
+                        socket.send(...message);
+                    }
+                }
+            }, AltArtAdminUpdateMs)
+        );
+    }
+
+    async resumeAltArtSends() {
+        try {
+            for (const sendId of await this.altArtService.getRunningSendIds()) {
+                this.altArtService.startSend(sendId);
+            }
+
+            await ServiceFactory.altArtEmailService(this.configService).resumeEmails();
+        } catch (err) {
+            logger.error('Error resuming alt art sends %s', err);
         }
     }
 

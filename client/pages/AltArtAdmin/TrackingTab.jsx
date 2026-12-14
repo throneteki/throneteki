@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { Button, Tooltip } from '@heroui/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilter, faSearch } from '@fortawesome/free-solid-svg-icons';
@@ -28,6 +29,9 @@ import {
 } from '../../redux/middleware/api';
 import { useDebounced } from '../../useDebounced';
 import SearchPickerField from './SearchPickerField';
+import ActiveSends from './ActiveSends';
+import { navigate } from '../../redux/reducers/navigation';
+import { mockSearch } from '../../dev/mockData';
 import { ArtThumb } from './ArtsTab';
 
 const StatusOptions = [
@@ -171,6 +175,12 @@ const GrantDates = ({ grant }) => (
                 Redeemed {formatDay(grant.redeemedAt)}
             </>
         )}
+        {grant.note && (
+            <>
+                <br />
+                Admin note: {grant.note}
+            </>
+        )}
     </>
 );
 
@@ -193,7 +203,8 @@ const useGrantRows = ({ pageIndex, pageSize, artId, statuses, methods, username 
 const isUnusedCode = (grant) =>
     grant.viaCode && !grant.userId && ['pending', 'expired'].includes(grant.status);
 
-const TrackingTab = ({ artId, onArtChange }) => {
+const TrackingTab = ({ artId, onArtChange, startedSendIds }) => {
+    const dispatch = useDispatch();
     const { data: arts = [] } = useGetAltArtOptionsQuery();
     const artItems = useMemo(
         () =>
@@ -329,6 +340,7 @@ const TrackingTab = ({ artId, onArtChange }) => {
 
     return (
         <div className='flex flex-col gap-4'>
+            <ActiveSends startedSendIds={startedSendIds} />
             <div className='flex flex-wrap items-end gap-x-8 gap-y-3'>
                 <SearchPickerField
                     label='Art'
@@ -355,6 +367,14 @@ const TrackingTab = ({ artId, onArtChange }) => {
                         ))}
                     </dl>
                 )}
+                <Button
+                    size='sm'
+                    variant='tertiary'
+                    className='ms-auto'
+                    onPress={() => dispatch(navigate('/admin/alt-arts/sends', mockSearch()))}
+                >
+                    Send history
+                </Button>
             </div>
             <div className='flex flex-wrap items-center gap-x-8 gap-y-3'>
                 <Field

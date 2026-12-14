@@ -47,6 +47,19 @@ describe('Postgres AltArtService', function () {
             return overrides.draft ? art : this.service.setArtStatus(art._id, 'active', this.admin);
         };
 
+        // Sends run in the background in the lobby; here they run to the end before going on
+        this.sendTo = async (artId, usernames, options = {}) => {
+            const created = await this.service.createSend(artId, usernames, options, this.admin);
+            await this.service.runSend(created._id);
+            const sent = await db.query(
+                `SELECT g.id::text AS "grantId", u.username FROM alt_art_grants g
+                JOIN users u ON u.id = g.user_id WHERE g.send_id = $1 ORDER BY g.id`,
+                [created._id]
+            );
+
+            return { send: await this.service.getSend(created._id), sent };
+        };
+
         this.grantStatus = async (id) =>
             (await db.query('SELECT status, in_use FROM alt_art_grants WHERE id = $1', [id]))[0];
     });
@@ -164,9 +177,9 @@ describe('Postgres AltArtService', function () {
         it('should only send active arts', async function () {
             const art = await this.addArt({ draft: true });
 
-            await expect(
-                this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin)
-            ).rejects.toThrow('Only active arts can be sent');
+            await expect(this.sendTo(art._id, ['ravenmaster'], {}, this.admin)).rejects.toThrow(
+                'Only active arts can be sent'
+            );
 
             await this.service.setArtStatus(art._id, 'active', this.admin);
             await this.service.setArtStatus(art._id, 'retired', this.admin);
@@ -177,26 +190,326 @@ describe('Postgres AltArtService', function () {
         });
     });
 
-    describe('sending to accounts', function () {
-        it('should sort usernames into sent, not found and already have it', async function () {
-            const art = await this.addArt();
-            await this.service.sendToUsers(art._id, ['RavenMaster'], {}, this.admin);
+    describe('large sends', function () {
+        beforeEach(async function () {
+            await db.query(
+                `INSERT INTO users (username, email, verified)
+                SELECT 'player' || n, 'player' || n || '@example.com', true FROM generate_series(1, 260) n`
+            );
+        });
 
-            const result = await this.service.sendToUsers(
+        it('should work through a send in batches until every account is done', async function () {
+            const art = await this.addArt();
+            const names = Array.from({ length: 260 }, (_, index) => `player${index + 1}`);
+            const created = await this.service.createSend(
                 art._id,
-                ['ravenmaster', 'lady_of_lys', 'nobody', ''],
-                { note: 'Top 8' },
+                [...names, 'nobody'],
+                { message: 'Welcome' },
+                this.admin
+            );
+            const progress = [];
+            this.service.on('altArtSendProgress', async (id) => progress.push(id === created._id));
+
+            expect(created).toEqual(
+                expect.objectContaining({ status: 'running', total: 260, processed: 0 })
+            );
+
+            await this.service.runSend(created._id);
+
+            expect(progress).toEqual([true, true]);
+            expect(await this.service.getSend(created._id)).toEqual(
+                expect.objectContaining({
+                    status: 'done',
+                    processed: 260,
+                    sent: 260,
+                    emailsTotal: 260,
+                    emailsSent: 0
+                })
+            );
+            const [{ count }] = await db.query(
+                "SELECT count(*)::int AS count FROM alt_art_grants WHERE message = 'Welcome'"
+            );
+            expect(count).toBe(260);
+        });
+
+        it('should do nothing more for a send that is already done', async function () {
+            const art = await this.addArt();
+            const created = await this.service.createSend(art._id, ['player1'], {}, this.admin);
+            await this.service.runSend(created._id);
+
+            await expect(this.service.processSendBatch(created._id)).resolves.toBeUndefined();
+            await expect(this.service.retrySend(created._id)).rejects.toThrow(
+                'Only a failed send can be retried'
+            );
+        });
+
+        it('should fail when the art is retired midway, and carry on from there on retry', async function () {
+            const art = await this.addArt();
+            const names = Array.from({ length: 260 }, (_, index) => `player${index + 1}`);
+            const created = await this.service.createSend(art._id, names, {}, this.admin);
+            await this.service.processSendBatch(created._id);
+            await this.service.setArtStatus(art._id, 'retired', this.admin);
+
+            await expect(this.service.runSend(created._id)).rejects.toThrow(
+                'Only active arts can be sent'
+            );
+            expect(await this.service.getSend(created._id)).toEqual(
+                expect.objectContaining({
+                    status: 'failed',
+                    processed: 250,
+                    sent: 250,
+                    error: 'Only active arts can be sent'
+                })
+            );
+
+            await db.query(
+                "UPDATE alt_arts SET status = 'active', retired_at = NULL WHERE id = $1",
+                [art._id]
+            );
+            await this.service.retrySend(created._id);
+            await this.service.runSend(created._id);
+
+            expect(await this.service.getSend(created._id)).toEqual(
+                expect.objectContaining({ status: 'done', processed: 260, sent: 260, error: null })
+            );
+        });
+
+        it('should refuse an empty send, and one whose accounts all have the art or do not exist', async function () {
+            const art = await this.addArt();
+            await this.sendTo(art._id, ['player1']);
+
+            await expect(
+                this.service.createSend(art._id, [' ', ''], {}, this.admin)
+            ).rejects.toThrow('Add at least one account');
+            await expect(
+                this.service.createSend(art._id, ['player1', 'nobody'], {}, this.admin)
+            ).rejects.toThrow(
+                'Every account listed already has this art, is not verified, or does not exist'
+            );
+        });
+
+        it('should list every verified, enabled account without the art', async function () {
+            const art = await this.addArt();
+            await db.query("UPDATE users SET verified = false WHERE username = 'player1'");
+            await db.query("UPDATE users SET disabled = true WHERE username = 'player2'");
+            await this.sendTo(art._id, ['player3']);
+
+            const eligible = (await this.service.getEligibleRecipients(art._id)).map(
+                (user) => user.username
+            );
+
+            expect(eligible).toHaveLength(260);
+            expect(eligible).not.toEqual(expect.arrayContaining(['player1']));
+            expect(eligible).not.toEqual(expect.arrayContaining(['player2']));
+            expect(eligible).not.toEqual(expect.arrayContaining(['player3']));
+            expect(eligible).toEqual(expect.arrayContaining(['ravenmaster', 'Admin', 'player4']));
+        });
+
+        it('should list only the sends still worth watching, plus any kept, newest first', async function () {
+            const art = await this.addArt();
+            const finished = await this.sendTo(art._id, ['player1']);
+            await this.service.markEmailSent(finished.sent[0].grantId);
+            const emailing = await this.sendTo(art._id, ['player2']);
+            const running = await this.service.createSend(art._id, ['player3'], {}, this.admin);
+            const ids = (sends) => sends.map((send) => send._id);
+
+            expect(ids(await this.service.getSends({ active: true }))).toEqual([
+                running._id,
+                emailing.send._id
+            ]);
+            expect(
+                ids(await this.service.getSends({ active: true, keep: [finished.send._id] }))
+            ).toEqual([running._id, emailing.send._id, finished.send._id]);
+            expect(ids(await this.service.getSends({ limit: 2, offset: 1 }))).toEqual([
+                emailing.send._id,
+                finished.send._id
+            ]);
+            expect(await this.service.countSends()).toBe(3);
+        });
+
+        it('should stop watching a finished send once its emails are sent or have failed', async function () {
+            const art = await this.addArt();
+            const { send, sent } = await this.sendTo(art._id, ['player1', 'player2']);
+            await this.service.markEmailSent(sent[0].grantId);
+
+            expect((await this.service.getSends({ active: true })).map((item) => item._id)).toEqual(
+                [send._id]
+            );
+
+            await this.service.markEmailFailed(sent[1].grantId);
+
+            expect(await this.service.getSends({ active: true })).toEqual([]);
+        });
+
+        it('should announce each change to grants, for admins watching Tracking', async function () {
+            const art = await this.addArt({ draft: true });
+            await this.service.setArtStatus(art._id, 'active', this.admin);
+            const changes = vi.fn();
+            this.service.on('altArtGrantsChanged', changes);
+
+            const [code, spare] = await this.service.generateCodes(art._id, 2, {}, this.admin);
+            await this.service.redeemCode(this.raven, code);
+            await this.service.redeemCode(this.raven, 'NOT-A-CODE');
+            const [unused] = await db.query(
+                'SELECT id::text AS id FROM alt_art_grants WHERE user_id IS NULL'
+            );
+            await this.service.deleteUnusedCode(unused.id);
+            const { sent } = await this.sendTo(art._id, ['lady_of_lys'], {
+                expiresAt: new Date(Date.now() + 1000)
+            });
+            await this.service.expirePendingGrants(new Date(Date.now() + 60000));
+            const [redeemed] = await db.query(
+                "SELECT id::text AS id FROM alt_art_grants WHERE status = 'redeemed'"
+            );
+            await this.service.revokeGrant(redeemed.id, 'Test', this.admin);
+
+            expect(spare).toBeTruthy();
+            expect(sent).toHaveLength(1);
+            expect(changes).toHaveBeenCalledTimes(6);
+        });
+
+        it('should leave a grant redeemed before its email out of the email count', async function () {
+            const art = await this.addArt();
+            const { send, sent } = await this.sendTo(art._id, ['player1', 'player2']);
+            const [player1] = await db.query(
+                "SELECT id::text AS id FROM users WHERE username = 'player1'"
+            );
+            const grant = sent.find((item) => item.username === 'player1');
+
+            await this.service.redeemGrant(player1.id, grant.grantId);
+
+            expect(await this.service.getSend(send._id)).toEqual(
+                expect.objectContaining({ emailsTotal: 1, emailsSent: 0, emailsFailed: 0 })
+            );
+        });
+
+        it('should list emails to send, mark failures, and offer them again on retry', async function () {
+            const art = await this.addArt();
+            const { send, sent } = await this.sendTo(art._id, ['player1', 'player2', 'player3']);
+            const idOf = (username) => sent.find((grant) => grant.username === username).grantId;
+            const ids = ['player1', 'player2', 'player3'].map(idOf);
+            const sorted = (list) => [...list].sort();
+
+            expect(send.emailsTotal).toBe(3);
+            expect(
+                sorted((await this.service.getGrantEmails(ids)).map((row) => row.username))
+            ).toEqual(['player1', 'player2', 'player3']);
+
+            await this.service.markEmailSent(ids[0]);
+            await this.service.markEmailFailed(ids[2]);
+
+            expect(await this.service.getSend(send._id)).toEqual(
+                expect.objectContaining({ emailsTotal: 3, emailsSent: 1, emailsFailed: 1 })
+            );
+            expect(await this.service.getUnsentEmailGrantIds()).toEqual([ids[1]]);
+            expect(await this.service.retrySendEmails(send._id)).toEqual([ids[2]]);
+            expect(sorted(await this.service.getUnsentEmailGrantIds())).toEqual(
+                sorted([ids[1], ids[2]])
+            );
+        });
+
+        it('should never send an art to a disabled account, named or sent to everyone', async function () {
+            const art = await this.addArt();
+            await db.query("UPDATE users SET disabled = true WHERE username = 'player2'");
+
+            const found = await this.service.findRecipients(art._id, ['player1', 'player2']);
+            const { sent } = await this.sendTo(art._id, ['player1', 'player2']);
+            const eligible = await this.service.getEligibleRecipients(art._id);
+
+            expect(found.disabled.map((user) => user.username)).toEqual(['player2']);
+            expect(sent.map((grant) => grant.username)).toEqual(['player1']);
+            expect(eligible.map((user) => user.username)).not.toContain('player2');
+        });
+
+        it('should never send an art to an unverified account, though a code can be locked to one', async function () {
+            const art = await this.addArt();
+            await db.query("UPDATE users SET verified = false WHERE username = 'player2'");
+
+            const found = await this.service.findRecipients(art._id, ['player1', 'player2']);
+            const { send, sent } = await this.sendTo(art._id, ['player1', 'player2']);
+
+            expect(found.found.map((user) => user.username)).toEqual(['player1']);
+            expect(found.unverified.map((user) => user.username)).toEqual(['player2']);
+            expect(sent.map((grant) => grant.username)).toEqual(['player1']);
+            expect(send.total).toBe(1);
+            await expect(
+                this.service.createSend(art._id, ['player2'], {}, this.admin)
+            ).rejects.toThrow('is not verified');
+            await expect(
+                this.service.generateCodes(art._id, 1, { lockedUsername: 'player2' }, this.admin)
+            ).resolves.toHaveLength(1);
+        });
+
+        it('should skip an account that stops being verified while its send is waiting', async function () {
+            const art = await this.addArt();
+            const created = await this.service.createSend(
+                art._id,
+                ['player1', 'player2'],
+                {},
+                this.admin
+            );
+            await db.query("UPDATE users SET verified = false WHERE username = 'player2'");
+
+            await this.service.runSend(created._id);
+
+            expect(await this.service.getSend(created._id)).toEqual(
+                expect.objectContaining({ status: 'done', processed: 2, sent: 1 })
+            );
+        });
+    });
+
+    describe('messages', function () {
+        it('should show the message with a waiting grant and with a redeemed code', async function () {
+            const art = await this.addArt();
+            await this.sendTo(art._id, ['ravenmaster'], { message: 'For the finalists' });
+            const [code] = await this.service.generateCodes(
+                art._id,
+                1,
+                { message: 'From the stream' },
+                this.admin
+            );
+
+            const { pending } = await this.service.getCollection(this.raven);
+            const redeemed = await this.service.redeemCode(this.lady, code);
+
+            expect(pending[0].message).toBe('For the finalists');
+            expect(redeemed.grant.message).toBe('From the stream');
+        });
+    });
+
+    describe('sending to accounts', function () {
+        it('should leave out names with no account, or whose account already has the art', async function () {
+            const art = await this.addArt();
+            await this.sendTo(art._id, ['RavenMaster'], {}, this.admin);
+
+            const result = await this.sendTo(
+                art._id,
+                ['ravenmaster', 'lady_of_lys', 'nobody', '', 'Lady_of_Lys'],
+                { note: 'Top 8', message: 'Thank you for playing' },
                 this.admin
             );
 
             expect(result.sent.map((user) => user.username)).toEqual(['lady_of_lys']);
-            expect(result.notFound).toEqual(['nobody']);
-            expect(result.alreadyHave).toEqual(['ravenmaster']);
+            expect(result.send).toEqual(
+                expect.objectContaining({
+                    status: 'done',
+                    total: 1,
+                    processed: 1,
+                    sent: 1,
+                    message: 'Thank you for playing',
+                    finishedAt: expect.any(Date)
+                })
+            );
+            const [grant] = await db.query(
+                'SELECT note, message FROM alt_art_grants WHERE id = $1',
+                [result.sent[0].grantId]
+            );
+            expect(grant).toEqual({ note: 'Top 8', message: 'Thank you for playing' });
         });
 
         it('should list waiting direct grants for the player, but not codes locked to them', async function () {
             const art = await this.addArt();
-            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
+            await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
             const other = await this.addArt({ cardCode: '01008' });
             await this.service.generateCodes(
                 other._id,
@@ -215,12 +528,7 @@ describe('Postgres AltArtService', function () {
     describe('redeeming', function () {
         it('should redeem a direct grant and put it in use', async function () {
             const art = await this.addArt();
-            const { sent } = await this.service.sendToUsers(
-                art._id,
-                ['ravenmaster'],
-                {},
-                this.admin
-            );
+            const { sent } = await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
 
             const result = await this.service.redeemGrant(this.raven, sent[0].grantId);
 
@@ -235,12 +543,7 @@ describe('Postgres AltArtService', function () {
 
         it("should not redeem another player's grant", async function () {
             const art = await this.addArt();
-            const { sent } = await this.service.sendToUsers(
-                art._id,
-                ['ravenmaster'],
-                {},
-                this.admin
-            );
+            const { sent } = await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
 
             expect(await this.service.redeemGrant(this.lady, sent[0].grantId)).toEqual({
                 success: false,
@@ -325,12 +628,7 @@ describe('Postgres AltArtService', function () {
 
         it('should redeem the direct grant instead when the player also has a code', async function () {
             const art = await this.addArt();
-            const { sent } = await this.service.sendToUsers(
-                art._id,
-                ['ravenmaster'],
-                {},
-                this.admin
-            );
+            const { sent } = await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
             const [code] = await this.service.generateCodes(art._id, 1, {}, this.admin);
 
             expect((await this.service.redeemCode(this.raven, code)).success).toBe(true);
@@ -345,12 +643,7 @@ describe('Postgres AltArtService', function () {
             this.worlds = await this.addArt({ occasionText: 'Worlds 2026' });
 
             for (const art of [this.winter, this.worlds]) {
-                const { sent } = await this.service.sendToUsers(
-                    art._id,
-                    ['ravenmaster'],
-                    {},
-                    this.admin
-                );
+                const { sent } = await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
                 await this.service.redeemGrant(this.raven, sent[0].grantId);
                 art.grantId = sent[0].grantId;
             }
@@ -402,7 +695,7 @@ describe('Postgres AltArtService', function () {
     describe('tracking', function () {
         it('should list grants with how they were sent and filter them', async function () {
             const art = await this.addArt();
-            await this.service.sendToUsers(art._id, ['ravenmaster'], {}, this.admin);
+            await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
             const [code] = await this.service.generateCodes(art._id, 2, {}, this.admin);
             await this.service.redeemCode(this.lady, code);
 
@@ -444,7 +737,7 @@ describe('Postgres AltArtService', function () {
             const active = await this.addArt({ cardCode: '01008', occasionText: 'Worlds 2026' });
             const retired = await this.addArt({ occasionText: 'Patreon thank-you' });
             await this.service.setArtStatus(retired._id, 'retired', this.admin);
-            await this.service.sendToUsers(active._id, ['ravenmaster'], {}, this.admin);
+            await this.sendTo(active._id, ['ravenmaster'], {}, this.admin);
 
             const current = { statuses: ['draft', 'active'] };
             expect((await this.service.getArts(current)).map((art) => art._id)).toEqual([
@@ -486,7 +779,7 @@ describe('Postgres AltArtService', function () {
 
         it('should page grants, search them by username and count every match', async function () {
             const art = await this.addArt();
-            await this.service.sendToUsers(art._id, ['ravenmaster', 'lady_of_lys'], {}, this.admin);
+            await this.sendTo(art._id, ['ravenmaster', 'lady_of_lys'], {}, this.admin);
             await this.service.generateCodes(art._id, 3, {}, this.admin);
 
             const firstPage = await this.service.getGrants(art._id, {}, { limit: 2, offset: 0 });
@@ -517,8 +810,8 @@ describe('Postgres AltArtService', function () {
         it('should list the grants of every art, newest first, with the art they are for', async function () {
             const first = await this.addArt({ occasionText: 'Worlds 2026' });
             const second = await this.addArt({ cardCode: '01008', occasionText: 'Patreon' });
-            await this.service.sendToUsers(first._id, ['ravenmaster'], {}, this.admin);
-            await this.service.sendToUsers(second._id, ['lady_of_lys'], {}, this.admin);
+            await this.sendTo(first._id, ['ravenmaster'], {}, this.admin);
+            await this.sendTo(second._id, ['lady_of_lys'], {}, this.admin);
 
             const grants = await this.service.getGrants(null);
             expect(grants.map((grant) => [grant.username, grant.altArtId])).toEqual([
@@ -550,7 +843,7 @@ describe('Postgres AltArtService', function () {
 
         it('should need a reason to revoke, and expire waiting grants', async function () {
             const art = await this.addArt();
-            const { sent } = await this.service.sendToUsers(
+            const { sent } = await this.sendTo(
                 art._id,
                 ['ravenmaster'],
                 { expiresAt: new Date(Date.now() + 60000) },
@@ -567,12 +860,7 @@ describe('Postgres AltArtService', function () {
 
         it('should tell the player when their art is revoked', async function () {
             const art = await this.addArt();
-            const { sent } = await this.service.sendToUsers(
-                art._id,
-                ['ravenmaster'],
-                {},
-                this.admin
-            );
+            const { sent } = await this.sendTo(art._id, ['ravenmaster'], {}, this.admin);
             const changed = vi.fn();
             this.service.on('altArtsChanged', changed);
 
@@ -590,12 +878,7 @@ describe('Postgres AltArtService', function () {
                 { lockedUsername: 'ravenmaster' },
                 this.admin
             );
-            const { sent } = await this.service.sendToUsers(
-                art._id,
-                ['lady_of_lys'],
-                {},
-                this.admin
-            );
+            const { sent } = await this.sendTo(art._id, ['lady_of_lys'], {}, this.admin);
             const grants = await this.service.getGrants(art._id);
             const unused = grants.find((grant) => grant.viaCode && !grant.userId);
             const locked = grants.find((grant) => grant.viaCode && grant.userId);

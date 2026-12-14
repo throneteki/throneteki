@@ -60,3 +60,5 @@ export async function writeAtomically(file, data) {
     await writeFile(`${file}.tmp`, data);
     await rename(`${file}.tmp`, file);
 }
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

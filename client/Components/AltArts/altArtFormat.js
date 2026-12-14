@@ -28,6 +28,22 @@ export const failureMessage = (action, err) => {
 
 export const formatDay = (timestamp) => (timestamp ? moment(timestamp).format('D MMM YYYY') : '');
 
+export const formatDayTime = (timestamp) => moment(timestamp).format('D MMM YYYY, H:mm');
+
+export const formatCount = (value) => value.toLocaleString('en');
+
+export const accountsLabel = (count) =>
+    `${formatCount(count)} ${count === 1 ? 'account' : 'accounts'}`;
+
+// Matches the server's list of sends worth watching: only 'done' drops off it
+export const sendPhase = (send) => {
+    if (['running', 'failed'].includes(send.status)) {
+        return send.status;
+    }
+
+    return send.emailsSent + send.emailsFailed < send.emailsTotal ? 'emailing' : 'done';
+};
+
 // A date input's day, as the last moment of that day in UTC
 export const endOfDayIso = (dateInput) =>
     dateInput ? moment.utc(dateInput, 'YYYY-MM-DD', true).endOf('day').toISOString() : null;

@@ -1,6 +1,8 @@
 export const AltArtImageTypes = ['image/png', 'image/jpeg', 'image/webp'];
 export const MaxAltArtBytes = 15 * 1024 * 1024;
 export const MaxAltArtPixels = 6000;
+export const MaxMessageLength = 500;
+export const MaxNoteLength = 200;
 // Scans of a printed card (63 by 88 mm) are about 1.3% narrower than card images, so the shape
 // warning allows a little more than that
 const ShapeTolerance = 0.03;

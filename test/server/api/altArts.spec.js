@@ -5,6 +5,7 @@ import {
     readExpiry,
     readList,
     readPaging,
+    readSendOptions,
     readSearch
 } from '../../../server/api/altArts.js';
 
@@ -104,5 +105,18 @@ describe('alt art requests', function () {
         expect([canManage(usersOnly), canAddAccounts(usersOnly)]).toEqual([false, false]);
         expect([canManage(player), canAddAccounts(player)]).toEqual([false, false]);
         expect([canManage(undefined), canAddAccounts(undefined)]).toEqual([false, false]);
+    });
+
+    it('reads the send options, leaving each one optional', function () {
+        expect(readSendOptions({ note: ' Top 8 ', message: ' Thank you ' })).toEqual({
+            options: { expiresAt: null, note: 'Top 8', message: 'Thank you' }
+        });
+        expect(readSendOptions({})).toEqual({
+            options: { expiresAt: null, note: null, message: null }
+        });
+        expect(readSendOptions({ message: 'x'.repeat(500) }).options.message).toHaveLength(500);
+        expect(readSendOptions({ message: 'x'.repeat(501) }).error).toMatch(/message/);
+        expect(readSendOptions({ note: 'x'.repeat(201) }).error).toMatch(/admin note/);
+        expect(readSendOptions({ expiresAt: 'soon' }).error).toMatch(/valid/);
     });
 });

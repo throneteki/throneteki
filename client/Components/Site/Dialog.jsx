@@ -6,6 +6,7 @@ const Dialog = ({
     isOpen,
     onOpenChange,
     title,
+    subtitle,
     footer,
     size = 'md',
     placement = 'center',
@@ -28,6 +29,11 @@ const Dialog = ({
                                 <Modal.Header className='pl-5.5 pr-12 pt-4 sm:px-7 sm:pt-6'>
                                     <Modal.Heading className='font-display text-xl font-semibold text-ink'>
                                         {title}
+                                        {subtitle && (
+                                            <span className='block font-sans text-sm font-normal text-ink-faint'>
+                                                {subtitle}
+                                            </span>
+                                        )}
                                     </Modal.Heading>
                                 </Modal.Header>
                             )}

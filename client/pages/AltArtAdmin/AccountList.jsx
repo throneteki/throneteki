@@ -1,13 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@heroui/react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
 
 import Field from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
-import Tag from '../../Components/Site/Tag';
-import { failureMessage } from '../../Components/AltArts/altArtFormat';
-import { usePreviewAltArtRecipientsMutation } from '../../redux/middleware/api';
+import { failureMessage, formatCount } from '../../Components/AltArts/altArtFormat';
+import AccountsView from './AccountsView';
 import BulkAddDialog from './BulkAddDialog';
 
 const splitNames = (text) =>
@@ -16,11 +13,12 @@ const splitNames = (text) =>
         .map((name) => name.trim())
         .filter(Boolean);
 
-const AccountList = ({ artId, accounts, onChange }) => {
+const AccountList = ({ artId, accounts, onChange, lookup, loadEligible }) => {
     const [text, setText] = useState('');
     const [problem, setProblem] = useState();
     const [isBulkOpen, setIsBulkOpen] = useState(false);
-    const [check, { isLoading }] = usePreviewAltArtRecipientsMutation();
+    const [isLoading, setIsLoading] = useState(false);
+    const rows = useMemo(() => accounts.map((account) => ({ name: account.username })), [accounts]);
 
     // Sorts entered names into accounts that can be added and names that can't, with why
     const classify = async (entered) => {
@@ -47,7 +45,7 @@ const AccountList = ({ artId, accounts, onChange }) => {
 
         let found = [];
         if (fresh.length > 0) {
-            const result = await check({ id: artId, usernames: fresh }).unwrap();
+            const result = await lookup(fresh);
             found = result.found;
             skipped.push(
                 ...result.notFound.map((name) => ({
@@ -58,6 +56,16 @@ const AccountList = ({ artId, accounts, onChange }) => {
                 ...result.alreadyHave.map((name) => ({
                     name,
                     reason: 'Already has this art',
+                    index: order(name)
+                })),
+                ...result.unverified.map((name) => ({
+                    name,
+                    reason: 'Email not verified',
+                    index: order(name)
+                })),
+                ...result.disabled.map((name) => ({
+                    name,
+                    reason: 'Account disabled',
                     index: order(name)
                 }))
             );
@@ -76,11 +84,14 @@ const AccountList = ({ artId, accounts, onChange }) => {
         }
 
         let result;
+        setIsLoading(true);
         try {
             result = await classify(entered);
         } catch (err) {
             setProblem(failureMessage('check the usernames', err));
             return;
+        } finally {
+            setIsLoading(false);
         }
 
         if (result.found.length > 0) {
@@ -149,54 +160,38 @@ const AccountList = ({ artId, accounts, onChange }) => {
                 </Button>
             </form>
             {accounts.length > 0 && (
-                <div className='border border-gold-hair bg-well'>
-                    <div className='flex items-center justify-between gap-3 border-b border-gold-hair px-3 py-1.5 text-xs text-ink-faint'>
+                <div className='flex flex-col gap-2'>
+                    <div className='flex flex-wrap items-center justify-between gap-3 text-sm text-ink-dim'>
                         <span>
-                            {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} to
-                            send to
+                            {formatCount(accounts.length)}{' '}
+                            {accounts.length === 1 ? 'account' : 'accounts'} to send to
                         </span>
                         <Button size='sm' variant='ghost' onPress={() => onChange([])}>
                             Clear all
                         </Button>
                     </div>
-                    <ul className='max-h-56 overflow-y-auto'>
-                        {accounts.map((account) => (
-                            <li
-                                key={account.username}
-                                className='flex items-center gap-2 border-b border-gold-hair px-3 py-1.5 last:border-b-0'
-                            >
-                                <span className='min-w-0 flex-1 truncate text-ink'>
-                                    {account.username}
-                                </span>
-                                {!account.verified && (
-                                    <Tag tone='warning' className='shrink-0'>
-                                        Email not verified
-                                    </Tag>
-                                )}
-                                <Button
-                                    isIconOnly
-                                    size='sm'
-                                    variant='ghost'
-                                    aria-label={`Remove ${account.username}`}
-                                    onPress={() =>
-                                        onChange(
-                                            accounts.filter(
-                                                (item) => item.username !== account.username
-                                            )
-                                        )
-                                    }
-                                >
-                                    <FontAwesomeIcon icon={faXmark} />
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
+                    <AccountsView
+                        label='accounts to send to'
+                        rows={rows}
+                        onRemove={(name) =>
+                            onChange(accounts.filter((account) => account.username !== name))
+                        }
+                    />
                 </div>
             )}
             <BulkAddDialog
                 isOpen={isBulkOpen}
                 onClose={() => setIsBulkOpen(false)}
                 onCheck={classify}
+                onLoadAll={async () => {
+                    const listed = new Set(
+                        accounts.map((account) => account.username.toLowerCase())
+                    );
+
+                    return (await loadEligible()).filter(
+                        (account) => !listed.has(account.username.toLowerCase())
+                    );
+                }}
                 onAdd={(found) => onChange([...accounts, ...found])}
             />
         </div>

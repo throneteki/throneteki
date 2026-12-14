@@ -1,6 +1,8 @@
 import EventEmitter from 'events';
 import defaultDb from '../db/index.js';
 import { codeHint, formatCode, generateCode, hashCode, normaliseCode } from '../altArtCodes.js';
+import logger from '../log.js';
+import { sleep } from '../util.js';
 
 const FactionNames = {
     baratheon: 'House Baratheon',
@@ -21,7 +23,12 @@ const FactionJoin = `LEFT JOIN (VALUES ${Object.entries(FactionNames)
 export const FactionCodes = Object.keys(FactionNames);
 
 export const MaxCodesPerRequest = 500;
-export const MaxRecipientsPerRequest = 200;
+const MaxRecipientsPerSend = 20000;
+const SendBatchSize = 250;
+// A pause between batches, so a large send shares the database with everything else
+const SendBatchPauseMs = 250;
+// Emails a restart left unsent are sent if their grant is this recent
+const EmailResumeDays = 7;
 
 export class AltArtError extends Error {}
 
@@ -55,7 +62,7 @@ const GrantColumns = `g.id::text AS "_id", g.alt_art_id::text AS "altArtId", g.c
     g.user_id::text AS "userId", u.username, (g.code_hash IS NOT NULL) AS "viaCode",
     g.code_hint AS "codeHint", g.status, g.in_use AS "inUse", s.username AS "sentBy", g.sent_at AS "sentAt",
     g.email_sent_at AS "emailSentAt", g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt",
-    r.username AS "revokedBy", g.revoked_at AS "revokedAt", g.revoke_reason AS "revokeReason", g.note,
+    r.username AS "revokedBy", g.revoked_at AS "revokedAt", g.revoke_reason AS "revokeReason", g.note, g.message,
     a.public_id AS "publicId", a.status AS "artStatus", COALESCE(c.data->>'name', f.name) AS "cardName",
     COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(e.name, a.occasion_text) AS "occasion"`;
 
@@ -69,7 +76,7 @@ const GrantFrom = `alt_art_grants g
     LEFT JOIN users r ON r.id = g.revoked_by`;
 
 const PlayerArtColumns = `g.id::text AS "_id", g.card_code AS "cardCode", g.status, g.in_use AS "inUse",
-    g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt", a.public_id AS "publicId",
+    g.expires_at AS "expiresAt", g.redeemed_at AS "redeemedAt", a.public_id AS "publicId", g.message,
     a.description, a.artist, COALESCE(e.name, a.occasion_text) AS "occasion", COALESCE(c.data->>'name', f.name) AS "cardName",
     COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(c.data->>'faction', g.card_code) AS "faction"`;
 
@@ -81,11 +88,15 @@ const PlayerArtFrom = `alt_art_grants g
 
 const LiveArtStatuses = "('active', 'retired')";
 
+// Arts are only sent to these accounts, whether named or sent to everyone
+const CanReceiveSql = 'u.verified AND NOT u.disabled';
+
 class AltArtService extends EventEmitter {
     constructor(configService, db = defaultDb) {
         super();
         this.configService = configService;
         this.db = db;
+        this.runningSends = new Set();
     }
 
     get codeSecret() {
@@ -321,14 +332,14 @@ class AltArtService extends EventEmitter {
         const names = [
             ...new Set(usernames.map((name) => name.trim()).filter((name) => name.length > 0))
         ];
-        if (names.length > MaxRecipientsPerRequest) {
+        if (names.length > MaxRecipientsPerSend) {
             throw new AltArtError(
-                `An art can be sent to at most ${MaxRecipientsPerRequest} accounts at once`
+                `An art can be sent to at most ${MaxRecipientsPerSend.toLocaleString('en')} accounts at once`
             );
         }
 
         const users = await db.query(
-            `SELECT u.id::text AS "userId", u.username, u.email, u.verified,
+            `SELECT u.id::text AS "userId", u.username, u.email, u.verified, u.disabled,
                 EXISTS (SELECT 1 FROM alt_art_grants g WHERE g.alt_art_id = $1 AND g.user_id = u.id
                     AND g.status IN ('pending', 'redeemed')) AS "hasArt"
             FROM users u WHERE lower(u.username) = ANY($2::text[])`,
@@ -336,49 +347,309 @@ class AltArtService extends EventEmitter {
         );
         const byName = new Map(users.map((user) => [user.username.toLowerCase(), user]));
 
+        const open = users.filter((user) => !user.hasArt);
+
+        // A code can still be locked to an account that can't be sent arts
         return {
-            found: users.filter((user) => !user.hasArt),
+            found: open.filter((user) => user.verified && !user.disabled),
+            unverified: open.filter((user) => !user.verified && !user.disabled),
+            disabled: open.filter((user) => user.disabled),
             notFound: names.filter((name) => !byName.has(name.toLowerCase())),
             alreadyHave: users.filter((user) => user.hasArt).map((user) => user.username)
         };
     }
 
-    async sendToUsers(artId, usernames, { expiresAt, note } = {}, actorId) {
-        const result = await this.db.transaction(async (tx) => {
-            const art = await this.lockSendableArt(artId, tx);
-            const recipients = await this.findRecipients(artId, usernames, tx);
-            const sent = [];
-
-            for (const user of recipients.found) {
-                const rows = await tx.query(
-                    `INSERT INTO alt_art_grants (alt_art_id, card_code, user_id, sent_by, expires_at, note, updated_by)
-                    VALUES ($1, $2, $3, $4, $5, $6, $4)
-                    ON CONFLICT (alt_art_id, user_id) WHERE user_id IS NOT NULL AND status IN ('pending', 'redeemed')
-                    DO NOTHING RETURNING id::text AS "grantId"`,
-                    [artId, art.card_code, user.userId, actorId, expiresAt || null, note || null]
-                );
-
-                if (rows.length > 0) {
-                    sent.push({ ...user, grantId: rows[0].grantId });
-                } else {
-                    recipients.alreadyHave.push(user.username);
-                }
-            }
-
-            return { sent, notFound: recipients.notFound, alreadyHave: recipients.alreadyHave };
-        });
-
-        if (result.sent.length > 0) {
-            this.emit(
-                'altArtsSent',
-                result.sent.map((user) => user.username)
-            );
-        }
-
-        return result;
+    getEligibleRecipients(artId) {
+        return this.db.query(
+            `SELECT u.id::text AS "userId", u.username, u.verified FROM users u
+            WHERE ${CanReceiveSql} AND NOT EXISTS (
+                SELECT 1 FROM alt_art_grants g WHERE g.alt_art_id = $1 AND g.user_id = u.id
+                    AND g.status IN ('pending', 'redeemed'))
+            ORDER BY lower(u.username)`,
+            [artId]
+        );
     }
 
-    async generateCodes(artId, count, { expiresAt, note, lockedUsername } = {}, actorId) {
+    // Names that can't be sent the art are left out here, so a send only counts the accounts it
+    // gives the art to
+    async createSend(artId, usernames, { expiresAt, note, message } = {}, actorId) {
+        if (!usernames.some((name) => name.trim())) {
+            throw new AltArtError('Add at least one account');
+        }
+
+        const id = await this.db.transaction(async (tx) => {
+            await this.lockSendableArt(artId, tx);
+            const { found } = await this.findRecipients(artId, usernames, tx);
+            if (found.length === 0) {
+                throw new AltArtError(
+                    'Every account listed already has this art, is not verified, or does not exist'
+                );
+            }
+
+            const rows = await tx.query(
+                `INSERT INTO alt_art_sends (alt_art_id, usernames, expires_at, note, message, created_by)
+                VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text AS id`,
+                [
+                    artId,
+                    found.map((user) => user.username),
+                    expiresAt || null,
+                    note || null,
+                    message || null,
+                    actorId
+                ]
+            );
+
+            return rows[0].id;
+        });
+
+        return this.getSend(id);
+    }
+
+    startSend(sendId) {
+        this.runSend(sendId).catch((err) =>
+            logger.error('Alt art send %s stopped %s', sendId, err)
+        );
+    }
+
+    // Each batch locks the send, so two lobbies can't work on the same one, and adding a grant
+    // twice is skipped, so a batch can safely run again
+    async runSend(sendId) {
+        if (this.runningSends.has(sendId)) {
+            return;
+        }
+
+        this.runningSends.add(sendId);
+        try {
+            for (;;) {
+                const batch = await this.processSendBatch(sendId);
+                if (!batch) {
+                    break;
+                }
+
+                if (batch.grants.length > 0) {
+                    this.emit(
+                        'altArtsSent',
+                        batch.grants.map((grant) => grant.username)
+                    );
+                    this.emit(
+                        'altArtGrantsCreated',
+                        batch.grants.map((grant) => grant.grantId)
+                    );
+                    this.emit('altArtGrantsChanged');
+                }
+
+                this.emit('altArtSendProgress', sendId);
+                if (batch.isDone) {
+                    break;
+                }
+
+                await sleep(SendBatchPauseMs);
+            }
+        } catch (err) {
+            await this.db.query(
+                `UPDATE alt_art_sends SET status = 'failed', error = $2, updated_at = now()
+                WHERE id = $1 AND status = 'running'`,
+                [sendId, err instanceof AltArtError ? err.message : null]
+            );
+            this.emit('altArtSendProgress', sendId);
+            throw err;
+        } finally {
+            this.runningSends.delete(sendId);
+        }
+    }
+
+    processSendBatch(sendId) {
+        return this.db.transaction(async (tx) => {
+            const send = (
+                await tx.query(
+                    `SELECT s.alt_art_id, s.usernames[s.processed + 1 : s.processed + $2] AS batch,
+                        s.processed, cardinality(s.usernames) AS total, s.expires_at, s.note, s.message,
+                        s.created_by
+                    FROM alt_art_sends s WHERE s.id = $1 AND s.status = 'running'
+                    FOR UPDATE SKIP LOCKED`,
+                    [sendId, SendBatchSize]
+                )
+            )[0];
+            if (!send) {
+                return undefined;
+            }
+
+            const art = await this.lockSendableArt(send.alt_art_id, tx);
+            const found = await tx.query(
+                `SELECT u.id AS user_id, u.username FROM users u
+                WHERE lower(u.username) = ANY($1::text[]) AND ${CanReceiveSql}`,
+                [send.batch.map((name) => name.toLowerCase())]
+            );
+            const grants = await tx.query(
+                `INSERT INTO alt_art_grants (alt_art_id, card_code, user_id, sent_by, expires_at, note,
+                    message, send_id, updated_by)
+                SELECT $1, $2, u.user_id, $3, $4, $5, $6, $7, $3
+                FROM unnest($8::bigint[]) AS u (user_id)
+                ON CONFLICT (alt_art_id, user_id) WHERE user_id IS NOT NULL AND status IN ('pending', 'redeemed')
+                DO NOTHING RETURNING id::text AS "grantId", user_id`,
+                [
+                    send.alt_art_id,
+                    art.card_code,
+                    send.created_by,
+                    send.expires_at,
+                    send.note,
+                    send.message,
+                    sendId,
+                    found.map((user) => user.user_id)
+                ]
+            );
+
+            const processed = send.processed + send.batch.length;
+            const isDone = processed >= send.total;
+            await tx.query(
+                `UPDATE alt_art_sends SET processed = $2, sent = sent + $3,
+                    status = CASE WHEN $4 THEN 'done' ELSE status END,
+                    finished_at = CASE WHEN $4 THEN now() END, updated_at = now()
+                WHERE id = $1`,
+                [sendId, processed, grants.length, isDone]
+            );
+
+            const names = new Map(found.map((user) => [String(user.user_id), user.username]));
+
+            return {
+                isDone,
+                grants: grants.map((grant) => ({
+                    grantId: grant.grantId,
+                    username: names.get(String(grant.user_id))
+                }))
+            };
+        });
+    }
+
+    async retrySend(sendId) {
+        const rows = await this.db.query(
+            `UPDATE alt_art_sends SET status = 'running', error = NULL, updated_at = now()
+            WHERE id = $1 AND status = 'failed' RETURNING id`,
+            [sendId]
+        );
+        if (rows.length === 0) {
+            throw new AltArtError('Only a failed send can be retried');
+        }
+
+        return this.getSend(sendId);
+    }
+
+    getRunningSendIds() {
+        return this.db
+            .query("SELECT id::text AS id FROM alt_art_sends WHERE status = 'running' ORDER BY id")
+            .then((rows) => rows.map((row) => row.id));
+    }
+
+    async getSend(sendId) {
+        return (await this.getSends({ id: sendId }))[0];
+    }
+
+    // A grant redeemed before its email went counts in no email total. Sends are picked first, so
+    // emails are counted only for those shown.
+    getSends({ id, active = false, keep = [], limit = 50, offset = 0 } = {}) {
+        const [picked, where, params] = id
+            ? ['SELECT id FROM alt_art_sends WHERE id = $1', 'true', [id]]
+            : active
+              ? [
+                    `SELECT id FROM alt_art_sends WHERE status <> 'done' OR id = ANY($1::bigint[])
+                        OR finished_at > now() - interval '${EmailResumeDays} days'`,
+                    "(s.status <> 'done' OR em.waiting > 0 OR s.id = ANY($1::bigint[]))",
+                    [keep]
+                ]
+              : [
+                    'SELECT id FROM alt_art_sends ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2',
+                    'true',
+                    [limit, offset]
+                ];
+
+        return this.db.query(
+            `WITH picked AS (${picked})
+            SELECT s.id::text AS "_id", s.alt_art_id::text AS "altArtId", s.status, s.error,
+                cardinality(s.usernames) AS total, s.processed, s.sent, s.expires_at AS "expiresAt",
+                s.message, s.note,
+                cu.username AS "sentBy", s.created_at AS "createdAt", s.finished_at AS "finishedAt",
+                COALESCE(c.data->>'name', f.name) AS "cardName", COALESCE(e.name, a.occasion_text) AS "occasion",
+                a.public_id AS "publicId", a.card_code AS "cardCode",
+                COALESCE(c.data->>'type', 'faction') AS "cardType",
+                em.sent AS "emailsSent", em.failed AS "emailsFailed",
+                (em.sent + em.failed + em.waiting) AS "emailsTotal"
+            FROM picked
+                JOIN alt_art_sends s ON s.id = picked.id
+                JOIN alt_arts a ON a.id = s.alt_art_id
+                LEFT JOIN cards c ON c.code = a.card_code
+                ${FactionJoin} ON f.code = a.card_code
+                LEFT JOIN events e ON e.id = a.occasion_event_id
+                LEFT JOIN users cu ON cu.id = s.created_by
+                CROSS JOIN LATERAL (
+                    SELECT count(*) FILTER (WHERE g.email_sent_at IS NOT NULL)::int AS sent,
+                        count(*) FILTER (WHERE g.email_sent_at IS NULL AND g.email_failed_at IS NOT NULL
+                            AND g.status = 'pending')::int AS failed,
+                        count(*) FILTER (WHERE g.email_sent_at IS NULL AND g.email_failed_at IS NULL
+                            AND g.status = 'pending' AND u.verified AND u.email IS NOT NULL)::int AS waiting
+                    FROM alt_art_grants g JOIN users u ON u.id = g.user_id WHERE g.send_id = s.id
+                ) em
+            WHERE ${where}
+            ORDER BY s.created_at DESC, s.id DESC`,
+            params
+        );
+    }
+
+    async countSends() {
+        const rows = await this.db.query('SELECT count(*)::int AS total FROM alt_art_sends');
+
+        return rows[0].total;
+    }
+
+    // Only waiting grants to verified accounts are emailed
+    getGrantEmails(grantIds) {
+        return this.db.query(
+            `SELECT g.id::text AS "grantId", g.send_id::text AS "sendId", u.username, u.email,
+                g.expires_at AS "expiresAt", g.message, a.public_id AS "publicId", a.card_code AS "cardCode",
+                a.description, COALESCE(c.data->>'name', f.name) AS "cardName",
+                COALESCE(c.data->>'type', 'faction') AS "cardType", COALESCE(e.name, a.occasion_text) AS "occasion"
+            FROM alt_art_grants g
+                JOIN users u ON u.id = g.user_id
+                JOIN alt_arts a ON a.id = g.alt_art_id
+                LEFT JOIN cards c ON c.code = a.card_code
+                ${FactionJoin} ON f.code = a.card_code
+                LEFT JOIN events e ON e.id = a.occasion_event_id
+            WHERE g.id = ANY($1::bigint[]) AND g.status = 'pending' AND u.verified AND u.email IS NOT NULL
+                AND g.email_sent_at IS NULL
+            ORDER BY g.id`,
+            [grantIds]
+        );
+    }
+
+    async getUnsentEmailGrantIds() {
+        const rows = await this.db.query(
+            `SELECT g.id::text AS id FROM alt_art_grants g JOIN users u ON u.id = g.user_id
+            WHERE g.send_id IS NOT NULL AND g.status = 'pending' AND u.verified AND u.email IS NOT NULL
+                AND g.email_sent_at IS NULL AND g.email_failed_at IS NULL
+                AND g.sent_at > now() - interval '${EmailResumeDays} days'
+            ORDER BY g.id`
+        );
+
+        return rows.map((row) => row.id);
+    }
+
+    async retrySendEmails(sendId) {
+        const rows = await this.db.query(
+            `UPDATE alt_art_grants SET email_failed_at = NULL
+            WHERE send_id = $1 AND email_failed_at IS NOT NULL AND status = 'pending'
+            RETURNING id::text AS id`,
+            [sendId]
+        );
+
+        return rows.map((row) => row.id);
+    }
+
+    markEmailFailed(grantId) {
+        return this.db.query('UPDATE alt_art_grants SET email_failed_at = now() WHERE id = $1', [
+            grantId
+        ]);
+    }
+
+    async generateCodes(artId, count, { expiresAt, note, message, lockedUsername } = {}, actorId) {
         if (!Number.isInteger(count) || count < 1 || count > MaxCodesPerRequest) {
             throw new AltArtError(
                 `Codes are generated between 1 and ${MaxCodesPerRequest} at a time`
@@ -389,7 +660,7 @@ class AltArtService extends EventEmitter {
             throw new AltArtError('A code locked to an account is generated one at a time');
         }
 
-        return this.db.transaction(async (tx) => {
+        const codes = await this.db.transaction(async (tx) => {
             const art = await this.lockSendableArt(artId, tx);
             let lockedUserId = null;
 
@@ -403,7 +674,7 @@ class AltArtService extends EventEmitter {
                     throw new AltArtError(`${lockedUsername} already has this art`);
                 }
 
-                lockedUserId = recipients.found[0].userId;
+                lockedUserId = [...recipients.found, ...recipients.unverified][0].userId;
             }
 
             const codes = [];
@@ -411,8 +682,8 @@ class AltArtService extends EventEmitter {
                 const code = generateCode();
                 await tx.query(
                     `INSERT INTO alt_art_grants (alt_art_id, card_code, user_id, code_hash, code_hint, sent_by,
-                        expires_at, note, updated_by)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $6)`,
+                        expires_at, note, message, updated_by)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6)`,
                     [
                         artId,
                         art.card_code,
@@ -421,7 +692,8 @@ class AltArtService extends EventEmitter {
                         codeHint(code),
                         actorId,
                         expiresAt || null,
-                        note || null
+                        note || null,
+                        message || null
                     ]
                 );
                 codes.push(formatCode(code));
@@ -429,6 +701,10 @@ class AltArtService extends EventEmitter {
 
             return codes;
         });
+
+        this.emit('altArtGrantsChanged');
+
+        return codes;
     }
 
     async lockSendableArt(artId, tx) {
@@ -449,9 +725,10 @@ class AltArtService extends EventEmitter {
     }
 
     markEmailSent(grantId) {
-        return this.db.query('UPDATE alt_art_grants SET email_sent_at = now() WHERE id = $1', [
-            grantId
-        ]);
+        return this.db.query(
+            'UPDATE alt_art_grants SET email_sent_at = now(), email_failed_at = NULL WHERE id = $1',
+            [grantId]
+        );
     }
 
     // Tracking
@@ -543,6 +820,8 @@ class AltArtService extends EventEmitter {
             this.emit('altArtsChanged', [grant.username]);
         }
 
+        this.emit('altArtGrantsChanged');
+
         return grant;
     }
 
@@ -557,6 +836,8 @@ class AltArtService extends EventEmitter {
         if (rows.length === 0) {
             throw new AltArtError('Only unused codes can be deleted');
         }
+
+        this.emit('altArtGrantsChanged');
     }
 
     async expirePendingGrants(now = new Date()) {
@@ -565,6 +846,9 @@ class AltArtService extends EventEmitter {
             WHERE status = 'pending' AND expires_at <= $1 RETURNING id`,
             [now]
         );
+        if (rows.length > 0) {
+            this.emit('altArtGrantsChanged');
+        }
 
         return rows.length;
     }
@@ -611,8 +895,8 @@ class AltArtService extends EventEmitter {
         return this.redeem(userId, 'g.code_hash = $1', [hashCode(this.codeSecret, code)]);
     }
 
-    redeem(userId, where, params) {
-        return this.db.transaction(async (tx) => {
+    async redeem(userId, where, params) {
+        const result = await this.db.transaction(async (tx) => {
             const grant = (
                 await tx.query(
                     `SELECT g.id, g.alt_art_id, g.card_code, g.user_id::text AS user_id, g.status, g.expires_at,
@@ -671,6 +955,12 @@ class AltArtService extends EventEmitter {
                 )[0]
             };
         });
+
+        if (result.success) {
+            this.emit('altArtGrantsChanged');
+        }
+
+        return result;
     }
 
     checkRedeemable(grant, userId) {

@@ -32,6 +32,7 @@ export const ArtDetails = ({ art, className }) => (
         {art.occasion && <p className='text-gold'>{art.occasion}</p>}
         {art.description && <p className='mt-1 text-ink-dim'>{art.description}</p>}
         {art.artist && <p className='mt-1 text-ink-faint'>Art by {art.artist}</p>}
+        {art.message && <p className='mt-3 whitespace-pre-line text-ink italic'>“{art.message}”</p>}
         {art.expiresAt && (
             <p className='mt-2 text-ink-faint'>Redeem by {formatDay(art.expiresAt)}</p>
         )}

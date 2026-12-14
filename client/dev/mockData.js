@@ -261,6 +261,11 @@ export const isMockMode = (mode = '1') =>
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('mock') === mode;
 
+export const isDevMock = () => import.meta.env.DEV && isMockMode();
+
+export const mockSearch = (search = '') =>
+    isDevMock() ? `${search ? `${search}&` : '?'}mock=1` : search;
+
 const placeholderArt = (title, hue, isLandscape) => {
     const [width, height] = isLandscape ? [419, 304] : [304, 419];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 38%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360} 60% 16%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><rect x="10" y="10" width="${width - 20}" height="${height - 20}" fill="none" stroke="#e8c872" stroke-width="3" opacity=".6"/><text x="50%" y="46%" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#f3e6bf">${title}</text><text x="50%" y="56%" text-anchor="middle" font-family="Georgia,serif" font-size="14" fill="#f3e6bf" opacity=".7">placeholder art</text></svg>`;
@@ -371,3 +376,108 @@ export const createMockAltArtCollection = () => ({
         mockArt('pending-2', MockCards.elite, 70, 'Winter Tour 2026', { status: 'pending' })
     ]
 });
+
+const mockSendableArt = {
+    ...mockArt('launch', MockCards.stark, 230, 'Alt Arts launch, 2026', {
+        status: 'active',
+        description: 'A thank-you to every player'
+    }),
+    _id: 'mock-launch'
+};
+
+export const createMockSendableArts = () => [mockSendableArt];
+
+export const createMockAccounts = (count) =>
+    Array.from({ length: count }, (_, index) => ({
+        userId: String(index + 1),
+        username: `player${String(index + 1).padStart(4, '0')}`,
+        verified: true
+    }));
+
+const MockSendBatchSize = 250;
+
+const mockSend = (id, overrides) => ({
+    _id: id,
+    altArtId: mockSendableArt._id,
+    cardName: mockSendableArt.cardName,
+    occasion: mockSendableArt.occasion,
+    status: 'running',
+    error: null,
+    total: 0,
+    processed: 0,
+    sent: 0,
+    emailsTotal: 0,
+    emailsSent: 0,
+    emailsFailed: 0,
+    sentBy: 'designreview',
+    createdAt: new Date().toISOString(),
+    finishedAt: null,
+    ...overrides
+});
+
+export const createMockSends = () => [
+    mockSend('mock-send-running', { total: 3214, processed: 750, sent: 750 }),
+    mockSend('mock-send-failed', {
+        status: 'failed',
+        total: 1200,
+        processed: 500,
+        sent: 500,
+        emailsTotal: 485,
+        emailsSent: 470,
+        emailsFailed: 15,
+        createdAt: '2026-12-13T09:12:00.000Z'
+    }),
+    mockSend('mock-send-done', {
+        status: 'done',
+        total: 48,
+        processed: 48,
+        sent: 48,
+        emailsTotal: 45,
+        emailsSent: 45,
+        createdAt: '2026-12-12T18:40:00.000Z',
+        finishedAt: '2026-12-12T18:40:03.000Z'
+    })
+];
+
+export const advanceMockSend = (send, seconds) => {
+    if (send.status === 'failed') {
+        return send;
+    }
+
+    const next = { ...send };
+    if (next.processed < next.total) {
+        const batch = Math.min(MockSendBatchSize, next.total - next.processed);
+        next.processed += batch;
+        next.sent += batch;
+        next.emailsTotal += Math.round(batch * 0.97);
+        if (next.processed === next.total) {
+            next.status = 'done';
+            next.finishedAt = new Date().toISOString();
+        }
+    }
+
+    next.emailsSent = Math.min(
+        next.emailsTotal - next.emailsFailed,
+        next.emailsSent + 10 * seconds
+    );
+
+    return next;
+};
+
+export const createMockSend = (id, count, message) => mockSend(id, { total: count, message });
+
+export const createMockSendHistory = () => [
+    ...createMockSends(),
+    ...Array.from({ length: 22 }, (_, index) =>
+        mockSend(`mock-send-old-${index}`, {
+            status: 'done',
+            total: 10 + index * 7,
+            processed: 10 + index * 7,
+            sent: 10 + index * 7,
+            emailsTotal: 9 + index * 7,
+            emailsSent: 9 + index * 7,
+            createdAt: new Date(Date.UTC(2026, 10, 30 - index, 12)).toISOString(),
+            finishedAt: new Date(Date.UTC(2026, 10, 30 - index, 12, 1)).toISOString()
+        })
+    )
+];

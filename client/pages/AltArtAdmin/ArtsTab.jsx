@@ -291,8 +291,8 @@ const ArtsTab = ({ onEdit, onSend }) => {
             />
             <ConfirmDialog
                 isOpen={isActivateOpen}
-                title={activating && `Activate ${artLabel(activating)}?`}
-                message='Once active, it can be sent to players, and it can no longer be edited: the card, image, occasion, description and artist stay as they are now. If something needs changing later, retire it and create a new one.'
+                title='Activate Alt Art'
+                subtitle={activating && artLabel(activating)}
                 okLabel='Activate'
                 cancelLabel='Not yet'
                 onOpenChange={setIsActivateOpen}
@@ -301,7 +301,16 @@ const ArtsTab = ({ onEdit, onSend }) => {
                     changeStatus(activating, 'activate');
                     setIsActivateOpen(false);
                 }}
-            />
+            >
+                <p className='text-ink-dim'>
+                    Are you sure you want to activate this alt art? Once active:
+                </p>
+                <ul className='mt-2 flex list-disc flex-col gap-1 ps-5 text-ink-dim'>
+                    <li>It can be sent to players.</li>
+                    <li>It can no longer be edited or deleted.</li>
+                    <li>To change it later, retire it and create a new one.</li>
+                </ul>
+            </ConfirmDialog>
             <ConfirmDialog
                 isOpen={!!retiring}
                 isDestructive
