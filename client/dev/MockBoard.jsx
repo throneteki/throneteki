@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import classNames from 'classnames';
 import { Provider, useDispatch, useSelector } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, createNextState } from '@reduxjs/toolkit';
 import auth, { setUser } from '../redux/reducers/auth.js';
 import lobby, { receiveGameState } from '../redux/reducers/lobby';
 import game, {
@@ -26,6 +26,7 @@ import {
 } from '../Components/GameBoard/predictions';
 import flipMiddleware from '../redux/middleware/flip.js';
 import GameBoard from '../Components/GameBoard/GameBoard';
+import DeviceReport from './DeviceReport';
 import { useDragMove } from '../Components/GameBoard/useDragMove';
 import {
     addTimers,
@@ -139,7 +140,7 @@ const loadFixture = (store, state, spectate) => {
         })
     );
     store.dispatch(receiveGameState(state, viewerOf(spectate)));
-    store.dispatch(apiSlice.util.upsertQueryData('getCards', undefined, cardsOf(state)));
+    store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cardsOf(state)));
 };
 
 const cardsOf = (state) => {
@@ -331,6 +332,16 @@ const readOptions = () => {
         )
     };
 };
+const actionKindKey = 'mock-controls-actions';
+const readActionKind = () => {
+    try {
+        const kind = localStorage.getItem(actionKindKey);
+        return fixtureActions[kind] ? kind : Object.keys(fixtureActions)[0];
+    } catch {
+        return Object.keys(fixtureActions)[0];
+    }
+};
+
 const readLag = () => {
     const asked = queryValue('lag');
     return lags.some(([value]) => value === asked) ? asked : '0';
@@ -342,6 +353,15 @@ const readLag = () => {
 const MockBoard = () => {
     const [options, setOptions] = useState(readOptions);
     const [lag, setLag] = useState(readLag);
+    const [actionKind, setActionKind] = useState(readActionKind);
+    const chooseActionKind = (kind) => {
+        setActionKind(kind);
+        try {
+            localStorage.setItem(actionKindKey, kind);
+        } catch {
+            // It is then chosen for this visit only
+        }
+    };
     const [panel] = useState(() => queryValue('panel') !== '0');
     const [boardKey, setBoardKey] = useState(0);
     const state = useRef(null);
@@ -375,9 +395,11 @@ const MockBoard = () => {
         open(buildFixture(next), next.spectate);
     };
     const act = ({ apply, reopen }) => {
-        const next = structuredClone(state.current);
-        apply(next);
-        runTimers(next);
+        // Like the game's own updates, cards that do not change keep their objects
+        const next = createNextState(state.current, (draft) => {
+            apply(draft);
+            runTimers(draft);
+        });
         if (reopen) {
             open(next, options.spectate);
             return;
@@ -385,6 +407,18 @@ const MockBoard = () => {
         state.current = next;
         store.dispatch(receiveGameState(next, viewerOf(options.spectate)));
     };
+    const actRef = useRef(act);
+    actRef.current = act;
+    useEffect(() => {
+        window.mockBoard = {
+            state: () => structuredClone(state.current),
+            apply: (apply, reopen = false) => actRef.current({ apply, reopen }),
+            cards: (cards) => store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cards)),
+            settings: (settings) =>
+                store.dispatch(setUser({ ...store.getState().auth.user, settings }))
+        };
+        return () => delete window.mockBoard;
+    }, [store]);
     return (
         <Provider store={store}>
             <div key={boardKey} className='h-full'>
@@ -449,28 +483,39 @@ const MockBoard = () => {
                             ))}
                         </div>
                     </Section>
-                    {Object.entries(fixtureActions).map(([title, actions]) => (
-                        <Section key={title} title={title}>
-                            <div className='grid grid-cols-2 gap-1'>
-                                {Object.entries(actions)
-                                    .filter(([, entry]) => suits(entry, options.players))
-                                    .map(([name, action]) => (
-                                        <button
-                                            key={name}
-                                            type='button'
-                                            className={buttonClass}
-                                            data-action={name}
-                                            onClick={() => act(action)}
-                                        >
-                                            {action.label}
-                                        </button>
-                                    ))}
-                            </div>
-                        </Section>
-                    ))}
+                    <Section title='Actions'>
+                        <select
+                            aria-label='Kind of action'
+                            className={selectClass}
+                            value={actionKind}
+                            onChange={(event) => chooseActionKind(event.target.value)}
+                        >
+                            {Object.keys(fixtureActions).map((title) => (
+                                <option key={title} value={title}>
+                                    {title}
+                                </option>
+                            ))}
+                        </select>
+                        <div className='grid grid-cols-2 gap-1'>
+                            {Object.entries(fixtureActions[actionKind])
+                                .filter(([, entry]) => suits(entry, options.players))
+                                .map(([name, action]) => (
+                                    <button
+                                        key={name}
+                                        type='button'
+                                        className={buttonClass}
+                                        data-action={name}
+                                        onClick={() => act(action)}
+                                    >
+                                        {action.label}
+                                    </button>
+                                ))}
+                        </div>
+                    </Section>
                     <Section title='Lag and connection'>
                         <Segmented label='Lag' value={lag} options={lags} onChange={setLag} />
                         <ConnectionToggle />
+                        <DeviceReport />
                     </Section>
                 </ControlsPanel>
             )}

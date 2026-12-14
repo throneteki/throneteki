@@ -15,10 +15,12 @@ import { navigate } from './redux/reducers/navigation';
 
 import './index.css';
 import { keepPulsesInStep } from './pulseClock';
+import { keepZoomedRectsOnScreen } from './zoomRects';
 import { sentryDataCollection } from '../shared/sentryDataCollection.js';
 import ErrorMessage from './Components/Site/ErrorMessage';
 
 keepPulsesInStep();
+keepZoomedRectsOnScreen();
 
 $.validator.setDefaults({
     highlight: function (element) {

@@ -235,7 +235,7 @@ const timeOf = (message) => {
 const LogTime = ({ time }) => (
     <time
         dateTime={time?.iso}
-        className='shrink-0 pt-px text-xs leading-[1.2rem] whitespace-nowrap text-ink-faint tabular-nums'
+        className='shrink-0 pt-px text-xs leading-[--spacing(4.8)] whitespace-nowrap text-ink-faint tabular-nums'
     >
         {time?.text}
     </time>
@@ -265,7 +265,7 @@ const Message = memo(function Message({ message, username, compact, showTimes, a
             <div
                 {...row}
                 data-log-sender=''
-                className={classNames('flex gap-2 py-1 leading-[1.2rem]', {
+                className={classNames('flex gap-2 py-1 leading-[--spacing(4.8)]', {
                     '-mx-2 bg-white/[0.035] px-2': sender.name === username,
                     'opacity-60': message.pending,
                     'chat-arrive': arriving
@@ -288,7 +288,7 @@ const Message = memo(function Message({ message, username, compact, showTimes, a
         );
     }
 
-    const rowClass = classNames('wrap-break-word leading-[1.2rem] text-ink-dim', {
+    const rowClass = classNames('wrap-break-word leading-[--spacing(4.8)] text-ink-dim', {
         'opacity-60': message.pending,
         'chat-arrive': arriving
     });

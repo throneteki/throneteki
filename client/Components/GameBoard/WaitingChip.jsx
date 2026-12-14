@@ -10,7 +10,7 @@ const WaitingChip = ({ className }) => (
     <div
         role='status'
         className={classNames(
-            'flex items-center justify-center whitespace-nowrap text-[0.6875rem] leading-tight text-ink-faint',
+            'flex items-center justify-center whitespace-nowrap text-[--spacing(2.75)] leading-tight text-ink-faint',
             className
         )}
     >

@@ -17,13 +17,37 @@ const boardSteps = Object.fromEntries(
     ])
 );
 
-export default plugin(function ({ addUtilities, matchUtilities }) {
+const rootPx = (rem) => `calc(var(--root-px) * ${rem})`;
+
+// WebKit before iOS 26 scales px lengths inside a zoomed element but not rem ones, so the zoomed parts of the board
+// take the theme's lengths from --root-px, the root font size as a px length.
+const zoomedSteps = Object.fromEntries(
+    Object.entries(boardSteps).map(([name, value]) => [name, rootPx(parseFloat(value))])
+);
+const radii = { xs: 0.125, sm: 0.25, md: 0.375, lg: 0.5, xl: 0.75, '2xl': 1, '3xl': 1.5, '4xl': 2 };
+const zoomedLengths = {
+    ...zoomedSteps,
+    '--spacing': rootPx(0.25),
+    '--radius': rootPx(0.5),
+    ...Object.fromEntries(
+        Object.entries(radii).map(([size, rem]) => [`--radius-${size}`, rootPx(rem)])
+    )
+};
+
+export default plugin(function ({ addBase, addUtilities, matchUtilities }) {
+    addBase({
+        '@property --root-px': { syntax: "'<length>'", inherits: 'true', 'initial-value': '16px' },
+        // 1em, as WebKit resolves 1rem here against the initial 16px rather than the root's own size
+        html: { '--root-px': '1em' }
+    });
     addUtilities({
         '.hud-zoom': {
-            ...boardSteps,
+            ...zoomedLengths,
             zoom: 'var(--ui-scale, 1)',
             '--font-scale': '1',
-            'font-size': '1rem'
+            'font-size': rootPx(1),
+            // The body's line height (--text-base--line-height), which engines otherwise inherit differently across the zoom
+            'line-height': rootPx(1.45)
         },
         '.hud-text': {
             ...boardSteps,
