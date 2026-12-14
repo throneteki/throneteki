@@ -114,10 +114,14 @@ themselves. Players can't upload art, and an art can never move to another accou
 | 2026-12-14 | Up to 20,000 accounts a send. Bulk add has All verified accounts: every verified, enabled account without the art, added to the list for review. Lists over 50 accounts get a search, filters and a page of 100 rows.                                                                                                           |
 | 2026-12-14 | Emails go through one queue at 10 a second for every send. Failed emails are recorded (`email_failed_at`) and can be retried.                                                                                                                                                                                                   |
 | 2026-12-14 | An optional message to players (500 characters), for sends and codes, saved on each grant. Shown in the redeem pop-up and in the email. The note is now the Admin note.                                                                                                                                                         |
-| 2026-12-14 | Send has a Preview: the pop-up as players see it, and the email from the server, in two tabs.                                                                                                                                                                                                                                   |
+| 2026-12-14 | ~~Send has a Preview: the pop-up as players see it, and the email from the server, in two tabs.~~ Replaced: only Preview Receiving, below.                                                                                                                                                                                      |
 | 2026-12-14 | Players online wait a random 0–20 seconds before reloading after a send, so a large send doesn't bring every page to the server at once.                                                                                                                                                                                        |
 | 2026-12-14 | These changes are a new migration (`1797205177669_alt-art-sends.sql`), not an edit of the first: the maintainers prefer more migrations to edited ones.                                                                                                                                                                         |
 | 2026-12-14 | `/admin/alt-arts?mock=1` in development opens Send with a mock art, 3,214 mock accounts for All verified accounts, and mock sends that progress on their own.                                                                                                                                                                   |
+| 2026-12-14 | No email preview. Send has Preview Receiving: the real redeem pop-up, where Later and Redeem both just close it.                                                                                                                                                                                                                |
+| 2026-12-14 | The email subject is "You have received an alternate art card", without the card name.                                                                                                                                                                                                                                          |
+| 2026-12-14 | Filter chips start with none chosen, which shows everything. The first chip pressed filters to that one alone; turning the last off shows everything again.                                                                                                                                                                     |
+| 2026-12-14 | The Arts, Send and Tracking tabs set `?tab=` in the address, so a reload keeps the tab.                                                                                                                                                                                                                                         |
 
 ## Terms
 
@@ -353,7 +357,6 @@ reply `{ success, data | message }`. "manage" is `canManageAltArts`.
 | `POST /api/alt-arts/:id/grants/preview`            | manage + `canManageUsers` | Sort usernames into found, not found, already has it        |
 | `POST /api/alt-arts/:id/grants`                    | manage + `canManageUsers` | Start a send: usernames, expiry, admin note, message        |
 | `GET /api/alt-arts/:id/recipients/eligible`        | manage + `canManageUsers` | Every verified, enabled account without the art             |
-| `POST /api/alt-arts/:id/email-preview`             | manage                    | The email for a message and expiry, rendered for the admin  |
 | `GET /api/alt-art-sends`                           | manage                    | `?active=1&keep=` sends worth watching, or a page of all    |
 | `POST /api/alt-art-sends/:id/retry`                | manage + `canManageUsers` | Carry on with a failed send                                 |
 | `POST /api/alt-art-sends/:id/retry-emails`         | manage + `canManageUsers` | Queue a send's failed emails again                          |
@@ -521,9 +524,8 @@ its own input.
         - Send to N accounts asks first ("Once started, the send cannot be stopped"), then starts a
           send on the server.
     - **Message to players** (optional, 500 characters), Expires and Admin note, for both methods.
-    - **Preview pop-up** opens the real redeem pop-up with the art, message and expiry; Redeem
-      moves it on to its next step without saving anything. **Preview email** (accounts only) shows
-      the email from the server.
+    - **Preview Receiving** opens the real redeem pop-up with the art, message and expiry; Later
+      and Redeem both close it, and nothing is saved.
     - After Send to accounts starts a send, the page moves to Tracking, filtered to that art.
     - **Codes:**
         - Fields: How many, Expires, and Lock to username (only when How many is 1).

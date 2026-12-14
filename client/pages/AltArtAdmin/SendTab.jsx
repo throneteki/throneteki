@@ -18,7 +18,6 @@ import { MaxMessageLength, MaxNoteLength } from '../../../shared/altArts';
 import CardHoverable from '../../Components/Images/CardHoverable';
 import RedeemDialog, { ArtCard, ArtDetails } from '../../Components/AltArts/RedeemDialog';
 import AccountList from './AccountList';
-import EmailPreviewDialog from './EmailPreviewDialog';
 import SearchPickerField from './SearchPickerField';
 import { useSendSources } from './useSendSources';
 
@@ -88,7 +87,7 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
     const [count, setCount] = useState('1');
     const [lockedUsername, setLockedUsername] = useState('');
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-    const [previewing, setPreviewing] = useState();
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
     const art = sendable.find((item) => item._id === artId);
     const codeCount = Number(count);
@@ -144,7 +143,6 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
     };
 
     const today = new Date().toISOString().slice(0, 10);
-    // Redeeming in the preview only moves the pop-up on; nothing is saved
     const previewArt = preview && {
         ...preview,
         _id: 'preview',
@@ -158,7 +156,7 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
             <div className='grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,42rem)_auto]'>
                 <div className='flex min-w-0 flex-col gap-5'>
                     <SearchPickerField
-                        label='Art (only active arts can be sent)'
+                        label='Active Arts'
                         placeholder='Search cards and occasions'
                         items={artItems}
                         selectedKey={art ? artId : null}
@@ -254,19 +252,10 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
                         <Button
                             variant='tertiary'
                             isDisabled={!art || !preview}
-                            onPress={() => setPreviewing('popup')}
+                            onPress={() => setIsPreviewOpen(true)}
                         >
-                            Preview pop-up
+                            Preview Receiving
                         </Button>
-                        {method === 'accounts' && (
-                            <Button
-                                variant='tertiary'
-                                isDisabled={!art || !preview}
-                                onPress={() => setPreviewing('email')}
-                            >
-                                Preview email
-                            </Button>
-                        )}
                         {method === 'accounts' ? (
                             <PendingButton
                                 variant='primary'
@@ -319,22 +308,14 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
             </ConfirmDialog>
             {preview && (
                 <RedeemDialog
-                    isOpen={previewing === 'popup'}
+                    isOpen={isPreviewOpen}
                     mode='pending'
                     pending={[previewArt]}
-                    redeemGrant={async () => ({ ...previewArt, inUse: true })}
-                    setArtInUse={async () => {}}
-                    onLater={() => setPreviewing(undefined)}
-                    onClose={() => setPreviewing(undefined)}
+                    isPreview
+                    onLater={() => setIsPreviewOpen(false)}
+                    onClose={() => setIsPreviewOpen(false)}
                 />
             )}
-            <EmailPreviewDialog
-                isOpen={previewing === 'email'}
-                onClose={() => setPreviewing(undefined)}
-                loadEmail={() =>
-                    sources.loadEmail({ message: options.message, expiresAt: options.expiresAt })
-                }
-            />
         </div>
     );
 };

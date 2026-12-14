@@ -19,6 +19,7 @@ const SearchPickerField = ({
     );
     const [inputValue, setInputValue] = useState(selected?.label ?? '');
     const isBrowsing = !selected || inputValue !== selected.label;
+    const canOpen = items.length <= MatchLimit || (isBrowsing && inputValue.trim().length >= 2);
 
     const matches = useMemo(() => {
         const found = matchItems(items, isBrowsing ? inputValue : '');
@@ -50,6 +51,11 @@ const SearchPickerField = ({
             <Label className='text-sm text-ink-dim'>{label}</Label>
             <ComboBox.InputGroup>
                 <Input placeholder={placeholder} />
+                {/* Kept mounted: adding it while typing remounts the input, which loses focus */}
+                <ComboBox.Trigger
+                    isDisabled={!canOpen}
+                    className={canOpen ? undefined : 'invisible'}
+                />
             </ComboBox.InputGroup>
             {items.length > MatchLimit && (
                 <Description className='text-sm text-ink-faint'>

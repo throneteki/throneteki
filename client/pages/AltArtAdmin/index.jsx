@@ -7,15 +7,15 @@ import ArtsTab from './ArtsTab';
 import CodesDialog from './CodesDialog';
 import SendTab from './SendTab';
 import TrackingTab from './TrackingTab';
-import { navigate } from '../../redux/reducers/navigation';
-import { createMockSendableArts, isDevMock } from '../../dev/mockData';
+import { navigate, setUrl } from '../../redux/reducers/navigation';
+import { createMockSendableArts, isDevMock, mockSearch } from '../../dev/mockData';
 
 const TabIds = ['arts', 'send', 'tracking'];
 
 const AltArtAdmin = ({ initialTab }) => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
     const [isMock] = useState(isDevMock);
-    const [tab, setTab] = useState(
+    const [tab, setTabState] = useState(
         TabIds.includes(initialTab) ? initialTab : isMock ? 'send' : 'arts'
     );
     const [sendArtId, setSendArtId] = useState(isMock ? createMockSendableArts()[0]._id : null);
@@ -25,6 +25,10 @@ const AltArtAdmin = ({ initialTab }) => {
     const [isCodesOpen, setIsCodesOpen] = useState(false);
 
     const dispatch = useDispatch();
+    const setTab = (id) => {
+        setTabState(id);
+        dispatch(setUrl(`/admin/alt-arts${mockSearch(`?tab=${id}`)}`));
+    };
     const openEditor = (art) =>
         dispatch(navigate(art ? `/admin/alt-arts/${art._id}` : '/admin/alt-arts/add'));
 

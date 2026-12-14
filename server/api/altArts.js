@@ -492,33 +492,6 @@ export const init = function (server) {
         })
     );
 
-    server.post(
-        '/api/alt-arts/:id/email-preview',
-        authenticate,
-        requireManager,
-        requireId,
-        wrapAsync(async (req, res) => {
-            const { options, error } = readSendOptions(req.body);
-            if (error) {
-                return res.status(400).send({ success: false, message: error });
-            }
-
-            const art = await altArtService.getArt(req.params.id);
-            if (!art) {
-                return res.status(404).send({ success: false, message: 'That art does not exist' });
-            }
-
-            const { subject, html } = altArtEmailService.render({
-                username: req.user.username,
-                art,
-                expiresAt: options.expiresAt,
-                message: options.message
-            });
-
-            res.send({ success: true, data: { subject, html } });
-        })
-    );
-
     server.get(
         '/api/alt-art-sends',
         authenticate,

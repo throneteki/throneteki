@@ -40,7 +40,7 @@ const Frame = forwardRef(function Frame(
                 {children}
             </div>
             {footer && (
-                <div className='sticky bottom-1.75 z-10 mx-2.5 border-t border-gold-line bg-panel px-3 pb-2.75 pt-3 sm:mx-3.5 sm:px-4.5 sm:pb-3.25 sm:pt-3.5'>
+                <div className='sticky bottom-1.75 z-10 mx-2.5 mb-1.75 border-t border-gold-line bg-panel px-3 pb-2.75 pt-3 sm:mx-3.5 sm:px-4.5 sm:pb-3.25 sm:pt-3.5'>
                     {footer}
                 </div>
             )}

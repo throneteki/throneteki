@@ -23,7 +23,7 @@ describe('alt art emails', function () {
             expiresAt: new Date('2026-12-31T23:59:59Z')
         });
 
-        expect(email.subject).toBe("You've received an alternate art for Jon Snow");
+        expect(email.subject).toBe('You have received an alternate art card');
         expect(email.text).toContain('https://theironthrone.net/alt-arts');
         expect(email.text).toContain('until 31 December 2026');
         expect(email.html).toContain('https://theironthrone.net/img/cards/alts/abc123-small.png');

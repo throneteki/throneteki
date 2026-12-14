@@ -6,7 +6,6 @@ import {
     useGetAltArtOptionsQuery,
     useGetAltArtQuery,
     useLazyGetEligibleAltArtRecipientsQuery,
-    usePreviewAltArtEmailMutation,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation
 } from '../../redux/middleware/api';
@@ -24,7 +23,6 @@ const useServerSources = (artId, skip) => {
     const [loadEligible] = useLazyGetEligibleAltArtRecipientsQuery();
     const [send, { isLoading: isSending }] = useSendAltArtMutation();
     const [generate, { isLoading: isGenerating }] = useGenerateAltArtCodesMutation();
-    const [previewEmail] = usePreviewAltArtEmailMutation();
 
     return {
         sendable,
@@ -35,8 +33,7 @@ const useServerSources = (artId, skip) => {
         lookup: (usernames) => lookup({ id: artId, usernames }).unwrap(),
         loadEligible: () => loadEligible(artId).unwrap(),
         send: (body) => send({ id: artId, ...body }).unwrap(),
-        generate: (body) => generate({ id: artId, ...body }).unwrap(),
-        loadEmail: (body) => previewEmail({ id: artId, ...body }).unwrap()
+        generate: (body) => generate({ id: artId, ...body }).unwrap()
     };
 };
 
@@ -81,13 +78,6 @@ const useMockSources = (artId) => {
                     { length: count },
                     (_, index) => `MOCK0-CODE0-${String(index).padStart(5, '0')}-AAAAA`
                 )
-            };
-        },
-        loadEmail: async ({ message }) => {
-            await delay(300);
-            return {
-                subject: `You've received an alternate art for ${preview?.cardName}`,
-                html: `<body style="font-family:Georgia,serif;padding:24px"><p>Mock email: the real one is drawn by the server.</p><p>${preview?.cardName} · ${preview?.occasion}</p>${message ? `<blockquote>${message.replace(/</g, '&lt;')}</blockquote>` : ''}</body>`
             };
         }
     };

@@ -451,7 +451,7 @@ const ArtForm = ({ art, onDone }) => {
                         )}
                         <TextAreaField
                             label='Description'
-                            description='Optional. A line under the occasion, such as the story behind the art.'
+                            description='Optional. Tells apart arts from the same occasion, such as the placing they were awarded for (1st place, Top 8).'
                             rows={2}
                             maxLength={140}
                             value={fields.description}

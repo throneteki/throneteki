@@ -17,19 +17,17 @@ const FilterChip = ({ label, isOn, onToggle }) => (
     </button>
 );
 
-// An empty value means no filter, so every chip shows as on. The last chip on can't be turned off.
+// An empty value means no filter, so every chip shows as on; the first chip pressed then filters to
+// that one alone, and turning the last one off clears the filter.
 export const FilterChipGroup = ({ label, options, value, onChange }) => {
-    const all = options.map((option) => option.value);
-    const shown = value.length > 0 ? value : all;
+    const shown = value.length > 0 ? value : options.map((option) => option.value);
 
     const toggle = (optionValue) => {
-        const next = shown.includes(optionValue)
-            ? shown.filter((item) => item !== optionValue)
-            : [...shown, optionValue];
+        const next = value.includes(optionValue)
+            ? value.filter((item) => item !== optionValue)
+            : [...value, optionValue];
 
-        if (next.length > 0) {
-            onChange(next.length === all.length ? [] : next);
-        }
+        onChange(next.length === options.length ? [] : next);
     };
 
     return (

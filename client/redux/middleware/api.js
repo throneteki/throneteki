@@ -525,13 +525,6 @@ export const apiSlice = createApi({
             query: (id) => ({ url: `/alt-art-sends/${id}/retry-emails`, method: 'POST' }),
             invalidatesTags: [TagTypes.AltArtSend]
         }),
-        previewAltArtEmail: builder.mutation({
-            query: ({ id, ...body }) => ({
-                url: `/alt-arts/${id}/email-preview`,
-                method: 'POST',
-                body
-            })
-        }),
         generateAltArtCodes: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/alt-arts/${id}/codes`, method: 'POST', body }),
             invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
@@ -856,7 +849,6 @@ export const {
     useGetAltArtSendsQuery,
     useRetryAltArtSendMutation,
     useRetryAltArtSendEmailsMutation,
-    usePreviewAltArtEmailMutation,
     useGenerateAltArtCodesMutation,
     useGetAltArtGrantsQuery,
     useGetAltArtGrantTotalsQuery,

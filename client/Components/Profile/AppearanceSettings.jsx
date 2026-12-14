@@ -129,7 +129,7 @@ const AppearanceSettings = ({ user, formProps }) => {
             <Group title='Cards'>
                 <SettingSwitch
                     label='Show alternate art cards'
-                    hint="Yours and other players'. When off, you see the original artwork."
+                    hint='Shows the alternate art chosen by each player, including you. When off, every card shows its original art.'
                     isSelected={values.showAltArts}
                     onValueChange={(value) => setFieldValue('showAltArts', value)}
                 />

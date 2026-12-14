@@ -428,14 +428,10 @@ describe('alt art send routes', function () {
             startSend: vi.fn(),
             retrySend: vi.fn(async () => ({ ...send, status: 'running' })),
             retrySendEmails: vi.fn(async () => ['3', '5']),
-            getArt: vi.fn(async () => ({ _id: '1', cardName: 'Jon Snow' })),
             getSends: vi.fn(async () => [send]),
             countSends: vi.fn(async () => 31)
         });
-        Object.assign(emailService, {
-            enqueue: vi.fn(),
-            render: vi.fn(() => ({ subject: 'Subject', html: '<p>Email</p>', text: 'Email' }))
-        });
+        Object.assign(emailService, { enqueue: vi.fn() });
         ({ httpServer, baseUrl } = await startServer());
     });
 
@@ -503,19 +499,5 @@ describe('alt art send routes', function () {
 
         expect((await response.json()).data).toEqual({ retried: 2 });
         expect(emailService.enqueue).toHaveBeenCalledWith(['3', '5']);
-    });
-
-    it('previews the email for the admin, with the message', async function () {
-        const response = await postAs(
-            baseUrl,
-            '/api/alt-arts/1/email-preview',
-            { message: 'Welcome' },
-            sender
-        );
-
-        expect((await response.json()).data).toEqual({ subject: 'Subject', html: '<p>Email</p>' });
-        expect(emailService.render).toHaveBeenCalledWith(
-            expect.objectContaining({ username: 'herald', message: 'Welcome' })
-        );
     });
 });

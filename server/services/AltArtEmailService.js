@@ -17,7 +17,7 @@ export function renderAltArtEmail({ appName, publicUrl, username, art, expiresAt
     const cardName = art.cardName || art.cardCode;
     const expiry = expiresAt ? moment.utc(expiresAt).format('D MMMM YYYY') : undefined;
 
-    const subject = `You've received an alternate art for ${cardName}`;
+    const subject = 'You have received an alternate art card';
 
     const text =
         `Hi ${username},\n\n` +
@@ -101,17 +101,6 @@ class AltArtEmailService {
         return (this.configService.getValue('origin') || '').replace(/\/+$/, '');
     }
 
-    render({ username, art, expiresAt, message }) {
-        return renderAltArtEmail({
-            appName: this.appName,
-            publicUrl: this.publicUrl,
-            username,
-            art,
-            expiresAt,
-            message
-        });
-    }
-
     enqueue(grantIds) {
         this.queue.push(...grantIds);
         if (!this.isWorking) {
@@ -141,7 +130,9 @@ class AltArtEmailService {
 
     // Emails are a courtesy: the grant stands, and shows in Alt Arts, whether or not one is sent
     async sendGrantEmail(grant) {
-        const { subject, text, html } = this.render({
+        const { subject, text, html } = renderAltArtEmail({
+            appName: this.appName,
+            publicUrl: this.publicUrl,
             username: grant.username,
             art: grant,
             expiresAt: grant.expiresAt,

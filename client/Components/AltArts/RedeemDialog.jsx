@@ -40,7 +40,7 @@ export const ArtDetails = ({ art, className }) => (
 );
 
 // mode 'pending' walks through waiting arts one at a time; mode 'code' asks for a code. The mock
-// page passes redeemGrant and setArtInUse to work without a server.
+// page passes redeemGrant and setArtInUse to work without a server; isPreview redeems nothing.
 const RedeemDialog = ({
     mode,
     isOpen,
@@ -49,6 +49,7 @@ const RedeemDialog = ({
     username,
     redeemGrant: redeemGrantOverride,
     setArtInUse,
+    isPreview,
     onLater,
     onClose
 }) => {
@@ -105,6 +106,11 @@ const RedeemDialog = ({
     };
 
     const onRedeemGrant = async () => {
+        if (isPreview) {
+            onClose();
+            return;
+        }
+
         try {
             setRedeemed(
                 redeemGrantOverride
