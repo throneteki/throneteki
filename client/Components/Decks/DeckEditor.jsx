@@ -50,6 +50,11 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
     const [typeFilter, setTypeFilter] = useState(
         Constants.CardTypes.map(({ value }) => value).filter((value) => value !== 'title')
     );
+    // A new object here makes the table reapply its filters and go back to the first page
+    const columnFilters = useMemo(
+        () => ({ type: typeFilter, faction: factionFilter }),
+        [typeFilter, factionFilter]
+    );
     const [deckCards, setDeckCards] = useState(
         (deck.agenda ? [{ card: deck.agenda, count: 1 }] : [])
             .concat(deck.drawCards || [])
@@ -59,7 +64,6 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
     const [deckName, setDeckName] = useState(deck.name);
     const [faction, setFaction] = useState(deck.faction?.value);
     const [showImportModal, setShowImportModal] = useState(false);
-    const [pageNumber, setPageNumber] = useState(0);
 
     const [gameFormat, setGameFormat] = useState(deck.format ?? 'joust');
     const [gameVariant, setGameVariant] = useState(null);
@@ -510,10 +514,7 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
                                         isLoading: false,
                                         isError: false
                                     })}
-                                    defaultColumnFilters={{
-                                        type: typeFilter,
-                                        faction: factionFilter
-                                    }}
+                                    defaultColumnFilters={columnFilters}
                                     defaultSort={[
                                         {
                                             id: 'type',
@@ -522,8 +523,6 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
                                     ]}
                                     disableSelection
                                     columns={columns}
-                                    startPageNumber={pageNumber}
-                                    onPageChanged={(page) => setPageNumber(page)}
                                 />
                             </div>
                         </>
