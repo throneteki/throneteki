@@ -416,7 +416,13 @@ function ReactTable({
                             )}
                         >
                             {table.getRowModel().rows.map((row) => (
-                                <Table.Row key={row.id} id={row.id}>
+                                <Table.Row
+                                    key={row.id}
+                                    id={row.id}
+                                    className={classNames({
+                                        'cursor-pointer': !disableSelection || onRowClick
+                                    })}
+                                >
                                     {!disableSelection && (
                                         <Table.Cell className='pe-0'>
                                             {selectionCheckbox('Select row')}

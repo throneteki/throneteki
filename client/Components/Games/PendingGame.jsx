@@ -30,6 +30,7 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const dispatch = useDispatch();
     const [showDecksModal, setShowDecksModal] = useState(false);
     const [confirmingDeck, setConfirmingDeck] = useState();
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
     const { connecting, host } = useSelector((state) => state.game);
     const lobby = useSelector((state) => state.lobby);
@@ -226,6 +227,7 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                 onDeckSelected={(deck) => {
                     if (currentGame.event?.lockDecks) {
                         setConfirmingDeck(deck);
+                        setIsConfirmOpen(true);
                     } else {
                         setShowDecksModal(false);
                         dispatch(sendSelectDeckMessage(deck._id));
@@ -234,18 +236,18 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                 game={currentGame}
             />
             <Dialog
-                isOpen={!!confirmingDeck}
-                onOpenChange={(open) => !open && setConfirmingDeck(undefined)}
+                isOpen={isConfirmOpen}
+                onOpenChange={setIsConfirmOpen}
                 title='Lock in this deck?'
                 footer={
                     <div className='flex justify-end gap-2'>
-                        <Button onPress={() => setConfirmingDeck(undefined)} variant='tertiary'>
+                        <Button onPress={() => setIsConfirmOpen(false)} variant='tertiary'>
                             Back
                         </Button>
                         <Button
                             onPress={() => {
                                 dispatch(sendSelectDeckMessage(confirmingDeck._id));
-                                setConfirmingDeck(undefined);
+                                setIsConfirmOpen(false);
                                 setShowDecksModal(false);
                             }}
                             variant='primary'

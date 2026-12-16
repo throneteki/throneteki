@@ -105,6 +105,7 @@ const ProblemReportsAdmin = () => {
     const [selectedId, setSelectedId] = useState(null);
     const [checked, setChecked] = useState(new Map());
     const [reportsToDelete, setReportsToDelete] = useState([]);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const debouncedSearch = useDebounced(search.trim(), 300);
     const page = pageState.search === debouncedSearch ? pageState.page : 1;
     const setPage = useCallback(
@@ -204,7 +205,7 @@ const ProblemReportsAdmin = () => {
                 }
                 return next;
             });
-            setReportsToDelete([]);
+            setIsDeleteOpen(false);
         }
     }, [deleteProblemReports, reportsToDelete, selectedId]);
 
@@ -226,7 +227,10 @@ const ProblemReportsAdmin = () => {
             <ProblemReportDetails
                 report={report}
                 onDownload={onDownload}
-                onDelete={() => setReportsToDelete([report])}
+                onDelete={() => {
+                    setReportsToDelete([report]);
+                    setIsDeleteOpen(true);
+                }}
             />
         );
     }
@@ -289,7 +293,10 @@ const ProblemReportsAdmin = () => {
                                 variant='ghost'
                                 className='text-danger'
                                 isPending={isDeleting}
-                                onPress={() => setReportsToDelete([...checked.values()])}
+                                onPress={() => {
+                                    setReportsToDelete([...checked.values()]);
+                                    setIsDeleteOpen(true);
+                                }}
                             >
                                 {isDeleting && <Spinner color='current' size='sm' />}
                                 <span className='contents'>Delete {checked.size}</span>
@@ -354,11 +361,11 @@ const ProblemReportsAdmin = () => {
             </div>
 
             <ConfirmDialog
-                isOpen={reportsToDelete.length > 0}
+                isOpen={isDeleteOpen}
                 isDestructive
                 okLabel='Delete'
                 cancelLabel='Keep'
-                onOpenChange={(open) => !open && setReportsToDelete([])}
+                onOpenChange={setIsDeleteOpen}
                 title={
                     reportsToDelete.length === 1
                         ? 'Delete this problem report?'
