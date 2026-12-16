@@ -22,7 +22,11 @@ CREATE TABLE deck_tags (
 
 CREATE INDEX deck_tags_tag_id_idx ON deck_tags (tag_id);
 
+ALTER TABLE decks ADD COLUMN removed_thronesdb_tags text[] DEFAULT '{}' NOT NULL;
+
 -- Down Migration
+
+ALTER TABLE decks DROP COLUMN removed_thronesdb_tags;
 
 DROP TABLE deck_tags;
 

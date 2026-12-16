@@ -146,14 +146,15 @@ function getQueryOptions(options, params) {
             params.push(codes);
             conditions.push(`d.faction_code = ANY ($${params.length}::text[])`);
         } else if (id === 'tags') {
-            const tagIds = values.map(String).filter((val) => /^\d{1,18}$/.test(val));
+            const tagIds = [...new Set(values.map(String).filter((val) => /^\d{1,18}$/.test(val)))];
             if (tagIds.length === 0) {
                 continue;
             }
 
             params.push(tagIds);
             conditions.push(
-                `d.id IN (SELECT deck_id FROM deck_tags WHERE tag_id = ANY ($${params.length}::bigint[]))`
+                `d.id IN (SELECT deck_id FROM deck_tags WHERE tag_id = ANY ($${params.length}::bigint[])
+                    GROUP BY deck_id HAVING count(*) = cardinality($${params.length}::bigint[]))`
             );
         } else {
             params.push(values.map((val) => `%${escapeLike(val)}%`));

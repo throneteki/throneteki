@@ -36,10 +36,6 @@ export function thronesDbTagNames(tags) {
     return [...names.values()];
 }
 
-/**
- * @param {number[]} deckIds
- * @returns {Promise<Map<number, {id: number, name: string, colour: string}[]>>}
- */
 export async function getTagsForDecks(db, deckIds) {
     const tagsByDeck = new Map(deckIds.map((id) => [id, []]));
     if (deckIds.length === 0) {
@@ -60,7 +56,9 @@ export async function getTagsForDecks(db, deckIds) {
 }
 
 async function lockUserTags(tx, userId) {
-    await tx.query("SELECT pg_advisory_xact_lock(hashtext('deck_tags'), $1::int)", [userId]);
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('deck_tags:' || $1, 0))", [
+        String(userId)
+    ]);
 }
 
 async function deleteUnusedUserTags(tx, userId) {
@@ -104,27 +102,30 @@ async function countDeckTags(tx, deckId) {
     return count;
 }
 
-/**
- * Gives the deck the tags it has on ThronesDB, and takes off the ones it no longer has there.
- * Tags the player added here are left alone. Tags past the limits are left off.
- */
 export async function applyThronesDbTags(tx, deckId, tags) {
-    const [deck] = await tx.query('SELECT user_id FROM decks WHERE id = $1', [deckId]);
+    const [deck] = await tx.query(
+        'SELECT user_id, removed_thronesdb_tags FROM decks WHERE id = $1',
+        [deckId]
+    );
     if (!deck?.user_id) {
         return;
     }
 
     const names = thronesDbTagNames(tags);
+    const keys = names.map((name) => name.toLowerCase());
+    // A tag the player took off stays off until ThronesDB drops it, so it can come back after that
+    const removed = deck.removed_thronesdb_tags.filter((key) => keys.includes(key));
 
     await lockUserTags(tx, deck.user_id);
+    await tx.query('UPDATE decks SET removed_thronesdb_tags = $2 WHERE id = $1', [deckId, removed]);
     await tx.query(
         `DELETE FROM deck_tags dt USING tags t
         WHERE dt.tag_id = t.id AND dt.deck_id = $1 AND dt.from_thronesdb
         AND NOT lower(t.name) = ANY ($2::text[])`,
-        [deckId, names.map((name) => name.toLowerCase())]
+        [deckId, keys]
     );
 
-    for (const name of names) {
+    for (const name of names.filter((name) => !removed.includes(name.toLowerCase()))) {
         if ((await countDeckTags(tx, deckId)) >= MaxTagsPerDeck) {
             break;
         }
@@ -161,10 +162,6 @@ class DeckTagService {
         return (await getTagsForDecks(this.db, [Number(deckId)])).get(Number(deckId));
     }
 
-    /**
-     * Tags the deck, creating the tag if the user has none with that name in any case
-     * @returns the deck's tags
-     */
     async addTagToDeck(username, deckId, name, colour) {
         const tagName = typeof name === 'string' ? name.trim() : '';
 
@@ -181,6 +178,11 @@ class DeckTagService {
 
             await lockUserTags(tx, userId);
             await deleteUnusedUserTags(tx, userId);
+            await tx.query(
+                `UPDATE decks SET removed_thronesdb_tags = array_remove(removed_thronesdb_tags, lower($2))
+                WHERE id = $1`,
+                [deckId, tagName]
+            );
 
             const tag = await findOrCreateTag(tx, userId, tagName, colour);
             if (!tag) {
@@ -208,19 +210,24 @@ class DeckTagService {
         return this.getTagsForDeck(deckId);
     }
 
-    /**
-     * Untags the deck, and deletes the tag once no deck has it
-     * @returns the deck's tags
-     */
     async removeTagFromDeck(username, deckId, tagId) {
         await this.db.transaction(async (tx) => {
             const userId = await this.getOwnerId(tx, username, deckId);
 
             await lockUserTags(tx, userId);
-            await tx.query('DELETE FROM deck_tags WHERE deck_id = $1 AND tag_id = $2', [
-                deckId,
-                tagId
-            ]);
+            const [removed] = await tx.query(
+                `DELETE FROM deck_tags dt USING tags t
+                WHERE dt.tag_id = t.id AND dt.deck_id = $1 AND dt.tag_id = $2
+                RETURNING dt.from_thronesdb, t.name`,
+                [deckId, tagId]
+            );
+            if (removed?.from_thronesdb) {
+                await tx.query(
+                    `UPDATE decks SET removed_thronesdb_tags = array_append(removed_thronesdb_tags, lower($2))
+                    WHERE id = $1 AND NOT lower($2) = ANY (removed_thronesdb_tags)`,
+                    [deckId, removed.name]
+                );
+            }
             await deleteUnusedUserTags(tx, userId);
         });
 
