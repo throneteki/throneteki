@@ -3,6 +3,8 @@ import qs from 'qs';
 
 import { wrapAsync } from '../util.js';
 import ServiceFactory from '../services/ServiceFactory.js';
+import DeckTagService, { DeckTagError } from '../services/DeckTagService.js';
+import logger from '../log.js';
 
 // Query values can be parsed into objects, which must never reach a database query
 function stringOrUndefined(value) {
@@ -21,8 +23,30 @@ function getDeckQueryOptions(query) {
     };
 }
 
+function parseId(value) {
+    return /^\d{1,18}$/.test(value) ? value : undefined;
+}
+
+function sendTagError(res, error) {
+    if (error instanceof DeckTagError) {
+        return res.status(error.status).send({ success: false, message: error.message });
+    }
+
+    throw error;
+}
+
 export const init = async function (server) {
     const deckService = ServiceFactory.deckService();
+    const deckTagService = new DeckTagService();
+
+    // The decks are already gone, so failing to tidy their tags mustn't fail the delete
+    async function deleteUnusedTags(username) {
+        try {
+            await deckTagService.deleteUnusedTags(username);
+        } catch (err) {
+            logger.error('Failed to delete unused tags %s', err);
+        }
+    }
 
     await deckService.init();
 
@@ -48,6 +72,8 @@ export const init = async function (server) {
             if (deck.username !== req.user.username) {
                 return res.status(401).send({ message: 'Unauthorized' });
             }
+
+            deck.tags = await deckTagService.getTagsForDeck(deck._id);
 
             res.send({ success: true, data: deck });
         })
@@ -165,6 +191,8 @@ export const init = async function (server) {
             for (const deck of decks) {
                 await deckService.delete(deck._id);
             }
+            await deleteUnusedTags(req.user.username);
+
             res.send({ success: true });
         })
     );
@@ -192,7 +220,92 @@ export const init = async function (server) {
             }
 
             await deckService.delete(id);
+            await deleteUnusedTags(req.user.username);
+
             res.send({ success: true, data: id });
+        })
+    );
+
+    server.get(
+        '/api/tags',
+        passport.authenticate('jwt', { session: false }),
+        wrapAsync(async function (req, res) {
+            res.send({
+                success: true,
+                data: await deckTagService.getTagsForUser(req.user.username)
+            });
+        })
+    );
+
+    server.put(
+        '/api/tags/:id',
+        passport.authenticate('jwt', { session: false }),
+        wrapAsync(async function (req, res) {
+            const tagId = parseId(req.params.id);
+            if (!tagId) {
+                return res.status(404).send({ success: false, message: 'No such tag' });
+            }
+
+            let tag;
+            try {
+                tag = await deckTagService.setTagColour(req.user.username, tagId, req.body.colour);
+            } catch (error) {
+                return sendTagError(res, error);
+            }
+
+            if (!tag) {
+                return res.status(404).send({ success: false, message: 'No such tag' });
+            }
+
+            res.send({ success: true, data: tag });
+        })
+    );
+
+    server.post(
+        '/api/decks/:id/tags',
+        passport.authenticate('jwt', { session: false }),
+        wrapAsync(async function (req, res) {
+            const deckId = parseId(req.params.id);
+            if (!deckId) {
+                return res.status(404).send({ success: false, message: 'No such deck' });
+            }
+
+            try {
+                const tags = await deckTagService.addTagToDeck(
+                    req.user.username,
+                    deckId,
+                    req.body.name,
+                    req.body.colour
+                );
+
+                res.send({ success: true, data: tags });
+            } catch (error) {
+                return sendTagError(res, error);
+            }
+        })
+    );
+
+    server.delete(
+        '/api/decks/:id/tags/:tagId',
+        passport.authenticate('jwt', { session: false }),
+        wrapAsync(async function (req, res) {
+            const deckId = parseId(req.params.id);
+            const tagId = parseId(req.params.tagId);
+            if (!deckId || !tagId) {
+                return res.status(404).send({ success: false, message: 'No such deck' });
+            }
+
+            try {
+                const tags = await deckTagService.removeTagFromDeck(
+                    req.user.username,
+                    deckId,
+                    tagId
+                );
+
+                res.send({ success: true, data: tags });
+            } catch (error) {
+                return sendTagError(res, error);
+            }
         })
     );
 

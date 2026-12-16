@@ -63,6 +63,7 @@ export function toThronetekiDeck(thronesDbDeck, cards) {
         format: 'joust',
         variant: 'standard',
         thronesDbUuid: thronesDbDeck.uuid,
+        thronesDbTags: thronesDbDeck.tags ?? '',
         lastUpdated: thronesDbDeck.date_update ? new Date(thronesDbDeck.date_update) : new Date()
     };
 }

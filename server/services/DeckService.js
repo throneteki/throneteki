@@ -5,6 +5,7 @@ import defaultDb from '../db/index.js';
 import logger from '../log.js';
 import { FinishedGameSql } from './UserStatsService.js';
 import { idColumn } from '../db/ids.js';
+import { applyThronesDbTags, getTagsForDecks } from './DeckTagService.js';
 import {
     MaxFilterValueLength,
     escapeLike,
@@ -24,7 +25,7 @@ export const Factions = [
     { name: 'House Tyrell', value: 'tyrell' }
 ];
 
-const FilterableFields = ['name', 'faction.name', 'agenda.label'];
+const FilterableFields = ['name', 'faction.name', 'agenda.label', 'tags'];
 const SortColumns = {
     name: 'd.name',
     lastUpdated: 'd.last_updated',
@@ -144,6 +145,16 @@ function getQueryOptions(options, params) {
 
             params.push(codes);
             conditions.push(`d.faction_code = ANY ($${params.length}::text[])`);
+        } else if (id === 'tags') {
+            const tagIds = values.map(String).filter((val) => /^\d{1,18}$/.test(val));
+            if (tagIds.length === 0) {
+                continue;
+            }
+
+            params.push(tagIds);
+            conditions.push(
+                `d.id IN (SELECT deck_id FROM deck_tags WHERE tag_id = ANY ($${params.length}::bigint[]))`
+            );
         } else {
             params.push(values.map((val) => `%${escapeLike(val)}%`));
             conditions.push(
@@ -296,7 +307,7 @@ class DeckService extends EventEmitter {
         }
     }
 
-    async findDecks(baseCondition, baseParams, options, { withRecords = false } = {}) {
+    async findDecks(baseCondition, baseParams, options, { withOwnerDetails = false } = {}) {
         const params = [...baseParams];
         const { conditions, order, page, pageSize } = getQueryOptions(options, params);
         const where = [baseCondition, ...conditions].join(' AND ');
@@ -315,13 +326,19 @@ class DeckService extends EventEmitter {
             params
         );
 
-        const records = withRecords ? await this.getRecords(rows.map((row) => row.id)) : new Map();
+        const deckIds = rows.map((row) => row.id);
+        const records = withOwnerDetails ? await this.getRecords(deckIds) : new Map();
+        const tags = withOwnerDetails ? await getTagsForDecks(this.db, deckIds) : new Map();
 
         const data = [];
         for (const row of rows) {
             const deck = rowToDeck(row);
             if (records.has(row.id)) {
                 deck.record = records.get(row.id);
+            }
+
+            if (tags.has(row.id)) {
+                deck.tags = tags.get(row.id);
             }
 
             data.push(await this.processDeck(deck, options));
@@ -347,7 +364,7 @@ class DeckService extends EventEmitter {
 
     findByUserName(username, options = {}) {
         return this.findDecks('lower(u.username) = lower($1)', [username], options, {
-            withRecords: true
+            withOwnerDetails: true
         });
     }
 
@@ -387,6 +404,10 @@ class DeckService extends EventEmitter {
 
                 await this.replaceCards(tx, id, properties);
 
+                if (properties.thronesDbTags !== undefined) {
+                    await applyThronesDbTags(tx, id, properties.thronesDbTags);
+                }
+
                 return rowToDeck((await tx.query(`${SelectDeck} WHERE d.id = $1`, [id]))[0]);
             });
         } catch (err) {
@@ -423,6 +444,7 @@ class DeckService extends EventEmitter {
             ...deck,
             standaloneDeckId: undefined,
             thronesDbUuid: undefined,
+            thronesDbTags: undefined,
             lastUpdated: new Date()
         });
     }
@@ -432,7 +454,8 @@ class DeckService extends EventEmitter {
             ...deck,
             username: undefined,
             eventId: undefined,
-            thronesDbUuid: undefined
+            thronesDbUuid: undefined,
+            thronesDbTags: undefined
         });
     }
 
@@ -534,6 +557,7 @@ class DeckService extends EventEmitter {
             );
 
             await this.replaceCards(tx, existing.id, deck);
+            await applyThronesDbTags(tx, existing.id, deck.thronesDbTags);
         });
 
         return 'updated';

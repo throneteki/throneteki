@@ -59,6 +59,13 @@ describe('ThronesDbService', function () {
             expect(deck.lastUpdated).toEqual(new Date('2026-11-01T10:00:00Z'));
         });
 
+        it('carries the deck’s ThronesDB tags', function () {
+            expect(
+                toThronetekiDeck(thronesDbDeck({ tags: 'stark aggro' }), cards).thronesDbTags
+            ).toBe('stark aggro');
+            expect(toThronetekiDeck(thronesDbDeck(), cards).thronesDbTags).toBe('');
+        });
+
         it('makes Alliance the agenda and the other agendas banners', function () {
             const deck = toThronetekiDeck(thronesDbDeck({ agendas: ['01198', '06018'] }), cards);
 
