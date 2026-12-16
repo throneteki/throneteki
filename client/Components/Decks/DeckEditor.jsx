@@ -6,6 +6,7 @@ import { BannersForFaction, Constants } from '../../constants';
 import ReactTable from '../Table/ReactTable';
 import DeckSummary from './DeckSummary';
 import Frame from '../Site/Frame';
+import DeckTagEditor from './DeckTagEditor';
 import Notice from '../Site/Notice';
 import { Button, ButtonGroup, buttonVariants, Spinner } from '@heroui/react';
 import SelectField from '../Site/SelectField';
@@ -428,6 +429,12 @@ const DeckEditor = ({ deck: initial, cards, packs, onBackClick }) => {
                             isDisabled={deck.locked}
                         />
                     </div>
+                    {initial._id && (
+                        <div className='flex flex-col gap-1'>
+                            <span className='text-sm text-ink-dim'>Tags</span>
+                            <DeckTagEditor deckId={initial._id} tags={initial.tags} />
+                        </div>
+                    )}
                     <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
                         <FormatSelect
                             label='Format'

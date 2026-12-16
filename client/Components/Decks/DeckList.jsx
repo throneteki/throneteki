@@ -17,6 +17,7 @@ import {
     useAddDeckMutation,
     useDeleteDecksMutation,
     useGetCardsQuery,
+    useGetDeckTagsQuery,
     useGetDecksQuery,
     useToggleDeckFavouriteMutation
 } from '../../redux/middleware/api';
@@ -30,6 +31,8 @@ import CardHoverable from '../Images/CardHoverable';
 import FactionFilter from '../Table/FactionFilter';
 import { Constants } from '../../constants';
 import ImportDeckModal from './ImportDeckModal';
+import FilterChip from '../Site/FilterChip';
+import { DeckTags, TagDot } from './DeckTag';
 
 const DeckList = ({
     format,
@@ -38,7 +41,8 @@ const DeckList = ({
     eventId,
     deckLoadFn = useGetDecksQuery,
     onDeckSelected,
-    readOnly
+    readOnly,
+    showTags = true
 }) => {
     const dispatch = useDispatch();
 
@@ -52,6 +56,16 @@ const DeckList = ({
     const [factionFilter, setFactionFilter] = useState([]);
     const [showImportModal, setShowImportModal] = useState(false);
     const { data: cards } = useGetCardsQuery({});
+    const { data: tags = [] } = useGetDeckTagsQuery(undefined, { skip: !showTags });
+    const [selectedTagIds, setSelectedTagIds] = useState([]);
+    const activeTagIds = selectedTagIds.filter((id) => tags.some((tag) => tag.id === id));
+
+    const toggleTag = (tagId) =>
+        setSelectedTagIds(
+            activeTagIds.includes(tagId)
+                ? activeTagIds.filter((id) => id !== tagId)
+                : [...activeTagIds, tagId]
+        );
 
     const agendaText = (deck) => {
         const label = (code) => cards?.[code]?.label ?? code;
@@ -108,6 +122,7 @@ const DeckList = ({
                         )}
                     </span>
                     <span className='truncate text-sm text-ink-dim'>{agendaText(deck)}</span>
+                    <DeckTags tags={deck.tags} tagClassName='max-w-32' />
                     <span className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-faint'>
                         <span className='relative z-10'>
                             <DeckStatus deck={deck} showDeckDetails={false} />
@@ -146,7 +161,12 @@ const DeckList = ({
                 cell: (info) => {
                     return (
                         <span className='flex cursor-pointer items-center gap-2 text-ink'>
-                            {info.getValue()}
+                            <span className='min-w-0 truncate'>{info.getValue()}</span>
+                            <DeckTags
+                                tags={info.row.original.tags}
+                                className='min-w-0 shrink flex-nowrap overflow-hidden'
+                                tagClassName='max-w-24 shrink-0'
+                            />
                             {info.row.original.locked && (
                                 <FontAwesomeIcon
                                     className='ml-auto text-ink-faint'
@@ -376,10 +396,27 @@ const DeckList = ({
 
     return (
         <>
+            {showTags && tags.length > 0 && (
+                <div role='group' aria-label='Tags' className='flex flex-wrap items-center gap-1.5'>
+                    {tags.map((tag) => (
+                        <FilterChip
+                            key={tag.id}
+                            label={
+                                <span className='flex items-center gap-1.5'>
+                                    <TagDot colour={tag.colour} />
+                                    {tag.name}
+                                </span>
+                            }
+                            isOn={activeTagIds.includes(tag.id)}
+                            onToggle={() => toggleTag(tag.id)}
+                        />
+                    ))}
+                </div>
+            )}
             <ReactTable
                 buttons={buttons}
                 dataLoadFn={deckLoadFn}
-                dataLoadArg={{ format, variant, legality, eventId }}
+                dataLoadArg={{ format, variant, legality, eventId, tags: activeTagIds }}
                 defaultColumnFilters={{
                     'faction.name': Constants.Factions.filter(({ value }) =>
                         factionFilter.includes(value)

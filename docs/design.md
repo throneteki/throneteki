@@ -101,6 +101,9 @@ The values above are the dark theme's; the light theme's are in `tokens.css`. Th
 Faction colours (`baratheon` to `tyrell`) and challenge colours (`military`, `intrigue`, `power`)
 are for game content only: cards, factions, decks and stats. Don't use them for interface states.
 
+Tag colours (`tag-red` to `tag-pink`) are the eight colours a player can give their deck tags. They
+only fill the small dot on a deck tag; the tag's text and border stay `ink-dim` and `gold-hair`.
+
 ### Type
 
 Three faces, all bundled in `client/assets/fonts`:
@@ -266,6 +269,9 @@ don't use them for site messages.
 `<Tag tone>` labels a row's state: Private, Melee, Ended, Has errors. It is `text-xs` with a thin
 border and no fill: `gold-hair` and `ink-faint` by default, or `warning` and `danger` tones for
 states that need attention. Use it in place of HeroUI `Chip`.
+
+A player's own deck tags use `<DeckTag>` from `client/Components/Decks/DeckTag.jsx` instead: the
+same thin border, with a dot in the tag's colour before the name.
 
 ### Save bar
 
