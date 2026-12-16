@@ -366,6 +366,67 @@ describe('the client losing its connection to the game server', function () {
         });
     });
 
+    it('tries again after a backoff when the node refuses its login token', function () {
+        vi.setSystemTime(new Date('2026-12-16T12:00:00Z'));
+        network.handlers.disconnect('transport close');
+        network.socket.active = false;
+        network.retryDelay = 1500;
+
+        network.handlers.connect_error(new Error('unauthorized'));
+        expect(this.lost()).toMatchObject({
+            trying: false,
+            error: 'unauthorized',
+            retryAt: Date.now() + 1500
+        });
+        expect(network.calls).toEqual([]);
+
+        vi.advanceTimersByTime(1500);
+        expect(network.calls).toEqual(['connect']);
+        expect(this.lost()).toMatchObject({ attempts: 1, trying: true });
+    });
+
+    it('shows a growing response time while the node stops answering pings, until it answers', function () {
+        const answers = [];
+        network.socket.connected = true;
+        network.socket.id = 'live';
+        network.socket.volatile = { emit: (event, answer) => answers.push(answer) };
+
+        vi.advanceTimersByTime(10000);
+        const waited = this.store.getState().game.responseTime;
+        expect(waited).toBeGreaterThanOrEqual(5000);
+
+        vi.advanceTimersByTime(5000);
+        expect(this.store.getState().game.responseTime).toBe(waited + 5000);
+
+        answers.at(-1)(Date.now());
+        expect(this.store.getState().game.responseTime).toBe(0);
+
+        vi.advanceTimersByTime(5000);
+        expect(this.store.getState().game.responseTime).toBe(0);
+    });
+
+    it('leaves other failed connections to the socket to retry', function () {
+        network.handlers.disconnect('transport close');
+        network.socket.active = true;
+
+        network.handlers.connect_error(new Error('timeout'));
+        vi.advanceTimersByTime(60000);
+
+        expect(network.calls).toEqual([]);
+    });
+
+    it('drops a refused retry when asked to reconnect at once', function () {
+        network.handlers.disconnect('transport close');
+        network.socket.active = false;
+        network.retryDelay = 1500;
+        network.handlers.connect_error(new Error('unauthorized'));
+
+        this.store.dispatch(reconnectGameNow());
+        vi.advanceTimersByTime(1500);
+
+        expect(network.calls).toEqual(['disconnect', 'connect']);
+    });
+
     describe('when its login token has expired', function () {
         beforeEach(function () {
             vi.stubGlobal('localStorage', { setItem() {} });

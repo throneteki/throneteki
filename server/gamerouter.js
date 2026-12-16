@@ -199,9 +199,13 @@ class GameRouter extends EventEmitter {
         const identity = message.identity;
         let worker = this.workers[identity];
 
+        // Its games were cleared from the lobby when it timed out, so it is asked for them again
         if (worker && worker.disconnected) {
             logger.info(`Worker ${identity} came back`);
             worker.disconnected = false;
+            if (message.command !== 'HELLO') {
+                this.sendCommand(identity, 'LOBBYHELLO');
+            }
         }
 
         if (!worker && message.command !== 'HELLO') {

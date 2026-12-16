@@ -51,6 +51,7 @@ import shuffle from 'lodash.shuffle';
 import StartRound from './GameActions/StartRound.js';
 import GameOverHandler from './GameHandlers/GameOverHandler.js';
 import DisconnectHandler from './GameHandlers/DisconnectHandler.js';
+import InactivityHandler from './GameHandlers/InactivityHandler.js';
 import { Flags, Requirements } from './Constants/index.js';
 import { EventValidator } from './EventValidator.js';
 import PossibleResponders from './PossibleResponders.js';
@@ -151,6 +152,7 @@ class Game extends EventEmitter {
         this.allowMultipleWinners = !!details.allowMultipleWinners;
         this.gameOverHandler = new GameOverHandler(this);
         this.disconnectHandler = new DisconnectHandler(this, 30);
+        this.inactivityHandler = new InactivityHandler(this);
 
         let players = Object.values(details.players || {});
 
@@ -623,6 +625,8 @@ class Game extends EventEmitter {
             return;
         }
 
+        this.inactivityHandler.noteCommand(player);
+
         if (this.pipeline.handleCardClicked(player, card)) {
             return;
         }
@@ -781,6 +785,8 @@ class Game extends EventEmitter {
         if (!player || !card || player.isStalePrompt(promptId)) {
             return;
         }
+
+        this.inactivityHandler.noteCommand(player);
 
         if (!this.manualMode.allows(player)) {
             return;
@@ -1100,6 +1106,8 @@ class Game extends EventEmitter {
         if (!player) {
             return;
         }
+
+        this.inactivityHandler.noteCommand(player);
 
         if (this.pipeline.handleMenuCommand(player, arg, method, promptId)) {
             return true;
@@ -1635,6 +1643,13 @@ class Game extends EventEmitter {
         });
     }
 
+    isAbandoned() {
+        return Object.values(this.playersAndSpectators).every(
+            (player) =>
+                !player.isSpectator() && (player.left || this.disconnectHandler.isAbandoned(player))
+        );
+    }
+
     leave(playerName) {
         const player = this.playersAndSpectators[playerName];
 
@@ -1657,7 +1672,7 @@ class Game extends EventEmitter {
         return (
             !player.isPlaying() ||
             this.isGameOver ||
-            !this.disconnectHandler.mustWaitForReconnections(player)
+            this.getOpponents(player).every((opponent) => this.isLongDisconnected(opponent))
         );
     }
 
@@ -1729,6 +1744,7 @@ class Game extends EventEmitter {
 
     continue() {
         this.pipeline.continue();
+        this.inactivityHandler.update();
     }
 
     getGameElementType() {

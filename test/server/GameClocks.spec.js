@@ -1,4 +1,5 @@
 import GameServer from '../../server/gamenode/gameserver.js';
+import logger from '../../server/log.js';
 
 describe('the clocks in a game', function () {
     beforeEach(function () {
@@ -238,6 +239,8 @@ describe('the clocks in a game', function () {
     });
 
     it('stops every clock when the game node closes the game', function () {
+        // Winston leaves a timer of its own behind when it writes
+        const log = vi.spyOn(logger, 'info').mockImplementation(() => {});
         this.setup();
         const server = Object.assign(Object.create(GameServer.prototype), {
             games: { [this.game.id]: this.game },
@@ -247,5 +250,6 @@ describe('the clocks in a game', function () {
 
         expect(server.games).toEqual({});
         expect(vi.getTimerCount()).toBe(0);
+        log.mockRestore();
     });
 });

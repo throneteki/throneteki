@@ -48,6 +48,7 @@ import {
     pressFor
 } from '../../Components/GameBoard/predictions';
 import { typingStore } from '../../Components/GameBoard/typingStore';
+import { UnauthorizedError } from '../../../shared/socketErrors';
 
 const GameEvent = Object.freeze({
     Connected: 'connect',
@@ -102,6 +103,7 @@ const gameMiddleware = (store) => {
     let resyncing = false;
     let lag = 0;
     let left = false;
+    let refusedRetry;
 
     const later = (callback) => (lag > 0 ? setTimeout(callback, lag / 2) : callback());
     const delayed =
@@ -164,13 +166,21 @@ const gameMiddleware = (store) => {
     };
 
     let pingTimer;
+    let unansweredSince;
     const ping = () => {
         const pinged = socket;
         if (!pinged?.connected) {
+            unansweredSince = undefined;
             return;
         }
         const connection = pinged.id;
         const sent = Date.now();
+
+        // A connection that has stopped answering shows as a growing response time long before the socket gives up on it
+        if (unansweredSince !== undefined && sent - unansweredSince >= 5000) {
+            store.dispatch(receiveResponseTime(sent - unansweredSince));
+        }
+        unansweredSince ??= sent;
 
         later(() =>
             pinged.volatile.emit(
@@ -180,6 +190,7 @@ const gameMiddleware = (store) => {
                         return;
                     }
                     const received = Date.now();
+                    unansweredSince = undefined;
                     addClockSample({ sent, received, serverTime });
                     store.dispatch(receiveResponseTime(received - sent));
                 })
@@ -192,6 +203,7 @@ const gameMiddleware = (store) => {
         const dispatch = store.dispatch;
 
         if (startGameConnecting.match(action)) {
+            clearTimeout(refusedRetry);
             if (socket) {
                 socket.disconnect();
                 socket = null;
@@ -200,6 +212,7 @@ const gameMiddleware = (store) => {
             gameState = undefined;
             resyncing = false;
             left = false;
+            unansweredSince = undefined;
             lag = simulatedLag();
             resetPredictions();
             resetClockSync();
@@ -227,6 +240,7 @@ const gameMiddleware = (store) => {
             socket.on(GameEvent.Connected, () => {
                 // The node may have restarted, or be a different one, so a few quick pings find its time
                 dropClockSamples();
+                unansweredSince = undefined;
                 [0, 250, 1000, 2000].forEach((wait) => setTimeout(ping, wait));
                 dispatch(gameConnected());
             });
@@ -243,8 +257,20 @@ const gameMiddleware = (store) => {
                 );
             });
 
+            const connecting = socket;
             socket.on(GameEvent.ConnectError, (error) => {
                 dispatch(gameConnectionFailed(error?.message));
+
+                // socket.io does not retry a connection the node refused. The next handshake renews the token.
+                if (error?.message === UnauthorizedError && !connecting.active) {
+                    clearTimeout(refusedRetry);
+                    refusedRetry = setTimeout(() => {
+                        if (connecting === socket && !connecting.connected) {
+                            dispatch(gameReconnecting());
+                            connecting.connect();
+                        }
+                    }, connecting.io.backoff.duration());
+                }
             });
 
             socket.io.on(GameEvent.ReconnectAttempt, () => {
@@ -309,6 +335,7 @@ const gameMiddleware = (store) => {
         // Disconnecting first drops any retry the socket has waiting, so this one goes now and the backoff
         // starts again from it if it fails
         if (reconnectGameNow.match(action)) {
+            clearTimeout(refusedRetry);
             next(action);
             if (socket && !socket.connected) {
                 socket.disconnect();
