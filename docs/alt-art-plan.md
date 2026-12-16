@@ -243,7 +243,8 @@ How each kind of row looks:
   the chosen redeemed grant, in one transaction. "Original" clears them all.
 - Revoking sets `status = 'revoked'`, `in_use = false`, `revoked_by`, `revoked_at` and the reason.
   Works on pending, redeemed and unused-code rows.
-- Pending grants past `expires_at` become `expired` (a lobby timer, plus a check at redeem time).
+- Pending grants past `expires_at` become `expired` (`MaintenanceService.runCleanup`, plus a check
+  at redeem time).
 - No endpoint ever changes `user_id` on a grant once it is set.
 
 ## Codes

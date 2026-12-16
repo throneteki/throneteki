@@ -30,7 +30,6 @@ const NewsAdmin = () => {
     const [text, setText] = useState('');
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const editorRef = useRef();
 
     const stopEditing = () => {
@@ -115,10 +114,7 @@ const NewsAdmin = () => {
                                 variant='ghost'
                                 className='text-danger'
                                 isPending={isDeleting && deletingId === item._id}
-                                onPress={() => {
-                                    setDeleting(item);
-                                    setIsDeleteOpen(true);
-                                }}
+                                onPress={() => setDeleting(item)}
                             >
                                 Delete
                             </PendingButton>
@@ -189,17 +185,17 @@ const NewsAdmin = () => {
             </div>
             <Group title='Published'>{list}</Group>
             <ConfirmDialog
-                isOpen={isDeleteOpen}
+                isOpen={!!deleting}
                 isDestructive
                 title='Delete this news item?'
                 message={deleting?.text}
                 okLabel='Delete'
                 cancelLabel='Keep it'
-                onOpenChange={setIsDeleteOpen}
-                onCancel={() => setIsDeleteOpen(false)}
+                onOpenChange={(open) => !open && setDeleting(null)}
+                onCancel={() => setDeleting(null)}
                 onOk={() => {
                     onDelete();
-                    setIsDeleteOpen(false);
+                    setDeleting(null);
                 }}
             />
         </AdminPage>

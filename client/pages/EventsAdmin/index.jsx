@@ -66,7 +66,6 @@ const EventsAdmin = () => {
     const { data: restrictedLists } = useGetRestrictedListQuery();
     const [deleteEvent] = useDeleteEventMutation();
     const [deleting, setDeleting] = useState(null);
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [deletingId, setDeletingId] = useState();
 
     const onDelete = async (event) => {
@@ -137,10 +136,7 @@ const EventsAdmin = () => {
                                     variant='ghost'
                                     className='text-danger'
                                     isPending={deletingId === event._id}
-                                    onPress={() => {
-                                        setDeleting(event);
-                                        setIsDeleteOpen(true);
-                                    }}
+                                    onPress={() => setDeleting(event)}
                                 >
                                     {deletingId === event._id && (
                                         <Spinner color='current' size='sm' />
@@ -168,17 +164,17 @@ const EventsAdmin = () => {
         >
             {content}
             <ConfirmDialog
-                isOpen={isDeleteOpen}
+                isOpen={!!deleting}
                 isDestructive
                 title={`Delete ${deleting?.name ?? 'this event'}?`}
                 message='Players will no longer be able to create games for it. This can’t be undone.'
                 okLabel='Delete'
                 cancelLabel='Keep it'
-                onOpenChange={setIsDeleteOpen}
-                onCancel={() => setIsDeleteOpen(false)}
+                onOpenChange={(open) => !open && setDeleting(null)}
+                onCancel={() => setDeleting(null)}
                 onOk={() => {
                     onDelete(deleting);
-                    setIsDeleteOpen(false);
+                    setDeleting(null);
                 }}
             />
         </AdminPage>

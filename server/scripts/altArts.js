@@ -2,14 +2,13 @@
 import { parseArgs } from 'util';
 
 import db from '../db/index.js';
-import { readSendOptions } from '../api/altArts.js';
+import { readSendOptions } from '../../shared/altArts.js';
 import ConfigService from '../services/ConfigService.js';
 import EmailService from '../services/EmailService.js';
 import AltArtService from '../services/AltArtService.js';
 import AltArtEmailService from '../services/AltArtEmailService.js';
 
-// Sends an alt art to every verified, enabled account, and emails grants still waiting for one.
-// See docs/alt-art-plan.md for the options and the order to run them in.
+// The order to run the options in is in docs/alt-art-plan.md
 
 const { values: options } = parseArgs({
     options: {

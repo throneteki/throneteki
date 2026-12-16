@@ -6,9 +6,9 @@ import { AltArtImageError, newPublicId, prepareArtImage } from '../altArtImages.
 import {
     ImageMessages,
     MaxAltArtBytes,
-    MaxMessageLength,
-    MaxNoteLength,
-    isLandscape
+    isLandscape,
+    readSendOptions,
+    readText
 } from '../../shared/altArts.js';
 import {
     altArtImageLimiter,
@@ -85,31 +85,6 @@ export function readSearch(value) {
     return typeof value === 'string' && value.trim() ? value.trim().slice(0, 30) : undefined;
 }
 
-function readText(value, maxLength) {
-    if (value === undefined || value === null) {
-        return '';
-    }
-
-    return typeof value === 'string' && value.trim().length <= maxLength ? value.trim() : undefined;
-}
-
-export function readExpiry(value, now = new Date()) {
-    if (value === undefined || value === null || value === '') {
-        return { expiresAt: null };
-    }
-
-    const date = typeof value === 'string' ? new Date(value) : undefined;
-    if (!date || isNaN(date)) {
-        return { error: 'The expiry is not a valid date' };
-    }
-
-    if (date <= now) {
-        return { error: 'The expiry must be in the future' };
-    }
-
-    return { expiresAt: date };
-}
-
 export function parseArt(body = {}) {
     const cardCode = typeof body.cardCode === 'string' ? body.cardCode.trim() : '';
     if (!CardCodePattern.test(cardCode)) {
@@ -158,25 +133,6 @@ export function parseArt(body = {}) {
             occasionText
         }
     };
-}
-
-export function readSendOptions(body = {}) {
-    const { expiresAt, error } = readExpiry(body.expiresAt);
-    if (error) {
-        return { error };
-    }
-
-    const note = readText(body.note, MaxNoteLength);
-    if (note === undefined) {
-        return { error: `The admin note can be at most ${MaxNoteLength} characters` };
-    }
-
-    const message = readText(body.message, MaxMessageLength);
-    if (message === undefined) {
-        return { error: `The message can be at most ${MaxMessageLength} characters` };
-    }
-
-    return { options: { expiresAt, note: note || null, message: message || null } };
 }
 
 function readUsernames(value) {

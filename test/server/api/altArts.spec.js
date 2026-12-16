@@ -2,12 +2,11 @@ import {
     canAddAccounts,
     canManage,
     parseArt,
-    readExpiry,
     readList,
     readPaging,
-    readSendOptions,
     readSearch
 } from '../../../server/api/altArts.js';
+import { readExpiry, readSendOptions } from '../../../shared/altArts.js';
 
 describe('alt art requests', function () {
     const valid = {

@@ -34,7 +34,6 @@ export const formatCount = (value) => value.toLocaleString('en');
 export const accountsLabel = (count) =>
     `${formatCount(count)} ${count === 1 ? 'account' : 'accounts'}`;
 
-// A date input's day, as the last moment of that day in UTC
 export const endOfDayIso = (dateInput) =>
     dateInput ? moment.utc(dateInput, 'YYYY-MM-DD', true).endOf('day').toISOString() : null;
 
@@ -122,8 +121,7 @@ export const cardNameOf = (cards, code) => factionName(code) ?? cards?.[code]?.n
 export const cardLabelOf = (cards, code) =>
     factionName(code) ?? cards?.[code]?.label ?? cards?.[code]?.name;
 
-// The chosen file's size, read once. How it suits the card is worked out from it, as the card can
-// change.
+// Not checked against the card here, as the card can change after the file is chosen
 export const readArtImage = async (file) => {
     if (file.size > MaxAltArtBytes) {
         throw new Error(ImageMessages.fileTooLarge);

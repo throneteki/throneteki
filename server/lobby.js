@@ -879,7 +879,6 @@ class Lobby {
         this.sendGameState(game);
     }
 
-    // The arts are fixed when the deck is chosen, and travel with the deck to the game node
     async attachAltArts(deck, user) {
         const codes = [...new Set([...deckCardCodes(deck), deck.faction?.value].filter(Boolean))];
 
@@ -891,7 +890,6 @@ class Lobby {
         }
     }
 
-    // Events with locked decks choose the deck as the player joins
     async attachLockedDeckAltArts(game, user) {
         const deck = game.players?.[user.username]?.deck;
         if (deck && !deck.altArts) {
@@ -1154,8 +1152,7 @@ class Lobby {
         }
     }
 
-    // At most once a second for each key. The update goes at the end of the second, so the last
-    // change is always reported.
+    // The update goes at the end of the second, so the last change is always reported
     notifyAltArtAdmins(key, ...message) {
         if (this.altArtAdminUpdates.has(key)) {
             return;

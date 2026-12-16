@@ -5,8 +5,6 @@ import { AltArtFolder } from '../../altArtImages.js';
 import AltArtStorageService from '../../services/AltArtStorageService.js';
 import ServiceFactory from '../../services/ServiceFactory.js';
 
-// Restores the images of the alt arts in the database that this server is missing, such as on a
-// new volume
 class AltArtImport {
     constructor(cardImageDir) {
         const configService = ServiceFactory.configService();

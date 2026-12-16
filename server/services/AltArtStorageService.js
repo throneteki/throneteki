@@ -30,9 +30,6 @@ const readSettings = (configService) => {
         : undefined;
 };
 
-// Keeps each alt art's images in two places: both files on this server, where the site serves
-// them, and the full one in an S3-compatible bucket (DigitalOcean Spaces), the copy that outlives
-// any one server or volume. Without S3 settings, images are kept on this server only.
 class AltArtStorageService {
     constructor(configService, { imageDir = AltArtImageDir } = {}) {
         this.imageDir = imageDir;
@@ -112,8 +109,6 @@ class AltArtStorageService {
         }
     }
 
-    // Brings back an art's missing files: the full image from the bucket, and the small one made
-    // from it. Resolves true if anything was missing.
     async restore({ publicId, cardType }) {
         const fullPath = path.join(this.imageDir, fullImageName(publicId));
         const hasFull = existsSync(fullPath);

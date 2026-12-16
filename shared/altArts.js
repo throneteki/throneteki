@@ -49,3 +49,47 @@ export function artImageWarnings({ width, height }, cardType) {
 
     return warnings;
 }
+
+export function readText(value, maxLength) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+
+    return typeof value === 'string' && value.trim().length <= maxLength ? value.trim() : undefined;
+}
+
+export function readExpiry(value, now = new Date()) {
+    if (value === undefined || value === null || value === '') {
+        return { expiresAt: null };
+    }
+
+    const date = typeof value === 'string' ? new Date(value) : undefined;
+    if (!date || isNaN(date)) {
+        return { error: 'The expiry is not a valid date' };
+    }
+
+    if (date <= now) {
+        return { error: 'The expiry must be in the future' };
+    }
+
+    return { expiresAt: date };
+}
+
+export function readSendOptions(body = {}) {
+    const { expiresAt, error } = readExpiry(body.expiresAt);
+    if (error) {
+        return { error };
+    }
+
+    const note = readText(body.note, MaxNoteLength);
+    if (note === undefined) {
+        return { error: `The admin note can be at most ${MaxNoteLength} characters` };
+    }
+
+    const message = readText(body.message, MaxMessageLength);
+    if (message === undefined) {
+        return { error: `The message can be at most ${MaxMessageLength} characters` };
+    }
+
+    return { options: { expiresAt, note: note || null, message: message || null } };
+}

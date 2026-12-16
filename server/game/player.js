@@ -189,8 +189,8 @@ class Player extends Spectator {
     /**
      * The primary agenda for this player
      */
-    // The owner's chosen alt arts, by card code. Never sent to other players as a whole: it would
-    // show what is in the deck. Each face-up card carries its own art instead.
+    // Never sent to other players as a whole: it would show what is in the deck. Each face-up card
+    // carries its own art instead.
     get altArts() {
         return this.deck?.altArts ?? {};
     }

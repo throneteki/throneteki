@@ -139,8 +139,6 @@ class AltArtEmailService {
         return result;
     }
 
-    // Resolves 'sent' or 'failed', or undefined when the grant no longer needs an email or
-    // something else has claimed it
     async sendPaced(grantId, perSecond) {
         const started = Date.now();
         const grant = await this.altArtService.claimGrantEmail(grantId);
@@ -154,7 +152,6 @@ class AltArtEmailService {
         return sent ? 'sent' : 'failed';
     }
 
-    // Emails are a courtesy: the grant stands, and shows in Alt Arts, whether or not one is sent
     async sendGrantEmail(grant) {
         const { subject, text, html } = renderAltArtEmail({
             appName: this.appName,
