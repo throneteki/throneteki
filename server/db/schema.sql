@@ -280,6 +280,7 @@ CREATE TABLE public.decks (
     is_favourite boolean DEFAULT false NOT NULL,
     last_updated timestamp with time zone DEFAULT now() NOT NULL,
     thronesdb_uuid text,
+    removed_thronesdb_tags text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT decks_check CHECK (((user_id IS NULL) <> (standalone_deck_id IS NULL)))
 );
 

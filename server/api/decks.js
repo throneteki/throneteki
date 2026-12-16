@@ -3,7 +3,7 @@ import qs from 'qs';
 
 import { wrapAsync } from '../util.js';
 import ServiceFactory from '../services/ServiceFactory.js';
-import DeckTagService, { DeckTagError } from '../services/DeckTagService.js';
+import DeckTagService, { DeckTagError, MaxTagsPerUser } from '../services/DeckTagService.js';
 import logger from '../log.js';
 
 // Query values can be parsed into objects, which must never reach a database query
@@ -12,7 +12,11 @@ function stringOrUndefined(value) {
 }
 
 function getDeckQueryOptions(query) {
-    const options = qs.parse(query || '', { allowDots: true, comma: true });
+    const options = qs.parse(query || '', {
+        allowDots: true,
+        comma: true,
+        arrayLimit: MaxTagsPerUser
+    });
 
     return {
         ...options,

@@ -210,7 +210,7 @@ describe('DeckTagService', function () {
     });
 
     describe('deck lists', function () {
-        it('lists each deck with its tags, and filters by tag', async function () {
+        it('lists each deck with its tags, and shows decks with every chosen tag', async function () {
             const [aggro] = await this.tagService.addTagToDeck('Stark', this.deckId, 'Aggro');
             const [, melee] = await this.tagService.addTagToDeck('Stark', this.deckId, 'Melee');
             await this.tagService.addTagToDeck('Stark', this.otherDeckId, 'Melee');
@@ -228,8 +228,14 @@ describe('DeckTagService', function () {
                 ).data.map((deck) => deck.name);
 
             expect(await filtered(String(aggro.id))).toEqual(['Winter is Coming']);
-            expect((await filtered([String(aggro.id), String(melee.id)])).sort()).toEqual([
+            expect((await filtered(String(melee.id))).sort()).toEqual([
                 'The North',
+                'Winter is Coming'
+            ]);
+            expect(await filtered([String(aggro.id), String(melee.id)])).toEqual([
+                'Winter is Coming'
+            ]);
+            expect(await filtered([String(aggro.id), String(aggro.id), String(melee.id)])).toEqual([
                 'Winter is Coming'
             ]);
             expect(await filtered(['nonsense'])).toHaveLength(2);
@@ -281,6 +287,71 @@ describe('DeckTagService', function () {
             );
             expect(tagNames(await this.tagService.getTagsForDeck(deckId))).toEqual(['Favourite']);
             expect(tagNames(await this.tagService.getTagsForUser('Stark'))).toEqual(['Favourite']);
+        });
+
+        it('keeps a ThronesDB tag the player removed off until ThronesDB drops it', async function () {
+            await this.deckService.importThronesDbDeck(
+                'Stark',
+                importedDeck({ thronesDbTags: 'aggro joust' })
+            );
+            const [{ id: deckId }] = await db.query(
+                'SELECT id FROM decks WHERE thronesdb_uuid = $1',
+                [Uuid]
+            );
+            const aggro = (await this.tagService.getTagsForDeck(deckId)).find(
+                (tag) => tag.name === 'aggro'
+            );
+            await this.tagService.removeTagFromDeck('Stark', deckId, aggro.id);
+            const sync = (thronesDbTags) =>
+                this.deckService.syncThronesDbDeck('Stark', importedDeck({ thronesDbTags }));
+
+            await sync('aggro joust');
+            expect(tagNames(await this.tagService.getTagsForDeck(deckId))).toEqual(['joust']);
+
+            await sync('joust');
+            await sync('aggro joust');
+            expect(tagNames(await this.tagService.getTagsForDeck(deckId))).toEqual([
+                'aggro',
+                'joust'
+            ]);
+        });
+
+        it('brings back a removed ThronesDB tag once the player adds it again', async function () {
+            await this.deckService.importThronesDbDeck(
+                'Stark',
+                importedDeck({ thronesDbTags: 'aggro' })
+            );
+            const [{ id: deckId }] = await db.query(
+                'SELECT id FROM decks WHERE thronesdb_uuid = $1',
+                [Uuid]
+            );
+            const [aggro] = await this.tagService.getTagsForDeck(deckId);
+            await this.tagService.removeTagFromDeck('Stark', deckId, aggro.id);
+            await this.tagService.addTagToDeck('Stark', deckId, 'Aggro');
+
+            await this.deckService.syncThronesDbDeck(
+                'Stark',
+                importedDeck({ thronesDbTags: 'aggro' })
+            );
+
+            expect(tagNames(await this.tagService.getTagsForDeck(deckId))).toEqual(['Aggro']);
+        });
+
+        it('only keeps off removed tags that came from ThronesDB', async function () {
+            await this.deckService.importThronesDbDeck('Stark', importedDeck());
+            const [{ id: deckId }] = await db.query(
+                'SELECT id FROM decks WHERE thronesdb_uuid = $1',
+                [Uuid]
+            );
+            const [aggro] = await this.tagService.addTagToDeck('Stark', deckId, 'aggro');
+            await this.tagService.removeTagFromDeck('Stark', deckId, aggro.id);
+
+            await this.deckService.syncThronesDbDeck(
+                'Stark',
+                importedDeck({ thronesDbTags: 'aggro' })
+            );
+
+            expect(tagNames(await this.tagService.getTagsForDeck(deckId))).toEqual(['aggro']);
         });
 
         it('leaves off ThronesDB tags past the limit for a deck', async function () {
