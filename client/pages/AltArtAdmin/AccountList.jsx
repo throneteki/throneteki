@@ -4,6 +4,7 @@ import { Button } from '@heroui/react';
 import Field from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
 import { failureMessage, formatCount } from '../../Components/AltArts/altArtFormat';
+import { MaxRecipientsPerSend } from '../../../shared/altArts';
 import AccountsView from './AccountsView';
 import BulkAddDialog from './BulkAddDialog';
 
@@ -13,14 +14,13 @@ const splitNames = (text) =>
         .map((name) => name.trim())
         .filter(Boolean);
 
-const AccountList = ({ artId, accounts, onChange, lookup, loadEligible }) => {
+const AccountList = ({ artId, accounts, onChange, lookup }) => {
     const [text, setText] = useState('');
     const [problem, setProblem] = useState();
     const [isBulkOpen, setIsBulkOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const rows = useMemo(() => accounts.map((account) => ({ name: account.username })), [accounts]);
 
-    // Sorts entered names into accounts that can be added and names that can't, with why
     const classify = async (entered) => {
         const listed = new Set(accounts.map((account) => account.username.toLowerCase()));
         const seen = new Set();
@@ -42,6 +42,14 @@ const AccountList = ({ artId, accounts, onChange, lookup, loadEligible }) => {
 
             seen.add(key);
         });
+
+        skipped.push(
+            ...fresh.splice(Math.max(0, MaxRecipientsPerSend - accounts.length)).map((name) => ({
+                name,
+                reason: `Over the limit of ${formatCount(MaxRecipientsPerSend)} accounts a send`,
+                index: order(name)
+            }))
+        );
 
         let found = [];
         if (fresh.length > 0) {
@@ -183,15 +191,6 @@ const AccountList = ({ artId, accounts, onChange, lookup, loadEligible }) => {
                 isOpen={isBulkOpen}
                 onClose={() => setIsBulkOpen(false)}
                 onCheck={classify}
-                onLoadAll={async () => {
-                    const listed = new Set(
-                        accounts.map((account) => account.username.toLowerCase())
-                    );
-
-                    return (await loadEligible()).filter(
-                        (account) => !listed.has(account.username.toLowerCase())
-                    );
-                }}
                 onAdd={(found) => onChange([...accounts, ...found])}
             />
         </div>

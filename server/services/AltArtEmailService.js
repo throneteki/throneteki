@@ -78,10 +78,7 @@ ${expiry ? `<p style="font-size:14px;line-height:20px;margin:12px 0 0;">Redeem i
 }
 
 const EmailsPerSecond = 10;
-// Grants are looked up a few at a time, so a queue of thousands holds only their ids
-const LoadChunk = 50;
 
-// One queue for every send, so sends that overlap share the same steady rate
 class AltArtEmailService {
     constructor(configService, emailService, altArtService) {
         this.configService = configService;
@@ -113,19 +110,48 @@ class AltArtEmailService {
         }
     }
 
-    async resumeEmails() {
-        this.enqueue(await this.altArtService.getUnsentEmailGrantIds());
-    }
-
     async work() {
         while (this.queue.length > 0) {
-            const grants = await this.altArtService.getGrantEmails(this.queue.splice(0, LoadChunk));
-            for (const grant of grants) {
-                const started = Date.now();
-                await this.sendGrantEmail(grant);
-                await sleep(Math.max(0, 1000 / EmailsPerSecond - (Date.now() - started)));
+            await this.sendPaced(this.queue.shift(), EmailsPerSecond);
+        }
+    }
+
+    async sendWaiting({ artId, dryRun = false, perSecond = EmailsPerSecond, progress = () => {} }) {
+        const grantIds = await this.altArtService.getWaitingEmailGrantIds(artId);
+        const result = { waiting: grantIds.length, sent: 0, failed: 0 };
+        progress(`${grantIds.length} emails waiting`);
+
+        if (dryRun) {
+            return result;
+        }
+
+        for (const [index, grantId] of grantIds.entries()) {
+            const outcome = await this.sendPaced(grantId, perSecond);
+            if (outcome) {
+                result[outcome]++;
+            }
+
+            if ((index + 1) % 100 === 0) {
+                progress(`${index + 1} of ${grantIds.length}`);
             }
         }
+
+        return result;
+    }
+
+    // Resolves 'sent' or 'failed', or undefined when the grant no longer needs an email or
+    // something else has claimed it
+    async sendPaced(grantId, perSecond) {
+        const started = Date.now();
+        const grant = await this.altArtService.claimGrantEmail(grantId);
+        if (!grant) {
+            return undefined;
+        }
+
+        const sent = await this.sendGrantEmail(grant);
+        await sleep(Math.max(0, 1000 / perSecond - (Date.now() - started)));
+
+        return sent ? 'sent' : 'failed';
     }
 
     // Emails are a courtesy: the grant stands, and shows in Alt Arts, whether or not one is sent
@@ -152,7 +178,8 @@ class AltArtEmailService {
         await (sent
             ? this.altArtService.markEmailSent(grant.grantId)
             : this.altArtService.markEmailFailed(grant.grantId));
-        this.altArtService.emit('altArtSendProgress', grant.sendId);
+
+        return sent;
     }
 }
 

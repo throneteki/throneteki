@@ -116,15 +116,15 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
 
     const onSend = async () => {
         try {
-            const send = await sources.send({
+            const { sent } = await sources.send({
                 usernames: accounts.map((account) => account.username),
                 ...options
             });
-            toast.success(`Send to ${accountsLabel(accounts.length)} started`);
+            toast.success(`Sent to ${accountsLabel(sent)}`);
             setAccounts([]);
-            onSent(art, send);
+            onSent(art);
         } catch (err) {
-            toast.error(failureMessage('start the send', err));
+            toast.error(failureMessage('send the art', err));
         }
     };
 
@@ -193,7 +193,6 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
                             accounts={accounts}
                             onChange={setAccounts}
                             lookup={sources.lookup}
-                            loadEligible={sources.loadEligible}
                         />
                     ) : (
                         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
@@ -301,9 +300,8 @@ const SendTab = ({ artId, onArtChange, canAddAccounts, onCodes, onSent }) => {
                     Are you sure you want to send this alt art to {sendLabel}? Once sent:
                 </p>
                 <ul className='mt-2 flex list-disc flex-col gap-1 ps-5 text-ink-dim'>
-                    <li>Each account receives it, and is emailed.</li>
-                    <li>The send cannot be stopped.</li>
-                    <li>Its progress shows in Tracking. You can leave the page.</li>
+                    <li>Each account receives it straight away, and is emailed.</li>
+                    <li>It can only be taken back by revoking each one in Tracking.</li>
                 </ul>
             </ConfirmDialog>
             {preview && (

@@ -19,6 +19,7 @@
         "start": "node ./index.js",
         "gamenode": "node ./server/gamenode/index.js",
         "wrapped": "node ./server/scripts/wrapped.js",
+        "alt-arts": "node ./server/scripts/altArts.js",
         "db:migrate": "node ./server/db/migrate.js up",
         "db:migrate:down": "node ./server/db/migrate.js down",
         "db:migrate:create": "node-pg-migrate create --migrations-dir server/db/migrations --migration-file-language sql",

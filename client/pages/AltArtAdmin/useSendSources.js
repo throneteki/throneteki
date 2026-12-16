@@ -1,16 +1,12 @@
 import { useMemo } from 'react';
-import { createMockAccounts, createMockSendableArts, isDevMock } from '../../dev/mockData';
-import { mockAltArtSends } from '../../dev/mockAltArtSends';
+import { createMockSendableArts, isDevMock } from '../../dev/mockData';
 import {
     useGenerateAltArtCodesMutation,
     useGetAltArtOptionsQuery,
     useGetAltArtQuery,
-    useLazyGetEligibleAltArtRecipientsQuery,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation
 } from '../../redux/middleware/api';
-
-const MockAccountCount = 3214;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -20,7 +16,6 @@ const useServerSources = (artId, skip) => {
     });
     const { currentData: preview } = useGetAltArtQuery(artId, { skip: skip || !artId });
     const [lookup] = usePreviewAltArtRecipientsMutation();
-    const [loadEligible] = useLazyGetEligibleAltArtRecipientsQuery();
     const [send, { isLoading: isSending }] = useSendAltArtMutation();
     const [generate, { isLoading: isGenerating }] = useGenerateAltArtCodesMutation();
 
@@ -31,7 +26,6 @@ const useServerSources = (artId, skip) => {
         isSending,
         isGenerating,
         lookup: (usernames) => lookup({ id: artId, usernames }).unwrap(),
-        loadEligible: () => loadEligible(artId).unwrap(),
         send: (body) => send({ id: artId, ...body }).unwrap(),
         generate: (body) => generate({ id: artId, ...body }).unwrap()
     };
@@ -63,13 +57,9 @@ const useMockSources = (artId) => {
                 alreadyHave: []
             };
         },
-        loadEligible: async () => {
-            await delay(600);
-            return createMockAccounts(MockAccountCount);
-        },
-        send: async ({ usernames, message }) => {
+        send: async ({ usernames }) => {
             await delay(300);
-            return mockAltArtSends.start(usernames.length, message);
+            return { sent: usernames.length };
         },
         generate: async ({ count }) => {
             await delay(300);

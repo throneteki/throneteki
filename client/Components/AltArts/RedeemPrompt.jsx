@@ -21,8 +21,6 @@ const writeDismissed = (ids) => {
     }
 };
 
-// Offers waiting alt arts once per session, and again when a new one arrives. Never during a
-// game: the badge on the avatar is enough there.
 const RedeemPrompt = () => {
     const { pending, owned, username } = useAltArts();
     const inGame = useSelector((state) => !!state.lobby.currentGame?.started);

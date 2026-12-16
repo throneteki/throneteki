@@ -50,7 +50,6 @@ describe('alt art emails', function () {
         const grant = (grantId, overrides = {}) => ({
             ...art,
             grantId,
-            sendId: '7',
             username: `player${grantId}`,
             email: `player${grantId}@example.com`,
             ...overrides
@@ -58,10 +57,10 @@ describe('alt art emails', function () {
 
         const setup = (sendEmail) => {
             const altArtService = Object.assign(new EventEmitter(), {
-                getGrantEmails: vi.fn(async (ids) => ids.map((id) => grant(id))),
+                claimGrantEmail: vi.fn(async (id) => grant(id)),
                 markEmailSent: vi.fn(),
                 markEmailFailed: vi.fn(),
-                getUnsentEmailGrantIds: vi.fn(async () => ['9'])
+                getWaitingEmailGrantIds: vi.fn(async () => ['8', '9'])
             });
             const emailService = { sendEmail: vi.fn(sendEmail) };
             const service = new AltArtEmailService(
@@ -75,8 +74,6 @@ describe('alt art emails', function () {
 
         it('should email grants as they are created, recording each one sent', async function () {
             const { altArtService, emailService } = setup(async () => true);
-            const progress = vi.fn();
-            altArtService.on('altArtSendProgress', progress);
 
             altArtService.emit('altArtGrantsCreated', ['1', '2']);
 
@@ -86,7 +83,19 @@ describe('alt art emails', function () {
                 'player2@example.com'
             ]);
             expect(altArtService.markEmailFailed).not.toHaveBeenCalled();
-            expect(progress).toHaveBeenCalledWith('7');
+        });
+
+        it('should skip a grant that is already claimed or no longer needs an email', async function () {
+            const { altArtService, emailService } = setup(async () => true);
+            altArtService.claimGrantEmail.mockImplementation(async (id) =>
+                id === '1' ? undefined : grant(id)
+            );
+
+            altArtService.emit('altArtGrantsCreated', ['1', '2']);
+
+            await vi.waitFor(() => expect(altArtService.markEmailSent).toHaveBeenCalledWith('2'));
+            expect(emailService.sendEmail).toHaveBeenCalledTimes(1);
+            expect(altArtService.markEmailSent).toHaveBeenCalledTimes(1);
         });
 
         it('should record an email that could not be sent, and carry on with the rest', async function () {
@@ -108,12 +117,27 @@ describe('alt art emails', function () {
             await vi.waitFor(() => expect(altArtService.markEmailFailed).toHaveBeenCalledWith('1'));
         });
 
-        it('should pick up emails a restart left unsent', async function () {
-            const { altArtService, service } = setup(async () => true);
+        it('should send the waiting emails for the script, counting what was sent and failed', async function () {
+            const { altArtService, service } = setup(
+                async (address) => address !== 'player9@example.com'
+            );
 
-            await service.resumeEmails();
+            const result = await service.sendWaiting({ artId: '3', perSecond: 100 });
 
-            await vi.waitFor(() => expect(altArtService.markEmailSent).toHaveBeenCalledWith('9'));
+            expect(altArtService.getWaitingEmailGrantIds).toHaveBeenCalledWith('3');
+            expect(result).toEqual({ waiting: 2, sent: 1, failed: 1 });
+            expect(altArtService.markEmailSent).toHaveBeenCalledWith('8');
+            expect(altArtService.markEmailFailed).toHaveBeenCalledWith('9');
+        });
+
+        it('should only count the waiting emails on a dry run', async function () {
+            const { altArtService, emailService, service } = setup(async () => true);
+
+            const result = await service.sendWaiting({ dryRun: true });
+
+            expect(result).toEqual({ waiting: 2, sent: 0, failed: 0 });
+            expect(altArtService.claimGrantEmail).not.toHaveBeenCalled();
+            expect(emailService.sendEmail).not.toHaveBeenCalled();
         });
 
         it('should send no more than ten emails a second', async function () {
@@ -141,7 +165,7 @@ describe('lobby alt art notices', function () {
         expect(lobby.sockets.c.send).not.toHaveBeenCalled();
     });
 
-    describe('send progress', function () {
+    describe('admin updates', function () {
         beforeEach(() => vi.useFakeTimers());
         afterEach(() => vi.useRealTimers());
 
@@ -158,20 +182,20 @@ describe('lobby alt art notices', function () {
                 guest: { send: vi.fn() }
             };
 
-            lobby.notifyAltArtAdmins('send:7', 'altartsendprogress', '7');
-            lobby.notifyAltArtAdmins('send:7', 'altartsendprogress', '7');
-            lobby.notifyAltArtAdmins('send:8', 'altartsendprogress', '8');
+            lobby.notifyAltArtAdmins('art:7', 'altartchanged', '7');
+            lobby.notifyAltArtAdmins('art:7', 'altartchanged', '7');
+            lobby.notifyAltArtAdmins('art:8', 'altartchanged', '8');
             expect(lobby.sockets.admin.send).not.toHaveBeenCalled();
 
             vi.advanceTimersByTime(1000);
-            lobby.notifyAltArtAdmins('send:7', 'altartsendprogress', '7');
+            lobby.notifyAltArtAdmins('art:7', 'altartchanged', '7');
             lobby.notifyAltArtAdmins('grants', 'altartgrantschanged');
             vi.advanceTimersByTime(1000);
 
             expect(lobby.sockets.admin.send.mock.calls).toEqual([
-                ['altartsendprogress', '7'],
-                ['altartsendprogress', '8'],
-                ['altartsendprogress', '7'],
+                ['altartchanged', '7'],
+                ['altartchanged', '8'],
+                ['altartchanged', '7'],
                 ['altartgrantschanged']
             ]);
             expect(lobby.sockets.other.send).not.toHaveBeenCalled();

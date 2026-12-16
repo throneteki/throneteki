@@ -20,7 +20,6 @@ const AltArtAdmin = ({ initialTab }) => {
     );
     const [sendArtId, setSendArtId] = useState(isMock ? createMockSendableArts()[0]._id : null);
     const [trackingArtId, setTrackingArtId] = useState(null);
-    const [startedSendIds, setStartedSendIds] = useState([]);
     const [generated, setGenerated] = useState();
     const [isCodesOpen, setIsCodesOpen] = useState(false);
 
@@ -37,8 +36,7 @@ const AltArtAdmin = ({ initialTab }) => {
         setTab('send');
     };
 
-    const showSend = (art, send) => {
-        setStartedSendIds((current) => [...current, send._id]);
+    const showSend = (art) => {
         setTrackingArtId(art._id);
         setTab('tracking');
     };
@@ -72,13 +70,7 @@ const AltArtAdmin = ({ initialTab }) => {
         {
             id: 'tracking',
             label: 'Tracking',
-            panel: (
-                <TrackingTab
-                    artId={trackingArtId}
-                    onArtChange={setTrackingArtId}
-                    startedSendIds={startedSendIds}
-                />
-            )
+            panel: <TrackingTab artId={trackingArtId} onArtChange={setTrackingArtId} />
         }
     ];
 

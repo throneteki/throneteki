@@ -21,7 +21,6 @@ const TagTypes = {
     AltArt: 'AltArt',
     AltArtGrant: 'AltArtGrant',
     AltArtCollection: 'AltArtCollection',
-    AltArtSend: 'AltArtSend',
     ThronesDbStatus: 'ThronesDbStatus',
     ThronesDbDecks: 'ThronesDbDecks'
 };
@@ -502,28 +501,9 @@ export const apiSlice = createApi({
                 body: { usernames }
             })
         }),
-        getEligibleAltArtRecipients: builder.query({
-            query: (id) => `/alt-arts/${id}/recipients/eligible`,
-            keepUnusedDataFor: 0
-        }),
         sendAltArt: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/alt-arts/${id}/grants`, method: 'POST', body }),
-            invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant, TagTypes.AltArtSend]
-        }),
-        getAltArtSends: builder.query({
-            query: ({ active, keep, page, pageSize }) => ({
-                url: '/alt-art-sends',
-                params: active ? { active: 1, keep: keep.join(',') } : { page, pageSize }
-            }),
-            providesTags: [TagTypes.AltArtSend]
-        }),
-        retryAltArtSend: builder.mutation({
-            query: (id) => ({ url: `/alt-art-sends/${id}/retry`, method: 'POST' }),
-            invalidatesTags: [TagTypes.AltArtSend]
-        }),
-        retryAltArtSendEmails: builder.mutation({
-            query: (id) => ({ url: `/alt-art-sends/${id}/retry-emails`, method: 'POST' }),
-            invalidatesTags: [TagTypes.AltArtSend]
+            invalidatesTags: [TagTypes.AltArt, TagTypes.AltArtGrant]
         }),
         generateAltArtCodes: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/alt-arts/${id}/codes`, method: 'POST', body }),
@@ -785,7 +765,6 @@ export const altArtCollectionChanged = () =>
     apiSlice.util.invalidateTags([TagTypes.AltArtCollection]);
 export const altArtGrantsChanged = () =>
     apiSlice.util.invalidateTags([TagTypes.AltArt, TagTypes.AltArtGrant]);
-export const altArtSendsChanged = () => apiSlice.util.invalidateTags([TagTypes.AltArtSend]);
 
 export const {
     useGetNewsQuery,
@@ -845,10 +824,6 @@ export const {
     useDeleteAltArtMutation,
     usePreviewAltArtRecipientsMutation,
     useSendAltArtMutation,
-    useLazyGetEligibleAltArtRecipientsQuery,
-    useGetAltArtSendsQuery,
-    useRetryAltArtSendMutation,
-    useRetryAltArtSendEmailsMutation,
     useGenerateAltArtCodesMutation,
     useGetAltArtGrantsQuery,
     useGetAltArtGrantTotalsQuery,

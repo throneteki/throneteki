@@ -11,7 +11,6 @@ const slowImageMs = 5000;
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
-// Alt art images that failed: the card shows its original art instead
 const failedArts = new Set();
 
 const CardFace = ({

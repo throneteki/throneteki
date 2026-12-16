@@ -39,8 +39,6 @@ export const ArtDetails = ({ art, className }) => (
     </div>
 );
 
-// mode 'pending' walks through waiting arts one at a time; mode 'code' asks for a code. The mock
-// page passes redeemGrant and setArtInUse to work without a server; isPreview redeems nothing.
 const RedeemDialog = ({
     mode,
     isOpen,
@@ -127,7 +125,7 @@ const RedeemDialog = ({
             setRedeemed(await redeemCode({ username, code: code.trim() }).unwrap());
             setCode('');
         } catch {
-            // Shown under the field
+            // The mutation's error is shown under the field
         }
     };
 

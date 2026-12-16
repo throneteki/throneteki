@@ -19,7 +19,6 @@ export const errorMessage = (err, fallback) =>
 
 const asSentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
-// "Couldn't save the art." then the server's reason, or a nudge to try again
 export const failureMessage = (action, err) => {
     const reason = errorMessage(err, '');
 
@@ -34,15 +33,6 @@ export const formatCount = (value) => value.toLocaleString('en');
 
 export const accountsLabel = (count) =>
     `${formatCount(count)} ${count === 1 ? 'account' : 'accounts'}`;
-
-// Matches the server's list of sends worth watching: only 'done' drops off it
-export const sendPhase = (send) => {
-    if (['running', 'failed'].includes(send.status)) {
-        return send.status;
-    }
-
-    return send.emailsSent + send.emailsFailed < send.emailsTotal ? 'emailing' : 'done';
-};
 
 // A date input's day, as the last moment of that day in UTC
 export const endOfDayIso = (dateInput) =>
@@ -75,8 +65,6 @@ export const grantMethod = (grant) => {
 const factionName = (code) =>
     Object.values(Constants.Factions).find((faction) => faction.value === code)?.name;
 
-// Every card that can have alt art, labelled as ThronesDB does (the pack only when a name repeats).
-// Searching matches the card name alone.
 export const artCardItems = (cards) => {
     if (!cards) {
         return [];

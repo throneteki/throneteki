@@ -26,7 +26,6 @@ async function runServer() {
     );
 
     await lobby.init();
-    lobby.resumeAltArtSends();
     maintenanceService.start();
 
     pmx.action('status', (reply) => {

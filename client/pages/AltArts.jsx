@@ -36,7 +36,6 @@ const Legend = ({ items }) => (
     </p>
 );
 
-// Owned arts grouped by card, in card code order (the order cards are printed in)
 const groupByCard = (owned) => {
     const groups = new Map();
     for (const art of owned) {

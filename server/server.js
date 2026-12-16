@@ -59,9 +59,6 @@ class Server {
         );
         app.use(passport.initialize());
 
-        // A send to every account carries thousands of usernames. The parser below skips a body
-        // that is already parsed, so every other route keeps the default limit.
-        app.use('/api/alt-arts', bodyParser.json({ limit: '1mb' }));
         app.use(bodyParser.json());
         app.use(bodyParser.urlencoded({ extended: false }));
 

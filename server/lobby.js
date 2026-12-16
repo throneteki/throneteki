@@ -10,7 +10,6 @@ import User from './models/User.js';
 import { sortBy } from './Array.js';
 import { deckCardCodes } from './services/DeckService.js';
 
-const AltArtExpiryIntervalMs = 10 * 60 * 1000;
 const AltArtAdminUpdateMs = 1000;
 
 const MaxChatMessageLength = 512;
@@ -42,9 +41,6 @@ class Lobby {
         this.userService.on('onBlocklistChanged', this.onBlocklistChanged.bind(this));
         this.altArtService.on('altArtsSent', this.onAltArtsSent.bind(this));
         this.altArtService.on('altArtsChanged', this.onAltArtsSent.bind(this));
-        this.altArtService.on('altArtSendProgress', (sendId) =>
-            this.notifyAltArtAdmins(`send:${sendId}`, 'altartsendprogress', sendId)
-        );
         this.altArtService.on('altArtGrantsChanged', () =>
             this.notifyAltArtAdmins('grants', 'altartgrantschanged')
         );
@@ -73,7 +69,6 @@ class Lobby {
         });
 
         setInterval(() => this.clearStalePendingGames(), 60 * 1000);
-        setInterval(() => this.expireAltArts(), AltArtExpiryIntervalMs);
     }
 
     async init() {
@@ -1177,26 +1172,6 @@ class Lobby {
                 }
             }, AltArtAdminUpdateMs)
         );
-    }
-
-    async resumeAltArtSends() {
-        try {
-            for (const sendId of await this.altArtService.getRunningSendIds()) {
-                this.altArtService.startSend(sendId);
-            }
-
-            await ServiceFactory.altArtEmailService(this.configService).resumeEmails();
-        } catch (err) {
-            logger.error('Error resuming alt art sends %s', err);
-        }
-    }
-
-    async expireAltArts() {
-        try {
-            await this.altArtService.expirePendingGrants();
-        } catch (err) {
-            logger.error('Error expiring alt arts %s', err);
-        }
     }
 
     onBlocklistChanged(user) {

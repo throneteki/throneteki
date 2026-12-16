@@ -203,6 +203,7 @@ const factory = {
             services.maintenanceService = new MaintenanceService(
                 userService,
                 abuseService,
+                factory.altArtService(configService),
                 configService
             );
         }

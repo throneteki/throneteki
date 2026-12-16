@@ -6,6 +6,7 @@ import Dialog from '../../Components/Site/Dialog';
 import { TextAreaField } from '../../Components/Site/Field';
 import PendingButton from '../../Components/Site/PendingButton';
 import { failureMessage, formatCount } from '../../Components/AltArts/altArtFormat';
+import { MaxRecipientsPerSend } from '../../../shared/altArts';
 import AccountsView from './AccountsView';
 
 const Section = ({ title, tone, children }) => (
@@ -17,10 +18,10 @@ const Section = ({ title, tone, children }) => (
     </section>
 );
 
-const BulkAddDialog = ({ isOpen, onClose, onCheck, onLoadAll, onAdd }) => {
+const BulkAddDialog = ({ isOpen, onClose, onCheck, onAdd }) => {
     const [text, setText] = useState('');
     const [review, setReview] = useState();
-    const [loading, setLoading] = useState();
+    const [isChecking, setIsChecking] = useState(false);
     const [wasOpen, setWasOpen] = useState(isOpen);
 
     if (isOpen !== wasOpen) {
@@ -53,26 +54,22 @@ const BulkAddDialog = ({ isOpen, onClose, onCheck, onLoadAll, onAdd }) => {
         [review]
     );
 
-    const load = async (kind, getReview) => {
-        setLoading(kind);
+    const checkNames = async () => {
+        setIsChecking(true);
         try {
-            setReview(await getReview());
+            setReview(await onCheck(names));
         } catch (err) {
             toast.error(failureMessage('check the accounts', err));
         } finally {
-            setLoading(undefined);
+            setIsChecking(false);
         }
     };
-
-    const checkNames = () => load('names', () => onCheck(names));
-    const loadAll = () =>
-        load('all', async () => ({ found: await onLoadAll(), skipped: [], isEveryone: true }));
 
     return (
         <Dialog
             isOpen={isOpen}
             size='lg'
-            onOpenChange={(open) => !open && !loading && onClose()}
+            onOpenChange={(open) => !open && !isChecking && onClose()}
             title='Bulk add accounts'
             footer={
                 <div className='flex w-full flex-wrap justify-end gap-2'>
@@ -95,22 +92,13 @@ const BulkAddDialog = ({ isOpen, onClose, onCheck, onLoadAll, onAdd }) => {
                         </>
                     ) : (
                         <>
-                            <PendingButton
-                                variant='tertiary'
-                                className='sm:me-auto'
-                                isDisabled={!!loading}
-                                isPending={loading === 'all'}
-                                onPress={loadAll}
-                            >
-                                All verified accounts
-                            </PendingButton>
-                            <Button variant='tertiary' isDisabled={!!loading} onPress={onClose}>
+                            <Button variant='tertiary' isDisabled={isChecking} onPress={onClose}>
                                 Cancel
                             </Button>
                             <PendingButton
                                 variant='primary'
-                                isDisabled={names.length === 0 || !!loading}
-                                isPending={loading === 'names'}
+                                isDisabled={names.length === 0 || isChecking}
+                                isPending={isChecking}
                                 onPress={checkNames}
                             >
                                 Check names
@@ -122,12 +110,6 @@ const BulkAddDialog = ({ isOpen, onClose, onCheck, onLoadAll, onAdd }) => {
         >
             {review ? (
                 <div className='flex flex-col gap-4'>
-                    {review.isEveryone && (
-                        <p className='text-sm text-ink-dim'>
-                            Every verified, enabled account that doesn&apos;t have this art and
-                            isn&apos;t in the list yet. Review them before adding.
-                        </p>
-                    )}
                     <Section title={`Will be added (${formatCount(review.found.length)})`}>
                         <AccountsView label='accounts to add' rows={foundRows} />
                     </Section>
@@ -143,11 +125,11 @@ const BulkAddDialog = ({ isOpen, onClose, onCheck, onLoadAll, onAdd }) => {
             ) : (
                 <TextAreaField
                     aria-label='Usernames'
-                    description='One per line, or separated by commas. Each is checked before anything is added. Or add every verified account.'
+                    description={`One per line, or separated by commas. Each is checked before anything is added. Up to ${formatCount(MaxRecipientsPerSend)} accounts a send.`}
                     rows={8}
                     value={text}
                     onValueChange={setText}
-                    isDisabled={!!loading}
+                    isDisabled={isChecking}
                 />
             )}
         </Dialog>

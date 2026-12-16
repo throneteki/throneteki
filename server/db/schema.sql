@@ -107,8 +107,8 @@ CREATE TABLE public.alt_art_grants (
     updated_by bigint,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     message text,
-    send_id bigint,
     email_failed_at timestamp with time zone,
+    email_claimed_at timestamp with time zone,
     CONSTRAINT alt_art_grants_code_hint_check CHECK (((code_hash IS NULL) = (code_hint IS NULL))),
     CONSTRAINT alt_art_grants_in_use_check CHECK (((NOT in_use) OR (status = 'redeemed'::text))),
     CONSTRAINT alt_art_grants_redeemed_check CHECK (((status = 'redeemed'::text) = ((redeemed_at IS NOT NULL) AND (revoked_at IS NULL)))),
@@ -124,43 +124,6 @@ CREATE TABLE public.alt_art_grants (
 
 ALTER TABLE public.alt_art_grants ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.alt_art_grants_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
---
--- Name: alt_art_sends; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.alt_art_sends (
-    id bigint NOT NULL,
-    alt_art_id bigint NOT NULL,
-    usernames text[] NOT NULL,
-    processed integer DEFAULT 0 NOT NULL,
-    sent integer DEFAULT 0 NOT NULL,
-    status text DEFAULT 'running'::text NOT NULL,
-    error text,
-    expires_at timestamp with time zone,
-    note text,
-    message text,
-    created_by bigint,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    finished_at timestamp with time zone,
-    CONSTRAINT alt_art_sends_finished_check CHECK (((status = 'done'::text) = (finished_at IS NOT NULL))),
-    CONSTRAINT alt_art_sends_processed_check CHECK (((processed >= 0) AND (processed <= cardinality(usernames)))),
-    CONSTRAINT alt_art_sends_status_check CHECK ((status = ANY (ARRAY['running'::text, 'done'::text, 'failed'::text])))
-);
-
---
--- Name: alt_art_sends_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.alt_art_sends ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.alt_art_sends_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -749,13 +712,6 @@ ALTER TABLE ONLY public.alt_art_grants
     ADD CONSTRAINT alt_art_grants_pkey PRIMARY KEY (id);
 
 --
--- Name: alt_art_sends alt_art_sends_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.alt_art_sends
-    ADD CONSTRAINT alt_art_sends_pkey PRIMARY KEY (id);
-
---
 -- Name: alt_arts alt_arts_id_card_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1077,28 +1033,10 @@ CREATE UNIQUE INDEX alt_art_grants_in_use_idx ON public.alt_art_grants USING btr
 CREATE UNIQUE INDEX alt_art_grants_live_idx ON public.alt_art_grants USING btree (alt_art_id, user_id) WHERE ((user_id IS NOT NULL) AND (status = ANY (ARRAY['pending'::text, 'redeemed'::text])));
 
 --
--- Name: alt_art_grants_send_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX alt_art_grants_send_idx ON public.alt_art_grants USING btree (send_id) WHERE (send_id IS NOT NULL);
-
---
 -- Name: alt_art_grants_user_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX alt_art_grants_user_idx ON public.alt_art_grants USING btree (user_id, status);
-
---
--- Name: alt_art_sends_created_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX alt_art_sends_created_idx ON public.alt_art_sends USING btree (created_at);
-
---
--- Name: alt_art_sends_running_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX alt_art_sends_running_idx ON public.alt_art_sends USING btree (id) WHERE (status = 'running'::text);
 
 --
 -- Name: alt_arts_card_code_idx; Type: INDEX; Schema: public; Owner: -
@@ -1279,13 +1217,6 @@ ALTER TABLE ONLY public.alt_art_grants
     ADD CONSTRAINT alt_art_grants_revoked_by_fkey FOREIGN KEY (revoked_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
--- Name: alt_art_grants alt_art_grants_send_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.alt_art_grants
-    ADD CONSTRAINT alt_art_grants_send_id_fkey FOREIGN KEY (send_id) REFERENCES public.alt_art_sends(id) ON DELETE SET NULL;
-
---
 -- Name: alt_art_grants alt_art_grants_sent_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1305,20 +1236,6 @@ ALTER TABLE ONLY public.alt_art_grants
 
 ALTER TABLE ONLY public.alt_art_grants
     ADD CONSTRAINT alt_art_grants_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
---
--- Name: alt_art_sends alt_art_sends_alt_art_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.alt_art_sends
-    ADD CONSTRAINT alt_art_sends_alt_art_id_fkey FOREIGN KEY (alt_art_id) REFERENCES public.alt_arts(id) ON DELETE RESTRICT;
-
---
--- Name: alt_art_sends alt_art_sends_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.alt_art_sends
-    ADD CONSTRAINT alt_art_sends_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 --
 -- Name: alt_arts alt_arts_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

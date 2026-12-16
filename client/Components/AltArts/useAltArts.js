@@ -35,7 +35,6 @@ const artsInUse = (collection) => {
     return artsInUseCache.get(collection);
 };
 
-// The art the logged-in player uses for a card, for screens outside games such as their decks
 export const useOwnArt = (code) => {
     const username = useSelector((state) => state.auth.user?.username);
     const { art } = useGetAltArtCollectionQuery(username, {

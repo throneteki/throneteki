@@ -61,7 +61,6 @@ function requireId(req, res, next) {
     next();
 }
 
-// A comma-separated list, keeping only the allowed values; none means no filter
 export function readList(value, allowed) {
     if (typeof value !== 'string') {
         return undefined;
@@ -213,7 +212,7 @@ function readArtForm(req, res, next) {
 export const init = function (server) {
     const configService = ServiceFactory.configService();
     const altArtService = ServiceFactory.altArtService(configService);
-    const altArtEmailService = ServiceFactory.altArtEmailService(configService);
+    ServiceFactory.altArtEmailService(configService);
     const storage = ServiceFactory.altArtStorageService(configService);
 
     if (!storage.isEnabled) {
@@ -464,87 +463,17 @@ export const init = function (server) {
             }
 
             try {
-                const send = await altArtService.createSend(
+                const result = await altArtService.sendArt(
                     req.params.id,
                     readUsernames(req.body.usernames),
                     options,
                     req.user._id
                 );
-                altArtService.startSend(send._id);
 
-                res.send({ success: true, data: send });
+                res.send({ success: true, data: result });
             } catch (err) {
                 fail(res, err, 'An error occurred sending the art');
             }
-        })
-    );
-
-    server.get(
-        '/api/alt-arts/:id/recipients/eligible',
-        authenticate,
-        requireAccountSender,
-        requireId,
-        wrapAsync(async (req, res) => {
-            res.send({
-                success: true,
-                data: await altArtService.getEligibleRecipients(req.params.id)
-            });
-        })
-    );
-
-    server.get(
-        '/api/alt-art-sends',
-        authenticate,
-        requireManager,
-        wrapAsync(async (req, res) => {
-            if (req.query.active) {
-                const keep = (typeof req.query.keep === 'string' ? req.query.keep.split(',') : [])
-                    .filter((id) => IdPattern.test(id))
-                    .slice(0, MaxPageSize);
-
-                return res.send({
-                    success: true,
-                    data: { sends: await altArtService.getSends({ active: true, keep }) }
-                });
-            }
-
-            const { pageSize, limit, offset } = readPaging(req.query);
-            const [sends, total] = await Promise.all([
-                altArtService.getSends({ limit, offset }),
-                altArtService.countSends()
-            ]);
-
-            res.send({ success: true, data: { sends, total, pageSize } });
-        })
-    );
-
-    server.post(
-        '/api/alt-art-sends/:id/retry',
-        authenticate,
-        requireAccountSender,
-        requireId,
-        wrapAsync(async (req, res) => {
-            try {
-                const send = await altArtService.retrySend(req.params.id);
-                altArtService.startSend(send._id);
-
-                res.send({ success: true, data: send });
-            } catch (err) {
-                fail(res, err, 'An error occurred retrying the send');
-            }
-        })
-    );
-
-    server.post(
-        '/api/alt-art-sends/:id/retry-emails',
-        authenticate,
-        requireAccountSender,
-        requireId,
-        wrapAsync(async (req, res) => {
-            const grantIds = await altArtService.retrySendEmails(req.params.id);
-            altArtEmailService.enqueue(grantIds);
-
-            res.send({ success: true, data: { retried: grantIds.length } });
         })
     );
 

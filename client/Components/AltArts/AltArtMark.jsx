@@ -2,7 +2,6 @@ import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faStar } from '@fortawesome/free-solid-svg-icons';
 
-// Marks the hover preview of a card shown in alternate art
 const AltArtMark = () => (
     <span
         role='img'

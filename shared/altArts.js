@@ -3,6 +3,7 @@ export const MaxAltArtBytes = 15 * 1024 * 1024;
 export const MaxAltArtPixels = 6000;
 export const MaxMessageLength = 500;
 export const MaxNoteLength = 200;
+export const MaxRecipientsPerSend = 1000;
 // Scans of a printed card (63 by 88 mm) are about 1.3% narrower than card images, so the shape
 // warning allows a little more than that
 const ShapeTolerance = 0.03;
@@ -22,7 +23,6 @@ export const ImageMessages = {
     uploadFailed: 'Image could not be uploaded. Try again later.'
 };
 
-// Why an image can't be used at all, or undefined when it can
 export function artImageError({ type, width, height }) {
     if (!AltArtImageTypes.includes(type)) {
         return ImageMessages.unsupported;
@@ -35,7 +35,6 @@ export function artImageError({ type, width, height }) {
     return undefined;
 }
 
-// How a usable image will look worse than the card's own image
 export function artImageWarnings({ width, height }, cardType) {
     const size = artSize(cardType);
     const warnings = [];
