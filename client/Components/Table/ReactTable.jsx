@@ -65,6 +65,14 @@ function ReactTable({
         setRowSelection(selectedRows || new Set([]));
     }, [selectedRows]);
 
+    // Reset during render rather than in an effect, so the old page isn't requested with new filters
+    const dataLoadArgKey = JSON.stringify(dataLoadArg);
+    const [pagedDataLoadArgKey, setPagedDataLoadArgKey] = useState(dataLoadArgKey);
+    if (dataLoadArgKey !== pagedDataLoadArgKey) {
+        setPagedDataLoadArgKey(dataLoadArgKey);
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+    }
+
     const fetchDataOptions = {
         columnFilters,
         pageIndex: pagination.pageIndex + 1,

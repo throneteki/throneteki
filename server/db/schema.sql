@@ -165,6 +165,16 @@ CREATE TABLE public.deck_cards (
 );
 
 --
+-- Name: deck_tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.deck_tags (
+    deck_id bigint NOT NULL,
+    tag_id bigint NOT NULL,
+    from_thronesdb boolean DEFAULT false NOT NULL
+);
+
+--
 -- Name: decks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -461,6 +471,31 @@ ALTER TABLE public.refresh_tokens ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTI
 );
 
 --
+-- Name: tags; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tags (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    name text NOT NULL,
+    colour text NOT NULL,
+    CONSTRAINT tags_colour_check CHECK ((colour = ANY (ARRAY['red'::text, 'orange'::text, 'yellow'::text, 'green'::text, 'teal'::text, 'blue'::text, 'purple'::text, 'pink'::text])))
+);
+
+--
+-- Name: tags_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tags ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.tags_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: user_backgrounds; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -659,6 +694,13 @@ ALTER TABLE ONLY public.deck_cards
     ADD CONSTRAINT deck_cards_pkey PRIMARY KEY (deck_id, section, "position");
 
 --
+-- Name: deck_tags deck_tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deck_tags
+    ADD CONSTRAINT deck_tags_pkey PRIMARY KEY (deck_id, tag_id);
+
+--
 -- Name: decks decks_mongo_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -806,6 +848,13 @@ ALTER TABLE ONLY public.refresh_tokens
     ADD CONSTRAINT refresh_tokens_token_id_key UNIQUE (token_id);
 
 --
+-- Name: tags tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_pkey PRIMARY KEY (id);
+
+--
 -- Name: user_backgrounds user_backgrounds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -892,6 +941,12 @@ CREATE INDEX abuse_events_username_idx ON public.abuse_events USING btree (usern
 CREATE INDEX banners_show_until_idx ON public.banners USING btree (show_until);
 
 --
+-- Name: deck_tags_tag_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX deck_tags_tag_id_idx ON public.deck_tags USING btree (tag_id);
+
+--
 -- Name: decks_event_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -968,6 +1023,12 @@ CREATE INDEX refresh_tokens_ip_idx ON public.refresh_tokens USING btree (ip);
 --
 
 CREATE INDEX refresh_tokens_user_id_idx ON public.refresh_tokens USING btree (user_id);
+
+--
+-- Name: tags_user_id_name_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tags_user_id_name_key ON public.tags USING btree (user_id, lower(name));
 
 --
 -- Name: user_permissions_permission_idx; Type: INDEX; Schema: public; Owner: -
@@ -1058,6 +1119,20 @@ ALTER TABLE ONLY public.deck_cards
     ADD CONSTRAINT deck_cards_deck_id_fkey FOREIGN KEY (deck_id) REFERENCES public.decks(id) ON DELETE CASCADE;
 
 --
+-- Name: deck_tags deck_tags_deck_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deck_tags
+    ADD CONSTRAINT deck_tags_deck_id_fkey FOREIGN KEY (deck_id) REFERENCES public.decks(id) ON DELETE CASCADE;
+
+--
+-- Name: deck_tags deck_tags_tag_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.deck_tags
+    ADD CONSTRAINT deck_tags_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES public.tags(id) ON DELETE CASCADE;
+
+--
 -- Name: decks decks_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1105,6 +1180,13 @@ ALTER TABLE ONLY public.messages
 
 ALTER TABLE ONLY public.refresh_tokens
     ADD CONSTRAINT refresh_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: tags tags_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: user_backgrounds user_backgrounds_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
