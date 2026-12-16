@@ -61,6 +61,37 @@ again each time it becomes active, so each new prompt gives a new one.
 - `game.stopClocks` stops every clock for good, even if setup finishes later. It runs when the game ends, won or not, and when the game
   node removes the game.
 
+## Disconnections
+
+The [DisconnectHandler](../server/game/GameHandlers/DisconnectHandler.js) tracks players whose
+connection to the game node has dropped. A dropped player counts as disconnected at once, but the
+other players are only told after 5 seconds, so a connection that comes straight back goes
+unnoticed.
+
+- After 30 seconds the player is long disconnected. In a joust the opponent may then leave and the
+  game ends with no winner; in a melee the others vote to wait longer or eliminate them.
+- The game node closes a game only once it is abandoned (`game.isAbandoned`): every player has left
+  or been disconnected for 5 minutes, and nobody is watching. A short drop on both sides at once
+  does not lose the game.
+- The node refuses a connection with a missing or expired token, rather than accepting it and
+  dropping it, because the client only retries a refused connection. The client renews its token
+  on each new handshake.
+
+## Inactivity
+
+The [InactivityHandler](../server/game/GameHandlers/InactivityHandler.js) tracks how long the game
+has waited on a player alone: they have the only active prompt. Who the game is waiting on is
+visible to everyone, so this uses no hidden information. For now it only collects data for the game
+node to log; it does not change the game.
+
+- The wait starts again when one of the player's own commands moves the game on: it changes their
+  prompt or adds to the game log. Clicking about without doing anything, and anything the opponent
+  does, leaves it running. `game.continue` updates it after every command.
+- A wait of 3 minutes or more is logged when it ends, with how it ended (`acted`, `moved on`,
+  `game over` or `game closed`) and how long the player had been disconnected.
+- The game node also logs each player leaving a game, each game over and each game closed
+  unfinished, with every player's state: eliminated, left, disconnected and waited on.
+
 ## Events
 
 Every state change is a `GameAction` ([GameActions](../server/game/GameActions)) that raises an

@@ -13,9 +13,11 @@ import TextHelper from '../TextHelper.js';
  * X is configurable, but defaulted to 30 seconds
  */
 class DisconnectHandler {
-    constructor(game, waitSeconds = 30) {
+    constructor(game, waitSeconds = 30, abandonSeconds = 5 * 60, graceSeconds = 5) {
         this.game = game;
         this.waitSeconds = waitSeconds;
+        this.abandonSeconds = abandonSeconds;
+        this.graceSeconds = graceSeconds;
 
         this.disconnections = {};
     }
@@ -28,6 +30,19 @@ class DisconnectHandler {
     /** Checks if player is has been disconnected longer than the allocated wait period (default 30 seconds) */
     isLongDisconnected(player) {
         return this.disconnections[player.name]?.longDisconnected || false;
+    }
+
+    disconnectedFor(player, now = Date.now()) {
+        const disconnection = this.disconnections[player.name];
+        return disconnection ? now - disconnection.disconnectedAt : 0;
+    }
+
+    /** Checks if player has been disconnected long enough for the game to be closed if nobody else is left */
+    isAbandoned(player) {
+        return (
+            this.isDisconnected(player) &&
+            this.disconnectedFor(player) >= this.abandonSeconds * 1000
+        );
     }
 
     waitForReconnect(player, handler = () => true) {
@@ -52,17 +67,23 @@ class DisconnectHandler {
             this.game.addAlert('warning', '{0} has disconnected', player);
             return;
         }
-        this.game.addAlert(
-            'warning',
-            '{0} has disconnected. The game will wait up to {1} for them to reconnect',
-            player,
-            TextHelper.duration(this.waitSeconds)
-        );
         const playerData = {
             disconnectedAt: new Date(),
             reason: 'disconnected'
         };
         this.disconnections[player.name] = playerData;
+
+        // A connection that comes straight back is not worth telling the other players about
+        playerData.announceTimer = setTimeout(() => {
+            playerData.announced = true;
+            this.game.addAlert(
+                'warning',
+                '{0} has disconnected. The game will wait up to {1} for them to reconnect',
+                player,
+                TextHelper.duration(this.waitSeconds - this.graceSeconds)
+            );
+            this.game.sendGameState();
+        }, this.graceSeconds * 1000);
 
         const initialWaitedFunc = (player) => {
             // Mark as a long disconnection
@@ -136,17 +157,13 @@ class DisconnectHandler {
         if (!this.isDisconnected(player)) {
             return;
         }
-        this.game.addAlert('info', '{0} has reconnected', player);
-        // Clears the timer, if they have one (can be undefined)
-        clearTimeout(this.disconnections[player.name].timer);
+        const disconnection = this.disconnections[player.name];
+        if (disconnection.announced) {
+            this.game.addAlert('info', '{0} has reconnected', player);
+        }
+        clearTimeout(disconnection.announceTimer);
+        clearTimeout(disconnection.timer);
         delete this.disconnections[player.name];
-    }
-
-    /** Whether a player is in a state where they must wait for an opponent to reconnect, mostly for checking if they can safely leave the game */
-    mustWaitForReconnections(player) {
-        return !this.game
-            .getOpponents(player)
-            .every((opponent) => this.isLongDisconnected(opponent));
     }
 }
 
