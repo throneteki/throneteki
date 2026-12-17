@@ -44,6 +44,7 @@ const NodeAdmin = () => {
     const nodeStatus = mockNodes ?? liveNodeStatus;
     const isConnected = useSelector((state) => state.lobby.connected);
     const [restarting, setRestarting] = useState();
+    const [isRestartOpen, setIsRestartOpen] = useState(false);
     const [waitingFor, setWaitingFor] = useState();
 
     useEffect(() => setWaitingFor(undefined), [liveNodeStatus, isConnected]);
@@ -122,7 +123,10 @@ const NodeAdmin = () => {
                                                 variant='ghost'
                                                 className='text-danger'
                                                 {...buttonState(`restart ${node.name}`)}
-                                                onPress={() => setRestarting(node)}
+                                                onPress={() => {
+                                                    setRestarting(node);
+                                                    setIsRestartOpen(true);
+                                                }}
                                             >
                                                 Restart
                                             </PendingButton>
@@ -159,7 +163,7 @@ const NodeAdmin = () => {
         >
             {content}
             <ConfirmDialog
-                isOpen={!!restarting}
+                isOpen={isRestartOpen}
                 isDestructive
                 title={restarting && `Restart ${restarting.name}?`}
                 message={
@@ -167,11 +171,11 @@ const NodeAdmin = () => {
                     `Its ${restarting.numGames} ${restarting.numGames === 1 ? 'game ends' : 'games end'} straight away. To let games finish first, disable it and wait.`
                 }
                 okLabel='Restart'
-                onOpenChange={(open) => !open && setRestarting(undefined)}
-                onCancel={() => setRestarting(undefined)}
+                onOpenChange={setIsRestartOpen}
+                onCancel={() => setIsRestartOpen(false)}
                 onOk={() => {
                     send(sendRestartNodeMessage(restarting.name), `restart ${restarting.name}`);
-                    setRestarting(undefined);
+                    setIsRestartOpen(false);
                 }}
             />
         </AdminPage>

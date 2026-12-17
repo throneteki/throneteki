@@ -133,6 +133,7 @@ const BannersAdmin = () => {
         useDeleteBannerMutation();
     const [editing, setEditing] = useState();
     const [deleting, setDeleting] = useState();
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [showFinished, setShowFinished] = useState(false);
     const editorRef = useRef();
 
@@ -206,7 +207,10 @@ const BannersAdmin = () => {
                                     isLocked={!!editing}
                                     isDeleting={isDeleting && deletingId === banner._id}
                                     onEdit={() => startEditing(banner)}
-                                    onDelete={() => setDeleting(banner)}
+                                    onDelete={() => {
+                                        setDeleting(banner);
+                                        setIsDeleteOpen(true);
+                                    }}
                                 />
                             ))}
                         </ul>
@@ -242,17 +246,17 @@ const BannersAdmin = () => {
             )}
             {content}
             <ConfirmDialog
-                isOpen={!!deleting}
+                isOpen={isDeleteOpen}
                 isDestructive
                 title='Delete this banner?'
                 message={deleting?.title}
                 okLabel='Delete'
                 cancelLabel='Keep it'
-                onOpenChange={(open) => !open && setDeleting(undefined)}
-                onCancel={() => setDeleting(undefined)}
+                onOpenChange={setIsDeleteOpen}
+                onCancel={() => setIsDeleteOpen(false)}
                 onOk={() => {
                     onDelete(deleting);
-                    setDeleting(undefined);
+                    setIsDeleteOpen(false);
                 }}
             />
         </AdminPage>
