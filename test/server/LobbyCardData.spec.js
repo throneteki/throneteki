@@ -7,7 +7,10 @@ describe('lobby card data for game nodes', function () {
         this.deckService = Object.assign(new EventEmitter(), {
             init: vi.fn(),
             cards: { '01001': { code: '01001', type: 'plot' } },
-            packs: [{ code: 'Core' }]
+            packs: [{ code: 'Core' }],
+            hasCardData() {
+                return !!this.cards && !!this.packs;
+            }
         });
         this.cardService = {
             getAllCards: vi.fn().mockResolvedValue({ '01001': { code: '01001', type: 'plot' } }),
@@ -16,19 +19,21 @@ describe('lobby card data for game nodes', function () {
             getRestrictedList: vi.fn().mockResolvedValue([{ name: 'RL' }])
         };
 
-        this.lobby = new Lobby(
-            {},
-            {
-                io: { use: vi.fn(), on: vi.fn() },
-                messageService: { on: vi.fn() },
-                cardService: this.cardService,
-                deckService: this.deckService,
-                eventService: { init: vi.fn() },
-                userService: { on: vi.fn() },
-                router: this.router,
-                config: {}
-            }
-        );
+        this.createLobby = () =>
+            new Lobby(
+                {},
+                {
+                    io: { use: vi.fn(), on: vi.fn() },
+                    messageService: { on: vi.fn() },
+                    cardService: this.cardService,
+                    deckService: this.deckService,
+                    eventService: { init: vi.fn() },
+                    userService: { on: vi.fn() },
+                    router: this.router,
+                    config: {}
+                }
+            );
+        this.lobby = this.createLobby();
         await this.lobby.init();
     });
 
@@ -43,6 +48,47 @@ describe('lobby card data for game nodes', function () {
         await vi.waitFor(() => expect(cardDataSent(this.router, 'node1')).toHaveLength(1));
 
         expect(cardDataSent(this.router, 'node1')[0].restrictedListData).toEqual([{ name: 'RL' }]);
+    });
+
+    it('sends a starting node its card data before the router can send it a game', function () {
+        this.lobby.onWorkerStarted('node1');
+
+        const [data] = cardDataSent(this.router, 'node1');
+        expect(data.cardData).toBe(this.deckService.cards);
+        expect(data.packData).toBe(this.deckService.packs);
+        expect(data.restrictedListData).toEqual([{ name: 'RL' }]);
+    });
+
+    it("sends a starting node the lobby's cards without querying the database", function () {
+        this.lobby.onWorkerStarted('node1');
+
+        expect(this.cardService.getAllCards).not.toHaveBeenCalled();
+        expect(this.cardService.getAllPacks).not.toHaveBeenCalled();
+    });
+
+    describe('when a node starts before the lobby has loaded card data', function () {
+        beforeEach(async function () {
+            this.router.sendCommand.mockClear();
+            this.deckService.cards = undefined;
+            this.deckService.init = vi.fn(async () => {
+                this.deckService.cards = { '01001': { code: '01001', type: 'plot' } };
+            });
+            this.lobby = this.createLobby();
+
+            this.lobby.onWorkerStarted('node1');
+        });
+
+        it('sends the node nothing yet', function () {
+            expect(cardDataSent(this.router, 'node1')).toHaveLength(0);
+        });
+
+        it('sends the node its card data once it has loaded', async function () {
+            await this.lobby.init();
+
+            const [data] = cardDataSent(this.router, 'node1');
+            expect(data.cardData).toBe(this.deckService.cards);
+            expect(data.restrictedListData).toEqual([{ name: 'RL' }]);
+        });
     });
 
     describe('when the deck service reloads card data', function () {
