@@ -27,6 +27,26 @@ spec:
                 deployTime: {{ .Values.deployTime | default "0" | quote }}
         spec:
             initContainers:
+                - name: wait-for-postgres
+                  image: postgres:16
+                  imagePullPolicy: IfNotPresent
+                  command:
+                      - sh
+                      - -c
+                      - |
+                          until pg_isready -h postgres.shared-services.svc.cluster.local -p 5432 -t 3; do
+                              echo 'Waiting for postgres...'; sleep 2
+                          done
+                - name: wait-for-redis
+                  image: redis:7
+                  imagePullPolicy: IfNotPresent
+                  command:
+                      - sh
+                      - -c
+                      - |
+                          until timeout 3 redis-cli -h redis.shared-services.svc.cluster.local ping 2>&1 | grep -qE 'PONG|NOAUTH'; do
+                              echo 'Waiting for redis...'; sleep 2
+                          done
                 # Runs before the pod is ready, so nginx has the new build's files before any page
                 # references them. Unchanged files are left alone to keep their ETags, and old hashed
                 # files stay for clients still on the previous build.
