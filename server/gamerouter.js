@@ -220,7 +220,9 @@ class GameRouter extends EventEmitter {
                 this.workers[identity] = {
                     identity: identity,
                     numGames: 0,
-                    ...message.arg
+                    ...message.arg,
+                    // Nodes say hello again whenever Redis reconnects, which must not undo an admin's disable
+                    disabled: !!this.workers[identity]?.disabled
                 };
                 worker = this.workers[identity];
 

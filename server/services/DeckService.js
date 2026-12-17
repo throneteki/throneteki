@@ -188,19 +188,27 @@ class DeckService extends EventEmitter {
     }
 
     async loadCardData() {
-        this.packs = await this.cardService.getAllPacks();
-        this.cards = await this.cardService.getAllCards();
+        const [packs, cards] = await Promise.all([
+            this.cardService.getAllPacks(),
+            this.cardService.getAllCards()
+        ]);
+        this.packs = packs;
+        this.cards = cards;
         this.unknownCardCodes = new Set();
+    }
+
+    hasCardData() {
+        return !!this.cards && !!this.packs;
     }
 
     // Card data is imported separately from deploys, so it can be newer than this cache.
     async ensureCardData(deck) {
         const isMissing = (code) => !this.cards[code] && !this.unknownCardCodes.has(code);
-        if (!deckCardCodes(deck).some(isMissing)) {
+        if (this.hasCardData() && !deckCardCodes(deck).some(isMissing)) {
             return;
         }
 
-        const unknownCardCodes = this.unknownCardCodes;
+        const unknownCardCodes = this.unknownCardCodes ?? new Set();
         await this.loadCardData();
         this.unknownCardCodes = unknownCardCodes;
         for (const code of deckCardCodes(deck).filter((code) => !this.cards[code])) {

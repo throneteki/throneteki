@@ -5,7 +5,6 @@ import {
     setActiveLegalityLists
 } from '../../deck-helper/compileLegalityLists.js';
 import defaultDb from '../db/index.js';
-import logger from '../log.js';
 
 const __dirname = import.meta.dirname;
 
@@ -78,13 +77,9 @@ class CardService {
     }
 
     async getAllCards() {
-        try {
-            const rows = await this.db.query('SELECT data FROM cards');
+        const rows = await this.db.query('SELECT data FROM cards');
 
-            return Object.fromEntries(rows.map((row) => [row.data.code, row.data]));
-        } catch (err) {
-            logger.info(err);
-        }
+        return Object.fromEntries(rows.map((row) => [row.data.code, row.data]));
     }
 
     async getTitleCards() {
@@ -94,15 +89,11 @@ class CardService {
     }
 
     async getAllPacks() {
-        try {
-            const rows = await this.db.query(
-                "SELECT data FROM packs ORDER BY data->>'releaseDate' NULLS LAST, code"
-            );
+        const rows = await this.db.query(
+            "SELECT data FROM packs ORDER BY data->>'releaseDate' NULLS LAST, code"
+        );
 
-            return rows.map((row) => row.data);
-        } catch (err) {
-            logger.info(err);
-        }
+        return rows.map((row) => row.data);
     }
 }
 
