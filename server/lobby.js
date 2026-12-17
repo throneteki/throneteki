@@ -1191,16 +1191,20 @@ class Lobby {
             this.cardService.getTitleCards(),
             this.cardService.getAllPacks(),
             this.cardService.getRestrictedList()
-        ]).then((results) => {
-            let [cards, titles, packs, restrictedList] = results;
-            this.nodeCardData = {
-                titleCardData: titles,
-                cardData: cards,
-                packData: packs,
-                restrictedListData: restrictedList
-            };
-            this.router.sendCommand(nodeName, 'CARDDATA', this.nodeCardData);
-        });
+        ])
+            .then((results) => {
+                let [cards, titles, packs, restrictedList] = results;
+                this.nodeCardData = {
+                    titleCardData: titles,
+                    cardData: cards,
+                    packData: packs,
+                    restrictedListData: restrictedList
+                };
+                this.router.sendCommand(nodeName, 'CARDDATA', this.nodeCardData);
+            })
+            .catch((err) => {
+                logger.error('Could not send card data to node %s', nodeName, err);
+            });
     }
 
     // Sent synchronously so it reaches the nodes before any game started with the new cards.

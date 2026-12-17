@@ -62,8 +62,14 @@ class Server {
         app.use(bodyParser.json());
         app.use(bodyParser.urlencoded({ extended: false }));
 
+        const deckService = options.deckService ?? ServiceFactory.deckService();
         app.get('/health', (req, res) => {
-            res.set('Cache-Control', 'no-store').send('OK');
+            res.set('Cache-Control', 'no-store');
+            if (!deckService.hasCardData()) {
+                return res.status(503).send('Card data not loaded');
+            }
+
+            res.send('OK');
         });
 
         await ApiInit(app, options);
