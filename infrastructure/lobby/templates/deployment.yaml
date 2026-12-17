@@ -1,3 +1,7 @@
+{{- $redisUrl := urlParse (.Values.nodeConfig.redisUrl | default "redis://redis.shared-services.svc.cluster.local:6379") }}
+{{- $redisHost := split ":" $redisUrl.host }}
+{{- $dbHost := dig "db" "host" "postgres.shared-services.svc.cluster.local" .Values.nodeConfig }}
+{{- $dbPort := dig "db" "port" 5432 .Values.nodeConfig }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,7 +38,7 @@ spec:
                       - sh
                       - -c
                       - |
-                          until pg_isready -h postgres.shared-services.svc.cluster.local -p 5432 -t 3; do
+                          until pg_isready -h {{ $dbHost }} -p {{ $dbPort }} -t 3; do
                               echo 'Waiting for postgres...'; sleep 2
                           done
                 - name: wait-for-redis
@@ -44,7 +48,7 @@ spec:
                       - sh
                       - -c
                       - |
-                          until timeout 3 redis-cli -h redis.shared-services.svc.cluster.local ping 2>&1 | grep -qE 'PONG|NOAUTH'; do
+                          until timeout 3 redis-cli -h {{ $redisHost._0 }} -p {{ $redisHost._1 | default "6379" }} ping 2>&1 | grep -qE 'PONG|NOAUTH'; do
                               echo 'Waiting for redis...'; sleep 2
                           done
                 # Runs before the pod is ready, so nginx has the new build's files before any page
@@ -80,6 +84,13 @@ spec:
                       initialDelaySeconds: 5
                       periodSeconds: 5
                       failureThreshold: 3
+                  livenessProbe:
+                      httpGet:
+                          path: /health
+                          port: 80
+                      initialDelaySeconds: 60
+                      periodSeconds: 10
+                      failureThreshold: 6
                   env:
                       - name: NODE_CONFIG
                         valueFrom:
