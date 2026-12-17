@@ -45,6 +45,9 @@ import { receiveNodeStatus } from '../reducers/admin';
 import { setAuthTokens } from '../reducers/auth';
 import { reconnectGameNow, startGameConnecting } from '../reducers/game';
 import { createSocketAuth } from '../refreshAuthToken';
+import { altArtCollectionChanged, altArtGrantsChanged } from './api';
+
+const AltArtReloadSpreadMs = 20 * 1000;
 
 const LobbyMessage = Object.freeze({
     ClearGameState: 'cleargamestate',
@@ -78,6 +81,8 @@ const LobbyMessage = Object.freeze({
     RestartNode: 'restartnode',
     NodeStatus: 'nodestatus',
     Motd: 'motd',
+    AltArtsPending: 'altartspending',
+    AltArtGrantsChanged: 'altartgrantschanged',
     WatchGame: 'watchgame',
     Authenticate: 'authenticate',
     Ping: 'ping'
@@ -201,6 +206,19 @@ const lobbyMiddleware = (store) => {
 
             socket.on(LobbyMessage.RemoveMessage, (messageId, deletedBy) => {
                 dispatch(receiveRemoveMessage(messageId, deletedBy));
+            });
+
+            // A send to up to a thousand accounts tells every player online at once, so each waits
+            // a moment at random before reloading
+            socket.on(LobbyMessage.AltArtsPending, () => {
+                setTimeout(
+                    () => dispatch(altArtCollectionChanged()),
+                    Math.random() * AltArtReloadSpreadMs
+                );
+            });
+
+            socket.on(LobbyMessage.AltArtGrantsChanged, () => {
+                dispatch(altArtGrantsChanged());
             });
 
             socket.on(LobbyMessage.Banner, (message) => {

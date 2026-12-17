@@ -272,7 +272,7 @@ function sanitizeSettings(settings) {
         result.promptDupes = !!settings.promptDupes;
     }
 
-    for (const key of ['hideInterrupts', 'hideReactions', 'keyboardShortcuts']) {
+    for (const key of ['hideInterrupts', 'hideReactions', 'keyboardShortcuts', 'showAltArts']) {
         if (Object.hasOwn(settings, key)) {
             result[key] = !!settings[key];
         }

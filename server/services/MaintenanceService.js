@@ -3,9 +3,10 @@ import logger from '../log.js';
 const DefaultCleanupIntervalMs = 6 * 60 * 60 * 1000;
 
 class MaintenanceService {
-    constructor(userService, abuseService, configService) {
+    constructor(userService, abuseService, altArtService, configService) {
         this.userService = userService;
         this.abuseService = abuseService;
+        this.altArtService = altArtService;
         this.configService = configService;
         this.cleanupIntervalMs =
             configService.getValue('maintenanceCleanupIntervalMs') || DefaultCleanupIntervalMs;
@@ -41,12 +42,14 @@ class MaintenanceService {
         let expiredUnverifiedAccounts = await this.userService.deleteExpiredUnverifiedAccounts();
         let removedRefreshTokens = await this.userService.cleanupRefreshTokens();
         let removedRegistrationEvents = await this.abuseService.cleanupOldRegistrationEvents();
+        let expiredAltArtGrants = await this.altArtService.expirePendingGrants();
 
         logger.info(
-            'Maintenance cleanup complete: expired_unverified=%s refresh_tokens=%s registration_events=%s',
+            'Maintenance cleanup complete: expired_unverified=%s refresh_tokens=%s registration_events=%s expired_alt_art_grants=%s',
             expiredUnverifiedAccounts,
             removedRefreshTokens,
-            removedRegistrationEvents
+            removedRegistrationEvents,
+            expiredAltArtGrants
         );
     }
 }

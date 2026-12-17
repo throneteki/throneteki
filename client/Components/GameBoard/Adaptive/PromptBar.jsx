@@ -230,7 +230,13 @@ const Chip = ({ button, onPress, fullWidth = false, shortcut }) => {
             <PendingSpinner pending={button.pending} corner={!fullWidth} />
         </Button>
     );
-    return button.card ? <CardHoverable code={button.card.code}>{chip}</CardHoverable> : chip;
+    return button.card ? (
+        <CardHoverable code={button.card.code} art={button.card.art}>
+            {chip}
+        </CardHoverable>
+    ) : (
+        chip
+    );
 };
 
 const ChipRows = ({ buttons, stacked = false, shortcuts = false, fill = true, onPress }) => (

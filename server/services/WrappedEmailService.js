@@ -2,10 +2,9 @@ import crypto from 'crypto';
 
 import defaultDb from '../db/index.js';
 import logger from '../log.js';
+import { sleep } from '../util.js';
 import EmailService from './EmailService.js';
 import { AvailableForSql, WrappedVersion } from './WrappedService.js';
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const FactionNames = {
     baratheon: 'House Baratheon',

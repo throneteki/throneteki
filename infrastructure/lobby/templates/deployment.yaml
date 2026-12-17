@@ -69,10 +69,17 @@ spec:
                   volumeMounts:
                       - name: avatars
                         mountPath: /usr/src/app/public/img/avatar
+                      # Alt-art images, written by the lobby when an admin saves an art
+                      - name: card-images
+                        mountPath: /usr/src/app/public/img/cards/alts
+                        subPath: alts
             volumes:
                 - name: avatars
                   persistentVolumeClaim:
                       claimName: throneteki-avatars
+                - name: card-images
+                  persistentVolumeClaim:
+                      claimName: throneteki-card-images
                 - name: site-files
                   persistentVolumeClaim:
                       claimName: throneteki-site-files

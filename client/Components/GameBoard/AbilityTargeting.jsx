@@ -11,10 +11,12 @@ const AbilityTargeting = ({ targets, source }) => {
         <CardHoverable
             key={index || card.code}
             code={card.code}
+            art={card.art}
             className='relative w-full min-w-0'
         >
             <CardImage
                 code={card.code || (card.shadowPosition ? 'cardback_shadow' : 'cardback')}
+                art={card.art}
                 size='normal'
             />
             {card.shadowPosition ? (

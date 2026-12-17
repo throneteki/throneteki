@@ -14,6 +14,8 @@
 
 - [Site design](design.md): the look of the site, its tokens and shared components. Read this
   before building or restyling a page.
+- [Alt arts](alt-art-plan.md): alt-art cards, from the admin screens to the game board, with the
+  decisions behind them.
 
 ## Other
 

@@ -8,10 +8,11 @@ import db from '../../db/index.js';
 import ServiceFactory from '../../services/ServiceFactory.js';
 
 class CardImport {
-    constructor(dataSource, imageSource, imageDir) {
+    constructor(dataSource, imageSource, imageDir, altArtImport) {
         this.dataSource = dataSource;
         this.imageSource = imageSource;
         this.imageDir = imageDir;
+        this.altArtImport = altArtImport;
         this.cardService = ServiceFactory.cardService();
     }
 
@@ -33,6 +34,7 @@ class CardImport {
         console.info(cards.length + ' cards fetched');
 
         await this.fetchImages(cards);
+        await this.altArtImport?.import();
     }
 
     fetchImages(cards) {

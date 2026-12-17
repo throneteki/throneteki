@@ -3,6 +3,7 @@ import commandLineArgs from 'command-line-args';
 
 import path from 'path';
 import CardImport from './fetchdata/CardImport.js';
+import AltArtImport from './fetchdata/AltArtImport.js';
 import CardgameDbImageSource from './fetchdata/CardgameDbImageSource.js';
 import JsonCardSource from './fetchdata/JsonCardSource.js';
 import NoImageSource from './fetchdata/NoImageSource.js';
@@ -53,6 +54,8 @@ let options = commandLineArgs(optionsDefinition);
 
 let dataSource = createDataSource(options);
 let imageSource = createImageSource(options);
-let cardImport = new CardImport(dataSource, imageSource, options['image-dir']);
+let imageDir = options['image-dir'];
+let altArtImport = options['no-images'] ? undefined : new AltArtImport(imageDir);
+let cardImport = new CardImport(dataSource, imageSource, imageDir, altArtImport);
 
 cardImport.import();

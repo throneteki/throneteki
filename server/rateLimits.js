@@ -55,6 +55,30 @@ export const backgroundUploadLimiter = createLimiter({
     keyGenerator: usernameKey((req) => req.user?.username)
 });
 
+const redeemUsername = (req) => req.user?.username;
+
+// Only failed attempts count, so redeeming a run of valid codes is never held up
+export const altArtRedeemIpLimiter = createLimiter({
+    windowMs: FifteenMinutes,
+    limit: 20,
+    failuresOnly: true
+});
+
+export const altArtRedeemUserLimiter = createLimiter({
+    windowMs: FifteenMinutes,
+    limit: 10,
+    keyGenerator: usernameKey(redeemUsername),
+    skip: missingUsername(redeemUsername),
+    failuresOnly: true
+});
+
+// Each request decodes and re-encodes an uploaded image
+export const altArtImageLimiter = createLimiter({
+    windowMs: OneHour,
+    limit: 120,
+    keyGenerator: usernameKey((req) => req.user?.username)
+});
+
 export const bannerUploadLimiter = createLimiter({
     windowMs: OneHour,
     limit: 30,

@@ -8,6 +8,9 @@ import GameRouter from './gamerouter.js';
 import ServiceFactory from './services/ServiceFactory.js';
 import User from './models/User.js';
 import { sortBy } from './Array.js';
+import { deckCardCodes } from './services/DeckService.js';
+
+const AltArtAdminUpdateMs = 1000;
 
 const MaxChatMessageLength = 512;
 
@@ -24,6 +27,8 @@ class Lobby {
         this.deckService = options.deckService || ServiceFactory.deckService();
         this.eventService = options.eventService || ServiceFactory.eventService();
         this.userService = options.userService || ServiceFactory.userService(this.configService);
+        this.altArtService =
+            options.altArtService || ServiceFactory.altArtService(this.configService);
         this.router = options.router || new GameRouter();
 
         this.router.on('onGameClosed', this.onGameClosed.bind(this));
@@ -34,6 +39,12 @@ class Lobby {
         this.router.on('onWorkerStarted', this.onWorkerStarted.bind(this));
 
         this.userService.on('onBlocklistChanged', this.onBlocklistChanged.bind(this));
+        this.altArtService.on('altArtsSent', this.onAltArtsSent.bind(this));
+        this.altArtService.on('altArtsChanged', this.onAltArtsSent.bind(this));
+        this.altArtService.on('altArtGrantsChanged', () =>
+            this.notifyAltArtAdmins('grants', 'altartgrantschanged')
+        );
+        this.altArtAdminUpdates = new Map();
 
         this.io = options.io || new socketio(server, { perMessageDeflate: false });
         this.io.use(this.handshake.bind(this));
@@ -619,6 +630,7 @@ class Lobby {
                     true,
                     this.deckService
                 );
+                await this.attachLockedDeckAltArts(game, socket.user);
 
                 socket.joinChannel(game.id);
                 this.sendGameState(game);
@@ -653,6 +665,8 @@ class Lobby {
             socket.send('passworderror', message);
             return;
         }
+
+        await this.attachLockedDeckAltArts(game, socket.user);
 
         socket.joinChannel(game.id);
 
@@ -859,9 +873,28 @@ class Lobby {
             return;
         }
 
+        await this.attachAltArts(deck, socket.user);
         game.selectDeck(socket.user.username, deck);
 
         this.sendGameState(game);
+    }
+
+    async attachAltArts(deck, user) {
+        const codes = [...new Set([...deckCardCodes(deck), deck.faction?.value].filter(Boolean))];
+
+        try {
+            deck.altArts = await this.altArtService.getArtsInUse(user._id, codes);
+        } catch (err) {
+            logger.error('Error loading alt arts for %s %s', user.username, err);
+            deck.altArts = {};
+        }
+    }
+
+    async attachLockedDeckAltArts(game, user) {
+        const deck = game.players?.[user.username]?.deck;
+        if (deck && !deck.altArts) {
+            await this.attachAltArts(deck, user);
+        }
     }
 
     onConnectFailed(socket) {
@@ -1107,6 +1140,35 @@ class Lobby {
                 socket.disconnect();
             }
         });
+    }
+
+    onAltArtsSent(usernames) {
+        const recipients = new Set(usernames);
+
+        for (let socket of Object.values(this.sockets)) {
+            if (socket.user && recipients.has(socket.user.username)) {
+                socket.send('altartspending');
+            }
+        }
+    }
+
+    // The update goes at the end of the second, so the last change is always reported
+    notifyAltArtAdmins(key, ...message) {
+        if (this.altArtAdminUpdates.has(key)) {
+            return;
+        }
+
+        this.altArtAdminUpdates.set(
+            key,
+            setTimeout(() => {
+                this.altArtAdminUpdates.delete(key);
+                for (let socket of Object.values(this.sockets)) {
+                    if (socket.user?.permissions?.canManageAltArts) {
+                        socket.send(...message);
+                    }
+                }
+            }, AltArtAdminUpdateMs)
+        );
     }
 
     onBlocklistChanged(user) {

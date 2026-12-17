@@ -6,18 +6,21 @@ const ConfirmDialog = ({
     isOpen,
     onOpenChange,
     title = 'Are you sure?',
+    subtitle,
     message,
     onOk,
     onCancel,
     okLabel = 'Yes',
     cancelLabel = 'No',
     placement = 'center',
-    isDestructive = false
+    isDestructive = false,
+    children
 }) => (
     <Dialog
         isOpen={isOpen}
         onOpenChange={onOpenChange}
         title={title}
+        subtitle={subtitle}
         placement={placement}
         size='sm'
         footer={({ close }) => (
@@ -43,7 +46,7 @@ const ConfirmDialog = ({
             </div>
         )}
     >
-        <p className='text-ink-dim'>{message}</p>
+        {children ?? <p className='text-ink-dim'>{message}</p>}
     </Dialog>
 );
 

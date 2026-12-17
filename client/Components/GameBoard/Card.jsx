@@ -423,6 +423,7 @@ const CardView = ({
 
     const { handlers: hoverHandlers, touchActive } = useCardHoverHandlers({
         code: card.code,
+        art: isFaceup ? card.art : undefined,
         notes: availabilityNotes,
         isDisabled: !!disableHover || isDragging,
         touchDelay: holdToDrag.hold
@@ -501,6 +502,7 @@ const CardView = ({
                     <div data-card-body='' className='card-body'>
                         <CardFace
                             code={imageCode}
+                            art={isFaceup ? card.art : undefined}
                             type={card.type}
                             orientation={card.type === 'plot' ? 'horizontal' : 'vertical'}
                         />

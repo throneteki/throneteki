@@ -118,6 +118,7 @@ const Profile = ({ section }) => {
         hideInterrupts: settings.hideInterrupts ?? true,
         hideReactions: settings.hideReactions ?? true,
         keyboardShortcuts: keyboardShortcutsEnabled(settings),
+        showAltArts: settings.showAltArts !== false,
         hud: normalizeHud(settings),
         background:
             !settings.background || (settings.background === 'custom' && !user.customBackground)
@@ -158,6 +159,7 @@ const Profile = ({ section }) => {
                                     hideInterrupts: values.hideInterrupts,
                                     hideReactions: values.hideReactions,
                                     keyboardShortcuts: values.keyboardShortcuts,
+                                    showAltArts: values.showAltArts,
                                     keywordSettings: {
                                         chooseOrder: values.chooseOrder,
                                         chooseCards: values.chooseCards

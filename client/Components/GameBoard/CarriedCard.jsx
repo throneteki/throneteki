@@ -57,7 +57,16 @@ const coverWith = (stack) => {
     return cover;
 };
 
-const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale, rectRef }) => {
+const CarriedCard = ({
+    uuid: carriedUuid,
+    code,
+    art,
+    orientation,
+    start,
+    grab,
+    scale,
+    rectRef
+}) => {
     const ref = useRef(null);
     const pointer = useRef(start);
     const tucked = useRef(false);
@@ -157,6 +166,7 @@ const CarriedCard = ({ uuid: carriedUuid, code, orientation, start, grab, scale,
                 <div data-carried-face='' style={{ backfaceVisibility: 'hidden' }}>
                     <CardImage
                         code={code}
+                        art={art}
                         orientation={orientation}
                         className='shadow-[0_14px_22px_rgba(0,0,0,0.5)]'
                     />

@@ -5,8 +5,12 @@ import classNames from 'classnames';
 export const tileClassName =
     'w-full cursor-pointer rounded-sm border border-gold-hair p-2 hover:bg-quiet data-[selected=true]:border-gold data-[selected=true]:bg-quiet';
 
-export const RadioOption = ({ value, className, contentClassName, children }) => (
-    <Radio value={value} className={classNames('relative', className)}>
+export const RadioOption = ({ value, isDisabled, className, contentClassName, children }) => (
+    <Radio
+        value={value}
+        isDisabled={isDisabled}
+        className={classNames('relative', isDisabled && 'opacity-50', className)}
+    >
         <Radio.Content
             className={classNames(
                 'static flex items-center gap-2 after:absolute after:inset-0',
@@ -29,6 +33,7 @@ const RadioField = ({
     options,
     orientation = 'vertical',
     isDisabled,
+    isRequired,
     className,
     optionsClassName,
     'aria-label': ariaLabel,
@@ -40,6 +45,7 @@ const RadioField = ({
         onChange={onChange}
         orientation={orientation}
         isDisabled={isDisabled}
+        isRequired={isRequired}
         aria-label={label ? undefined : ariaLabel}
         className={classNames('flex flex-col gap-2', className)}
     >

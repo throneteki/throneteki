@@ -239,8 +239,10 @@ a `title`: HeroUI's drops it.
 
 ### Fields
 
-`<Field>`, `<TextAreaField>`, `<SelectField>`, `<ComboField>` and `<RadioField>`, which put HeroUI's
-`TextField`, `Select`, `ComboBox` and `RadioGroup` together with a label above. The field is the `well`
+`<Field>`, `<TextAreaField>`, `<SelectField>`, `<ComboField>`, `<RadioField>` and
+`<CheckboxGroupField>`, which put HeroUI's `TextField`, `Select`, `ComboBox`, `RadioGroup` and
+`CheckboxGroup` together with a label above. A list's filters are a search field and checkbox
+groups on one row above it. The field is the `well`
 fill with a faint border, and the border turns `gold-line` while you type. Errors go under the field
 in `text-sm` `danger`.
 
@@ -265,7 +267,7 @@ don't use them for site messages.
 
 `<Tag tone>` labels a row's state: Private, Melee, Ended, Has errors. It is `text-xs` with a thin
 border and no fill: `gold-hair` and `ink-faint` by default, or `warning` and `danger` tones for
-states that need attention. Use it in place of HeroUI `Chip`.
+states that need attention, and `success` for a state that is done (a redeemed alt art). Use it in place of HeroUI `Chip`.
 
 ### Save bar
 

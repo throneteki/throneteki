@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import BannerNav from '../Components/Site/BannerNav';
 import Frame from '../Components/Site/Frame';
 import Page from './Page';
-import { AdminSections } from '../menus';
+import { AdminSections, hasPermission } from '../menus';
 
 const AdminPage = ({
     section,
@@ -16,10 +16,12 @@ const AdminPage = ({
     children
 }) => {
     const permissions = useSelector((state) => state.auth.user?.permissions);
-    const items = AdminSections.filter((item) => permissions?.[item.permission]).map((item) => ({
-        ...item,
-        label: item.title
-    }));
+    const items = AdminSections.filter((item) => hasPermission(permissions, item.permission)).map(
+        (item) => ({
+            ...item,
+            label: item.title
+        })
+    );
 
     return (
         <Page size='wide' className='max-w-310'>

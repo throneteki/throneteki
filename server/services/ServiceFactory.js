@@ -18,6 +18,9 @@ import GameService from './GameService.js';
 import NewsService from './NewsService.js';
 import ProblemReportService from './ProblemReportService.js';
 import BannerService from './BannerService.js';
+import AltArtService from './AltArtService.js';
+import AltArtEmailService from './AltArtEmailService.js';
+import AltArtStorageService from './AltArtStorageService.js';
 
 let services = {};
 
@@ -142,6 +145,31 @@ const factory = {
 
         return services.bannerService;
     },
+    altArtService: (configService = factory.configService()) => {
+        if (!services.altArtService) {
+            services.altArtService = new AltArtService(configService);
+        }
+
+        return services.altArtService;
+    },
+    altArtStorageService: (configService = factory.configService()) => {
+        if (!services.altArtStorageService) {
+            services.altArtStorageService = new AltArtStorageService(configService);
+        }
+
+        return services.altArtStorageService;
+    },
+    altArtEmailService: (configService = factory.configService()) => {
+        if (!services.altArtEmailService) {
+            services.altArtEmailService = new AltArtEmailService(
+                configService,
+                factory.emailService(configService),
+                factory.altArtService(configService)
+            );
+        }
+
+        return services.altArtEmailService;
+    },
     newsService: () => {
         if (!services.newsService) {
             services.newsService = new NewsService();
@@ -175,6 +203,7 @@ const factory = {
             services.maintenanceService = new MaintenanceService(
                 userService,
                 abuseService,
+                factory.altArtService(configService),
                 configService
             );
         }

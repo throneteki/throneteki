@@ -1,3 +1,5 @@
+export const hasPermission = (permissions, required) => !required || !!permissions?.[required];
+
 export const AdminSections = [
     { key: 'news', path: '/news', title: 'News', permission: 'canEditNews' },
     { key: 'users', path: '/users', title: 'Users', permission: 'canManageUsers' },
@@ -11,7 +13,8 @@ export const AdminSections = [
     { key: 'motd', path: '/admin/motd', title: 'MOTD', permission: 'canManageMotd' },
     { key: 'banners', path: '/admin/banners', title: 'Banners', permission: 'canManageBanners' },
     { key: 'banlist', path: '/banlist', title: 'Ban List', permission: 'canManageBanlist' },
-    { key: 'events', path: '/events', title: 'Events', permission: 'canManageEvents' }
+    { key: 'events', path: '/events', title: 'Events', permission: 'canManageEvents' },
+    { key: 'altarts', path: '/admin/alt-arts', title: 'Alt Arts', permission: 'canManageAltArts' }
 ];
 
 export const LeftMenu = [
@@ -39,6 +42,7 @@ export const RightMenu = [
 
 export const ProfileMenu = [
     { title: 'Profile', path: '/profile' },
+    { title: 'Alt Arts', path: '/alt-arts' },
     { title: 'Stats', path: '/stats' },
     { title: 'Logout', path: '/logout' }
 ];

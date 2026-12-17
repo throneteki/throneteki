@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const empty = { owner: null, type: null, code: null, notes: null };
+const empty = { owner: null, type: null, code: null, notes: null, art: null, overDialogs: false };
 
 let state = empty;
 let suppressed = false;
@@ -22,17 +22,19 @@ export const cardHoverStore = {
             emit();
         }
     },
-    show: (owner, { type, code, notes }) => {
+    show: (owner, { type, code, notes, art = null, overDialogs = false }) => {
         if (
             suppressed ||
             (state.owner === owner &&
                 state.type === type &&
                 state.code === code &&
-                state.notes === notes)
+                state.notes === notes &&
+                state.art === art &&
+                state.overDialogs === overDialogs)
         ) {
             return;
         }
-        state = { owner, type, code, notes };
+        state = { owner, type, code, notes, art, overDialogs };
         emit();
     },
     clear: (owner) => {

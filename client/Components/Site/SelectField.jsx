@@ -13,6 +13,7 @@ const SelectField = ({
     placeholder,
     selectionMode = 'single',
     isDisabled,
+    isRequired,
     className,
     style,
     renderValue,
@@ -26,6 +27,7 @@ const SelectField = ({
         placeholder={placeholder}
         selectionMode={selectionMode}
         isDisabled={isDisabled}
+        isRequired={isRequired}
         isInvalid={isInvalid ?? !!errorMessage}
         aria-label={label ? undefined : ariaLabel}
     >

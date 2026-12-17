@@ -3,6 +3,7 @@ import toRegex from 'path-to-regexp';
 import queryString from 'query-string';
 
 import routes from './routes';
+import { hasPermission } from './menus';
 import NotFound from './pages/NotFound';
 import Unauthorised from './pages/Unauthorised';
 
@@ -48,10 +49,7 @@ class Router {
                 continue;
             }
 
-            if (
-                route.permission &&
-                (!context.user || !context.user.permissions[route.permission])
-            ) {
+            if (route.permission && !hasPermission(context.user?.permissions, route.permission)) {
                 return <Unauthorised />;
             }
 

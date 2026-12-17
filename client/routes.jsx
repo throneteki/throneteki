@@ -21,6 +21,9 @@ import Redirect from './Components/Site/Redirect';
 import NodesAdmin from './pages/NodesAdmin';
 import MotdAdmin from './pages/MotdAdmin';
 import BannersAdmin from './pages/BannersAdmin';
+import AltArtAdmin from './pages/AltArtAdmin';
+import ArtEditor from './pages/AltArtAdmin/ArtEditor';
+import AltArts from './pages/AltArts';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
 import Privacy from './pages/Privacy';
 import Patreon from './pages/Patreon';
@@ -85,6 +88,7 @@ const routes = [
             )
     },
     { path: '/register', action: () => <Register key='register' /> },
+    { path: '/alt-arts', action: () => <AltArts key='altarts' /> },
     {
         path: '/reset-password',
         action: (context) => (
@@ -119,6 +123,21 @@ const routes = [
         path: '/admin/motd',
         action: () => <MotdAdmin key='motdadmin' />,
         permission: 'canManageMotd'
+    },
+    {
+        path: '/admin/alt-arts',
+        action: (context) => <AltArtAdmin key='altartadmin' initialTab={context.params.tab} />,
+        permission: 'canManageAltArts'
+    },
+    {
+        path: '/admin/alt-arts/add',
+        action: () => <ArtEditor key='altartadd' />,
+        permission: 'canManageAltArts'
+    },
+    {
+        path: '/admin/alt-arts/:id',
+        action: (context) => <ArtEditor artId={context.params.id} key='altartedit' />,
+        permission: 'canManageAltArts'
     },
     {
         path: '/admin/banners',

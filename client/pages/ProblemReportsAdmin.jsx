@@ -18,6 +18,7 @@ import {
     useGetProblemReportQuery
 } from '../redux/middleware/api';
 import { downloadBlob } from '../util';
+import { useDebounced } from '../useDebounced';
 import { MaxDeleteCount } from '../../shared/problemReportLimits';
 import AdminPage from './AdminPage';
 import ProblemReportDetails from './ProblemReportDetails';
@@ -34,17 +35,6 @@ const errorMessage = (err, fallback) => {
 const Sorting = [{ id: 'createdAt', desc: true }];
 
 const hasValue = (value) => value !== null && value !== undefined;
-
-const useDebounced = (value, delay) => {
-    const [debounced, setDebounced] = useState(value);
-
-    useEffect(() => {
-        const timeout = setTimeout(() => setDebounced(value), delay);
-        return () => clearTimeout(timeout);
-    }, [value, delay]);
-
-    return debounced;
-};
 
 const ReportListItem = ({ report, isSelected, isChecked, onSelect, onCheck }) => {
     const created = moment(report.createdAt).local();

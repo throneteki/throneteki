@@ -10,6 +10,7 @@ const EventSelect = ({
     isInvalid,
     errorMessage,
     isDisabled,
+    isRequired,
     className,
     'aria-label': ariaLabel
 }) => {
@@ -28,6 +29,7 @@ const EventSelect = ({
             isInvalid={isInvalid}
             errorMessage={errorMessage}
             isDisabled={isDisabled}
+            isRequired={isRequired}
             className={className}
             aria-label={ariaLabel}
             items={(data || []).map((d) => ({ id: d._id, label: d.name }))}

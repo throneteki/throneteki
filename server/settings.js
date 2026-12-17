@@ -20,7 +20,8 @@ const defaultSettings = {
     promptDupes: false,
     hideInterrupts: true,
     hideReactions: true,
-    keyboardShortcuts: true
+    keyboardShortcuts: true,
+    showAltArts: true
 };
 
 function getUserWithDefaultsSet(user) {
