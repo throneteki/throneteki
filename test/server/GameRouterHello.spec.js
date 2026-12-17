@@ -21,6 +21,8 @@ vi.mock('../../server/log.js', () => ({
 describe('game router hello', function () {
     beforeEach(async function () {
         vi.useFakeTimers();
+        // Specs share modules (isolate: false), so another spec may already have loaded the real router
+        vi.resetModules();
         const { default: GameRouter } = await import('../../server/gamerouter.js');
         this.router = new GameRouter();
         this.hello = () =>
