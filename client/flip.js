@@ -859,7 +859,11 @@ const builtBody = (src, like) => {
     image.alt = '';
     image.draggable = false;
     image.className = 'absolute left-0 top-0 h-full w-full pointer-events-none select-none';
-    face.append(image);
+    const loading = document.createElement('div');
+    loading.dataset.cardSkeleton = '';
+    loading.className =
+        'absolute inset-0 animate-pulse rounded-[inherit] border border-zinc-700 bg-zinc-900';
+    face.append(loading, image);
     body.append(face);
     return body;
 };
@@ -1147,14 +1151,13 @@ const animateGhost = (item) => {
         el.remove();
         showLabel();
     });
-    return el;
 };
 
 // The old top card waits in the pile's own stack, under its cards, so it moves and resizes with the pile for nothing
 const animateStay = (item) => {
     const stack = item.pileEl.querySelector('[data-pile-stack]');
     if (!stack) {
-        return null;
+        return;
     }
     const el = item.el ?? buildGhost(item.built, item.rect);
     for (const node of [el, ...el.querySelectorAll('[data-flip]')]) {
@@ -1173,7 +1176,6 @@ const animateStay = (item) => {
         fill: 'both'
     });
     whenOver(held, () => el.remove());
-    return el;
 };
 
 // A flight follows its destination as the board moves under it, a little more of the way as it goes. Places are read
@@ -1397,25 +1399,21 @@ export const playPendingFlip = (root = document) => {
     }
 
     drawHoldUntil = Math.max(drawHoldUntil, performance.now() + holdAfterReturns(plan));
-    const faces = unloadedFaces(plan);
-    const touched = [];
-    const started = [];
     for (const item of scheduleFlip(plan)) {
         if (item.type === 'exit') {
             animateExit(item);
             continue;
         }
         if (item.type === 'ghost') {
-            touched.push(animateGhost(item));
+            animateGhost(item);
             continue;
         }
         if (item.type === 'stay') {
-            touched.push(animateStay(item));
+            animateStay(item);
             continue;
         }
         if (item.type === 'turn') {
             turnInPlace(item);
-            touched.push(item.el);
             continue;
         }
 
@@ -1427,7 +1425,6 @@ export const playPendingFlip = (root = document) => {
         const { target, settle, from } = flies
             ? flyAbove(item.el)
             : { target: item.el, settle: () => null };
-        touched.push(target, item.el);
         const showLabel = flies ? holdLabel(labelOf(item.el)) : () => {};
         const motion = target.animate(slap ? slapKeyframes(item) : keyframesFor(item), {
             id: 'flip',
@@ -1470,7 +1467,6 @@ export const playPendingFlip = (root = document) => {
                 copy: target === item.el ? null : target
             };
             flights.set(item.uuid, flight);
-            started.push(flight);
             if (slap) {
                 bounceCard(target, item);
             } else {
@@ -1499,9 +1495,6 @@ export const playPendingFlip = (root = document) => {
         };
         (settle() ?? settledFlight(target)).then(landed, landed);
     }
-    if (faces.length > 0) {
-        waitForFaces(faces, touched, started);
-    }
 };
 
 // The card that a copy flies to: the same element, or the one that has replaced it since
@@ -1512,58 +1505,4 @@ const placeOf = (uuid, el) => {
               (each) => !each.closest('[data-popup]') && !leaving(each)
           );
     return card ? rectOf(card) : null;
-};
-
-const isLoaded = (src) => {
-    const probe = new Image();
-    probe.src = src;
-    return probe.complete && probe.naturalWidth > 0;
-};
-
-const unloadedFaces = (plan) => [
-    ...new Set(
-        plan
-            .map((item) => item.turnTo)
-            .filter((src) => src && !src.includes('cardback') && !isLoaded(src))
-    )
-];
-
-const faceWait = 1200;
-const isOwnAnimation = (animation) =>
-    !(typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) &&
-    !(typeof CSSAnimation !== 'undefined' && animation instanceof CSSAnimation);
-
-// Cards wait where they are for the faces they turn over to, so they never turn to an empty card
-const waitForFaces = (faces, touched, started) => {
-    const animations = [
-        ...new Set(
-            touched
-                .filter(Boolean)
-                .flatMap((el) => el.getAnimations({ subtree: true }))
-                .filter(
-                    (animation) => isOwnAnimation(animation) && animation.playState === 'running'
-                )
-        )
-    ];
-    animations.forEach((animation) => animation.pause());
-    const paused = performance.now();
-    const times = started.map(({ land, end }) => ({ land, end }));
-    for (const flight of started) {
-        flight.land = Infinity;
-        flight.end = Infinity;
-    }
-    const loaded = faces.map((src) => {
-        const image = new Image();
-        image.src = src;
-        return image.decode().catch(() => {});
-    });
-    const waited = new Promise((resolve) => setTimeout(resolve, faceWait));
-    Promise.race([Promise.all(loaded), waited]).then(() => {
-        const late = performance.now() - paused;
-        started.forEach((flight, index) => {
-            flight.land = times[index].land + late;
-            flight.end = times[index].end + late;
-        });
-        animations.forEach((animation) => animation.playState === 'paused' && animation.play());
-    });
 };
