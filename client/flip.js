@@ -1351,6 +1351,37 @@ const settledFlight = (el) =>
 const flights = new Map();
 const staleAfter = 3000;
 
+// A copy that has landed and only glows hands its card back, glow and all, so the card moves with the cards around it
+const handBack = (uuid, flight) => {
+    const card = document.querySelector(`[data-flip="${CSS.escape(uuid)}"]:not([data-flip-copy])`);
+    const from = surfaceOf(flight.copy);
+    const to = card && surfaceOf(card);
+    if (to) {
+        for (const animation of from?.getAnimations() ?? []) {
+            if (animation.playState !== 'running') {
+                continue;
+            }
+            const moved = to.animate(animation.effect.getKeyframes(), {
+                ...animation.effect.getTiming(),
+                id: 'flip-glow'
+            });
+            moved.currentTime = animation.currentTime;
+        }
+        card.style.visibility = '';
+    }
+    flight.copy.remove();
+    flights.delete(uuid);
+};
+
+const landedCopies = () => {
+    const now = performance.now();
+    for (const [uuid, flight] of flights) {
+        if (flight.copy?.isConnected && now >= flight.land) {
+            handBack(uuid, flight);
+        }
+    }
+};
+
 const inFlight = () => {
     const now = performance.now();
     for (const [uuid, flight] of flights) {
@@ -1372,6 +1403,7 @@ export const playPendingFlip = (root = document) => {
         return;
     }
 
+    landedCopies();
     const flying = inFlight();
     root.querySelectorAll('[data-flip]').forEach((el) => {
         if (flying.has(el.dataset.flip)) {
