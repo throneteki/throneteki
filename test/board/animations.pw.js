@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { cardOnBoard, openBoard } from './helpers/board.js';
-import { firstMove, framesAbove, jumpsOf, restIn, seenIn, traceDuring } from './helpers/trace.js';
+import {
+    arrivedAt,
+    firstMove,
+    framesAbove,
+    jumpsOf,
+    restIn,
+    seenIn,
+    traceDuring
+} from './helpers/trace.js';
 
 const handOf = function (key) {
     return this[key].player.hand.map((card) => card.uuid);
@@ -93,6 +101,59 @@ test.describe('drawn cards land in order', () => {
             hand.map((uuid) => [uuid, jumpsOf(frames, uuid)]).filter(([, found]) => found.length)
         );
         expect(jumps).toEqual({});
+    });
+});
+
+test.describe('cards closing a gap', () => {
+    test('wait for the cards that left the hand to reach their pile, then close up quickly', async ({
+        page
+    }) => {
+        const { run, engine, sync } = await openBoard(page, {
+            phase: 'marshal',
+            player1: {
+                hand: [
+                    'Winterfell Steward',
+                    'Tumblestone Knight',
+                    'Hedge Knight',
+                    'Bodyguard',
+                    'Little Bird (Core)'
+                ]
+            }
+        });
+        const hand = await run(handOf, 'player1');
+        const leaving = [hand[1], hand[3]];
+        const staying = [hand[2], hand[4]];
+
+        const frames = await traceDuring(
+            page,
+            async () => {
+                await engine.run(function (uuids) {
+                    for (const card of this.player1.player.hand.filter((each) =>
+                        uuids.includes(each.uuid)
+                    )) {
+                        this.player1.player.discardCard(card);
+                        this.game.continue();
+                    }
+                }, leaving);
+                await sync();
+            },
+            { until: 3000 }
+        );
+
+        expect(
+            await run(function (uuids) {
+                return uuids.map(
+                    (uuid) =>
+                        this.player1.player.discardPile.find((card) => card.uuid === uuid) && true
+                );
+            }, leaving)
+        ).toEqual([true, true]);
+        const landed = Math.max(...leaving.map((uuid) => arrivedAt(frames, uuid)));
+        for (const uuid of staying) {
+            expect(firstMove(frames, uuid)).toBeGreaterThanOrEqual(landed - 40);
+            expect(arrivedAt(frames, uuid) - firstMove(frames, uuid)).toBeLessThanOrEqual(300);
+            expect(jumpsOf(frames, uuid)).toEqual([]);
+        }
     });
 });
 

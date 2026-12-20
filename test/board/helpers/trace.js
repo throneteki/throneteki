@@ -182,3 +182,13 @@ export const framesAbove = (frames, upper, lower) =>
                 frame.above[`${lower}|${upper}`] === upper
         )
         .map((frame) => Math.round(frame.time));
+
+// When the card is first drawn near where it is drawn last, as it reaches where it ends up
+export const arrivedAt = (frames, uuid, { near = 6 } = {}) => {
+    const path = pathOf(frames, uuid).filter((point) => point.entry);
+    const end = path.at(-1)?.entry;
+    const at =
+        end &&
+        path.find((point) => Math.hypot(point.entry.x - end.x, point.entry.y - end.y) <= near);
+    return at ? Math.round(at.time) : null;
+};

@@ -12,7 +12,9 @@ export const flipConfig = {
     sequenceStep: 380,
     maxSequence: 2000,
     maxAnimated: 30,
-    minDistance: 1
+    minDistance: 1,
+    fillDuration: 220,
+    fillEasing: 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 };
 
 const plotDeckPrefix = 'plots:';
@@ -318,6 +320,7 @@ export const planFlip = ({
             rotate: change.rotate,
             travel: change.travel,
             sequential: !from.startsWith(plotDeckPrefix),
+            fromSource: from.startsWith(plotDeckPrefix) ? 'plot deck' : 'draw deck',
             size: sizeBetween(origin, now),
             ...turnOf(change),
             old: { left: origin.left, top: origin.top },
@@ -361,7 +364,7 @@ export const planFlip = ({
         const pile = found || returnedToDeck(was, decks);
         if (!pile) {
             if (was.el) {
-                plan.push({ type: 'exit', el: was.el, rect: was });
+                plan.push({ type: 'exit', el: was.el, rect: was, fromSource: was.source });
             }
             continue;
         }
@@ -503,26 +506,6 @@ const stackTopLast = (items) => {
     }
 };
 
-const dot = (a, b) => a.x * b.x + a.y * b.y;
-const offset = (from, to) => ({ x: to.left - from.left, y: to.top - from.top });
-
-const causesShift = (traveller, shifter) => {
-    const shift = offset(shifter.old, shifter.now);
-    if (
-        shifter.toSource != null &&
-        traveller.fromSource === shifter.toSource &&
-        dot(shift, offset(shifter.old, traveller.old)) > 0
-    ) {
-        return true;
-    }
-
-    return (
-        shifter.toSource != null &&
-        traveller.toSource === shifter.toSource &&
-        dot(shift, offset(traveller.now, shifter.now)) > 0
-    );
-};
-
 export const holdAfterReturns = (plan, config = flipConfig) =>
     plan.filter((item) => item.returning).length > 1 ? config.duration + config.shuffleGap : 0;
 
@@ -551,15 +534,21 @@ const holdPiles = (items) => {
     });
 };
 
+const changesZone = (item) => item.fromSource != null && item.fromSource !== item.toSource;
+const leavesZone = (item) => (item.type === 'exit' || item.travel) && changesZone(item);
+const arrivesIn = (item) => item.type === 'move' && item.travel && changesZone(item);
+const doneAt = (item) => (item.type === 'exit' ? item.delay + item.duration : landsAt(item));
+
+// Cards leave a zone first; the cards left behind close up, and new ones arrive, once the last has gone. Cards that
+// make room for a new one move as it sets off.
 export const scheduleFlip = (plan, config = flipConfig) => {
     const hold = holdAfterReturns(plan, config);
     const travellers = plan
         .filter((item) => item.type !== 'exit' && item.travel && !item.returning)
         .sort(byOldPlace);
     stackTopLast(travellers);
-    const sequence = travellers.length > 1;
     const delays = sequenceDelays(travellers.length, config);
-    const duration = sequence ? config.sequenceDuration : config.duration;
+    const duration = travellers.length > 1 ? config.sequenceDuration : config.duration;
 
     const scheduled = plan.map((item) => {
         if (item.type === 'exit') {
@@ -575,24 +564,29 @@ export const scheduleFlip = (plan, config = flipConfig) => {
         return { ...item, delay: 0, duration: config.duration };
     });
 
-    if (!sequence) {
-        return holdPiles(scheduled);
+    const leavers = scheduled.filter(leavesZone);
+    const leftBy = new Map();
+    for (const item of leavers) {
+        leftBy.set(item.fromSource, Math.max(leftBy.get(item.fromSource) ?? 0, doneAt(item)));
+    }
+    const arrivals = scheduled.filter(arrivesIn);
+    for (const [zone, left] of leftBy) {
+        const into = arrivals.filter((item) => item.toSource === zone);
+        const wait = into.length > 0 ? left - Math.min(...into.map((item) => item.delay)) : 0;
+        if (wait > 0) {
+            into.forEach((item) => (item.delay += wait));
+        }
     }
 
-    const timed = scheduled.filter((item) => item.type !== 'exit' && item.travel);
     return holdPiles(scheduled).map((item) => {
         if (item.type !== 'move' || item.travel) {
             return item;
         }
-
-        const causes = timed.filter((traveller) => causesShift(traveller, item));
-        if (causes.length === 0) {
-            return item;
-        }
-
-        const start = Math.min(...causes.map((traveller) => traveller.delay));
-        const end = Math.max(...causes.map((traveller) => traveller.delay + traveller.duration));
-        return { ...item, delay: start, duration: end - start };
+        const into = arrivals.filter((arrival) => arrival.toSource === item.toSource);
+        const delay =
+            leftBy.get(item.toSource) ??
+            (into.length > 0 ? Math.min(...into.map((arrival) => arrival.delay)) : 0);
+        return { ...item, delay, duration: config.fillDuration, easing: config.fillEasing };
     });
 };
 
@@ -1455,7 +1449,7 @@ export const playPendingFlip = (root = document) => {
         const slap =
             item.type === 'move' && item.travel && !item.nested && slapsInto(item.toSource);
         const duration = slap ? slapTotal : item.duration;
-        const easing = slap ? 'linear' : flipConfig.easing;
+        const easing = slap ? 'linear' : (item.easing ?? flipConfig.easing);
         const flies = item.type === 'move' && item.travel && !item.nested;
         const { target, settle, from } = flies
             ? flyAbove(item.el)
