@@ -20,6 +20,7 @@ import navigation from '../redux/reducers/navigation.js';
 import admin from '../redux/reducers/admin';
 import { apiSlice } from '../redux/middleware/api';
 import { serverWait } from '../Components/GameBoard/serverWait';
+import { inTurn, playSteps } from '../Components/GameBoard/stateSteps';
 import {
     applyPredictions,
     predictionFor,
@@ -85,6 +86,7 @@ const engineMessage = (action, promptId) => {
 };
 
 let lastEngineClick;
+const engineTurns = inTurn();
 const sendToEngine = (store, action) => {
     const user = store.getState().auth.user;
     const shown = store.getState().lobby.currentGame;
@@ -470,12 +472,8 @@ const MockBoard = () => {
         state.current = next;
         store.dispatch(receiveGameState(next, devViewer));
     };
-    const patch = (delta) => {
-        if (delta) {
-            state.current = createNextState(state.current, (draft) => {
-                patchGameState(draft, delta);
-            });
-        }
+    const show = (next) => {
+        state.current = next;
         store.dispatch(
             apiSlice.util.upsertQueryData(
                 'getCards',
@@ -488,6 +486,22 @@ const MockBoard = () => {
         );
         store.dispatch(receiveGameState(state.current, devViewer));
     };
+    const patched = (from, delta) =>
+        createNextState(from, (draft) => {
+            patchGameState(draft, delta);
+        });
+    const patch = (delta) =>
+        engineTurns.run(() => {
+            if (!delta?.steps) {
+                show(delta ? patched(state.current, delta) : state.current);
+                return;
+            }
+            return playSteps(state.current, delta, {
+                patch: patched,
+                show,
+                current: () => true
+            }).then((next) => show(next));
+        });
     const openRef = useRef(open);
     openRef.current = open;
     const patchRef = useRef(patch);

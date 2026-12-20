@@ -16,7 +16,8 @@ import ConfigService from '../services/ConfigService.js';
 import TextHelper from '../game/TextHelper.js';
 import HealthServer from './healthserver.js';
 import { checkSecrets } from '../configCheck.js';
-import { appendDelta, diffGameState, snapshotGameState } from '../../shared/gameStateDiff.js';
+import { appendDelta, snapshotGameState } from '../../shared/gameStateDiff.js';
+import { deltaWithSteps, watchMoves } from '../../shared/moveSteps.js';
 import { sentryDataCollection } from '../../shared/sentryDataCollection.js';
 
 if (config.sentryDsn) {
@@ -34,6 +35,7 @@ class GameServer {
         this.games = {};
         this.pendingProblemReports = new WeakMap();
         this.sentStates = new WeakMap();
+        this.moveSteps = new WeakMap();
         this.handledMessages = new WeakMap();
 
         this.protocol = 'https';
@@ -255,6 +257,7 @@ class GameServer {
             this.sentStates.set(game, sentStates);
         }
 
+        const steps = onlyFor ? [] : (this.moveSteps?.get(game)?.take() ?? []);
         const players = game.getPlayersAndSpectators();
         for (const name of sentStates.keys()) {
             const player = players[name];
@@ -285,7 +288,17 @@ class GameServer {
                 sent.messages === messages &&
                 messages.length >= sent.messageCount
             ) {
-                const delta = diffGameState(sent.state, state) ?? {};
+                const delta = deltaWithSteps(
+                    sent.state,
+                    steps.map(
+                        (step) =>
+                            step[player.name] && {
+                                ...step[player.name],
+                                handledMessages: board.handledMessages
+                            }
+                    ),
+                    state
+                );
                 if (messages.length > sent.messageCount) {
                     delta.messages = appendDelta(
                         sent.messageCount,
@@ -358,6 +371,14 @@ class GameServer {
         game.on('sendGameState', () => {
             this.sendGameState(game);
         });
+        this.moveSteps.set(
+            game,
+            watchMoves(game, () =>
+                Object.values(game.getPlayersAndSpectators())
+                    .filter((player) => !player.left)
+                    .map((player) => player.name)
+            )
+        );
         game.on('problemReportRequested', (report) => this.requestProblemReport(game, report));
         this.games[pendingGame.id] = game;
 

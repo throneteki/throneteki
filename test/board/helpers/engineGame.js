@@ -1,6 +1,7 @@
 import { addSetupTest, attachFlow } from '../../helpers/integrationhelper.js';
 import { deckBuilder } from '../../helpers/cards.js';
-import { diffGameState, snapshotGameState } from '../../../shared/gameStateDiff.js';
+import { snapshotGameState } from '../../../shared/gameStateDiff.js';
+import { deltaWithSteps, watchMoves } from '../../../shared/moveSteps.js';
 
 // Real users, as a game node has: the harness otherwise drops their names, and the board then sees a spectator
 const users = [{ username: 'player1' }, { username: 'player2' }, { username: 'player3' }];
@@ -18,6 +19,7 @@ export class EngineGame {
         }
         this.viewer = viewer;
         this.sent = null;
+        this.moves = watchMoves(this.game, () => [this.viewer]);
     }
 
     get game() {
@@ -34,15 +36,22 @@ export class EngineGame {
     }
 
     firstState() {
+        this.moves.take();
         this.sent = this.stateFor();
         return this.sent;
     }
 
     nextDelta() {
         const next = this.stateFor();
-        const delta = diffGameState(this.sent, next);
+        const steps = this.moves
+            .take()
+            .map(
+                (step) =>
+                    step[this.viewer] && { ...step[this.viewer], messages: this.sent.messages }
+            );
+        const delta = deltaWithSteps(this.sent, steps, next);
         this.sent = next;
-        return delta ?? null;
+        return Object.keys(delta).length > 0 ? delta : null;
     }
 
     handle([command, ...args]) {
