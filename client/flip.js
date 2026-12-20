@@ -664,7 +664,10 @@ export const motionOff = () =>
 
 let drawHoldUntil = 0;
 
-export const drawHoldRemaining = () => Math.max(0, drawHoldUntil - performance.now());
+const pausedRecheck = 100;
+
+export const drawHoldRemaining = () =>
+    paused ? pausedRecheck : Math.max(0, Math.max(drawHoldUntil, holdUntil) - performance.now());
 
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
 

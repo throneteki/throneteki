@@ -39,6 +39,10 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
     const uuids = new Set(cards.map((card) => card.uuid));
     if (seen.current === null) {
         seen.current = uuids;
+        if (redeal && enabled && cards.length > 0) {
+            queue.current = cards.map((card) => card.uuid);
+            total.current = queue.current.length;
+        }
     } else {
         const staging = arrivalsToStage({
             previous: seen.current,
