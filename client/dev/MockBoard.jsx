@@ -12,7 +12,9 @@ import game, {
     gameReconnecting,
     gameRetryScheduled,
     reconnectGameNow,
-    sendCardClickedMessage
+    sendButtonClickedMessage,
+    sendCardClickedMessage,
+    sendDragDropMessage
 } from '../redux/reducers/game.js';
 import navigation from '../redux/reducers/navigation.js';
 import admin from '../redux/reducers/admin';
@@ -25,6 +27,7 @@ import {
     pressFor
 } from '../Components/GameBoard/predictions';
 import flipMiddleware from '../redux/middleware/flip.js';
+import { patchGameState } from '../../shared/gameStateDiff';
 import GameBoard from '../Components/GameBoard/GameBoard';
 import DeviceReport from './DeviceReport';
 import { useDragMove } from '../Components/GameBoard/useDragMove';
@@ -42,6 +45,7 @@ import {
 let devLag = 0;
 let devTruth;
 let devRetry;
+let devViewer = fixtureUsername;
 const loseConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnectionLost('transport close'));
@@ -64,6 +68,59 @@ const regainConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnected());
 };
+// The board tests (test/board) run the real engine in their own process and answer the board's messages through
+// window.__engine, as a game node would
+const engineMessage = (action, promptId) => {
+    const { payload } = action;
+    if (sendCardClickedMessage.match(action)) {
+        return ['cardClicked', payload, promptId];
+    }
+    if (sendButtonClickedMessage.match(action)) {
+        return [payload.command, payload.arg, payload.method, payload.promptId];
+    }
+    if (sendDragDropMessage.match(action)) {
+        return ['drop', payload.uuid, payload.source, payload.target, payload.parentUuid, promptId];
+    }
+    return null;
+};
+
+let lastEngineClick;
+const sendToEngine = (store, action) => {
+    const user = store.getState().auth.user;
+    const shown = store.getState().lobby.currentGame;
+    const message = engineMessage(action, devTruth?.players?.[user?.username]?.promptId);
+    if (!message) {
+        return;
+    }
+    const prediction = predictionFor(action, shown, user);
+    const clicked = sendCardClickedMessage.match(action);
+    if (
+        clicked &&
+        prediction?.kind !== 'select' &&
+        lastEngineClick?.uuid === action.payload &&
+        lastEngineClick.seq > serverWait.handledCount()
+    ) {
+        return;
+    }
+    const press = pressFor(action, shown, user);
+    const seq = serverWait.sent(undefined, { quiet: clicked && !press });
+    if (clicked) {
+        lastEngineClick = { uuid: action.payload, seq };
+    }
+    predictions.add(seq, [prediction, press]);
+    if (predictions.list().some((one) => one.seq === seq)) {
+        store.dispatch(receiveGameState(devTruth, user?.username));
+    }
+    window
+        .__engine(message)
+        .then((delta) => window.mockBoard.patch(delta))
+        .catch((error) => console.error(error))
+        .finally(() => {
+            serverWait.handled(seq);
+            predictions.handled(seq);
+        });
+};
+
 const lagMiddleware = (store) => (next) => (action) => {
     if (reconnectGameNow.match(action) && store.getState().game.lost) {
         clearTimeout(devRetry);
@@ -77,6 +134,10 @@ const lagMiddleware = (store) => (next) => (action) => {
         return next(
             receiveGameState(applyPredictions(game, predictions.list(), username), username)
         );
+    }
+    if (action.type.startsWith('game/send') && window.__engine) {
+        sendToEngine(store, action);
+        return next(action);
     }
     if (action.type.startsWith('game/send')) {
         const user = store.getState().auth.user;
@@ -131,15 +192,16 @@ const buildFixture = ({ fixture, players, long, manual, spectate, crowd, limit, 
 
 const viewerOf = (spectate) => (spectate ? spectatorName : fixtureUsername);
 
-const loadFixture = (store, state, spectate) => {
+const loadFixture = (store, state, viewer) => {
+    devViewer = viewer;
     store.dispatch(
         setUser({
-            username: viewerOf(spectate),
+            username: viewer,
             permissions: {},
             settings: {}
         })
     );
-    store.dispatch(receiveGameState(state, viewerOf(spectate)));
+    store.dispatch(receiveGameState(state, viewer));
     store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cardsOf(state)));
 };
 
@@ -369,7 +431,7 @@ const MockBoard = () => {
         const created = createFixtureStore();
         forgetOverlays();
         state.current = buildFixture(options);
-        loadFixture(created, state.current, options.spectate);
+        loadFixture(created, state.current, viewerOf(options.spectate));
         return created;
     });
 
@@ -380,11 +442,12 @@ const MockBoard = () => {
         setQuery({ lag: lag === '0' ? undefined : lag });
     }, [lag]);
 
-    const open = (next, spectate) => {
+    const open = (next, viewer) => {
         forgetOverlays();
         predictions.reset();
+        serverWait.reset();
         state.current = next;
-        loadFixture(store, next, spectate);
+        loadFixture(store, next, viewer);
         setBoardKey((key) => key + 1);
     };
     const change = (changes) => {
@@ -392,7 +455,7 @@ const MockBoard = () => {
         next.fixture = fixtureFor(next.fixture, next.players);
         setOptions(next);
         setQuery(next);
-        open(buildFixture(next), next.spectate);
+        open(buildFixture(next), viewerOf(next.spectate));
     };
     const act = ({ apply, reopen }) => {
         // Like the game's own updates, cards that do not change keep their objects
@@ -401,18 +464,43 @@ const MockBoard = () => {
             runTimers(draft);
         });
         if (reopen) {
-            open(next, options.spectate);
+            open(next, devViewer);
             return;
         }
         state.current = next;
-        store.dispatch(receiveGameState(next, viewerOf(options.spectate)));
+        store.dispatch(receiveGameState(next, devViewer));
     };
+    const patch = (delta) => {
+        if (delta) {
+            state.current = createNextState(state.current, (draft) => {
+                patchGameState(draft, delta);
+            });
+        }
+        store.dispatch(
+            apiSlice.util.upsertQueryData(
+                'getCards',
+                {},
+                {
+                    ...store.getState().api.queries['getCards({})']?.data,
+                    ...cardsOf(state.current)
+                }
+            )
+        );
+        store.dispatch(receiveGameState(state.current, devViewer));
+    };
+    const openRef = useRef(open);
+    openRef.current = open;
+    const patchRef = useRef(patch);
+    patchRef.current = patch;
     const actRef = useRef(act);
     actRef.current = act;
     useEffect(() => {
         window.mockBoard = {
             state: () => structuredClone(state.current),
             apply: (apply, reopen = false) => actRef.current({ apply, reopen }),
+            load: (next, viewer) => openRef.current(next, viewer),
+            patch: (delta) => patchRef.current(delta),
+            store: () => store.getState(),
             cards: (cards) => store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cards)),
             settings: (settings) =>
                 store.dispatch(setUser({ ...store.getState().auth.user, settings }))
