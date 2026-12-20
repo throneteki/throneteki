@@ -1460,6 +1460,18 @@ From the review on 2026-11-30:
     - Removed: `widestRowUnits`, `stripExtraUnits` and `rowsExtraHeight`, and the `players` input to
       `useBoardLayout`.
     - Checked by `test/board/cardSize.pw.js` (desktop and phone) and `adaptiveScale.spec.js`.
+- [x] **R321 Card animations from the review on 2026-12-17 (fixed 2026-12-20)**: checked by
+      `test/board/animations.pw.js` (desktop and phone), each test failing before its fix.
+    - Animations no longer wait for card images; a face still loading shows its skeleton.
+    - A drawn card's copy hands it back once it lands, so later draws in the same batch move it with the hand
+      instead of leaving a gap.
+    - The first setup hand is dealt from the deck. Staged draws wait while the board holds or pauses its
+      animations (the opening settle and the start overlay).
+    - Chained moves stop on the way. A card that moves again before the state is sent makes the game node keep
+      the board in between as a step (`shared/moveSteps.js`), and the client shows each step until its cards
+      rest. Only moves everyone sees start a chain, so steps never hint at hidden cards.
+    - Attachments drawn over their character, then behind it: not reproduced (only character, between others,
+      already attached, kneeling, an opponent's character, slow images). Those cases stay as tests.
 
 - [x] `client/hud.js`: add `board: 'classic'` to `defaultHud`, and accept `'classic' | 'adaptive'` in
       `normalizeHud`.
