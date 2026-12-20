@@ -1448,6 +1448,18 @@ From the review on 2026-11-30:
       stats, with their chess clock, and melee's corner tools lie over the sheets on phones (some were under them).
       In portrait melee a sheet keeps its cards clear of its player's stats bar, as in a joust (R212). Desktop layers
       are unchanged. Checked by probe in portrait and phone landscape, joust and melee, at several scroll positions.
+- [x] **R320 The screen sizes the cards, never the board (decided 2026-12-20)**: cards fit the device (or the
+      desktop window) and keep that size for the whole game; what is on the board never changes it. Before, a row
+      made wide by many cards shrank every card (30 locations took desktop cards from 1.2 to 0.8), attachments and
+      duplicates stacked under characters shrank phone cards (0.9 to 0.8), and an opponent's shadows grew them
+      (1 to 1.05 at 430×932).
+    - A wide row wraps or the board scrolls sideways (R1, R148).
+    - Play rows keep a fixed allowance for stacks (a tenth of a card height); taller stacks scroll.
+    - Piles keep their size and a full strip scrolls sideways.
+    - Screen width may still set the size (a phone's piles and the desktop interface grow with width).
+    - Removed: `widestRowUnits`, `stripExtraUnits` and `rowsExtraHeight`, and the `players` input to
+      `useBoardLayout`.
+    - Checked by `test/board/cardSize.pw.js` (desktop and phone) and `adaptiveScale.spec.js`.
 
 - [x] `client/hud.js`: add `board: 'classic'` to `defaultHud`, and accept `'classic' | 'adaptive'` in
       `normalizeHud`.
@@ -1740,6 +1752,7 @@ Notes for later phases, found during phase 0:
       swiping.
     - **Removed by R148 and R149:** the whole board scrolls sideways as one, and melee keeps the table.
 - [x] Scale fitting uses the widest row across all players (`widestRowUnits`).
+    - **Replaced by R320:** the screen sizes the cards, never the board.
 - [x] Scale fitting for all three variables in every mode, checked at every reference size:
     - The pile scale is fitted on its own to its strip on `narrow` and `short`, so a wide strip no
       longer shrinks the play areas. On `wide` the piles are drawn at card size (`pilesAtCardSize`), so
@@ -1748,7 +1761,8 @@ Notes for later phases, found during phase 0:
     - `narrow`'s baseline is 1.6, so cards grow until the height stops them (about 1.15 on a 390×844
       phone).
     - Minimum scales before rows overlap: narrow 0.85, short 0.7, wide 0.8. They were 0.55, 0.45 and
-      0.5, which made crowded landscape cards unreadable.
+      0.5, which made crowded landscape cards unreadable. **Replaced by R320:** a wide row no longer
+      shrinks the cards; the minimums now only set the tight spacing.
 - [x] Chat in `short` and `narrow`: the phone chat rules are a `chat-phone` mixin in `index.css`, used
       by the small-screen media query and by `html[data-board-layout='narrow'|'short']`. `GameBoard`
       closes the chat whenever the layout becomes a phone layout.

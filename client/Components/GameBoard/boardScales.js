@@ -23,9 +23,6 @@ export const adaptiveScales = (
         ...container,
         rem,
         safeArea,
-        widestRow: content?.widestRow ?? 0,
-        stripExtra: content?.stripExtra ?? 0,
-        rowsExtra: content?.rowsExtra,
         spectating: !!content?.spectating,
         cardsSize: resolveHudSize('cards', hud.cards),
         auto: hud.auto !== false

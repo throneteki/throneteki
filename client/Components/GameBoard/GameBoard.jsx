@@ -385,7 +385,7 @@ const GameBoard = () => {
         [dispatch]
     );
 
-    const { players, thisPlayer, otherPlayers, userPlayer } = useMemo(() => {
+    const { thisPlayer, otherPlayers, userPlayer } = useMemo(() => {
         const players = Object.values(currentGame?.players || {});
         const thisPlayer = defaultPlayerInfo(currentGame?.players[user?.username] || players[0]);
         const others = players.filter((player) => player.name !== thisPlayer.name);
@@ -401,7 +401,7 @@ const GameBoard = () => {
         const userPlayer = players
             .concat(currentGame?.spectators)
             .find((p) => p.name === user?.username);
-        return { players, thisPlayer, otherPlayers, userPlayer };
+        return { thisPlayer, otherPlayers, userPlayer };
     }, [currentGame?.maxPlayers, currentGame?.players, currentGame?.spectators, user?.username]);
 
     const hud = useHud();
@@ -409,7 +409,6 @@ const GameBoard = () => {
     const layoutMode = useBoardLayout({
         containerRef: boardAreaRef,
         hud,
-        players,
         spectating: !!user && thisPlayer.name !== user.username,
         ready: boardStarted
     });
