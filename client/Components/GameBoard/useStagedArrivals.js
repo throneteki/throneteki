@@ -9,6 +9,18 @@ import {
 
 export const stepForArrivals = sequenceStep;
 
+const queues = new Set();
+
+export const stageQueue = (queue) => {
+    queues.add(queue);
+    return () => queues.delete(queue);
+};
+
+// Shared, so a hand that mounts again (its tray, or a new layout) does not deal its cards again
+const shown = new Set();
+
+export const stagedWaiting = () => [...queues].some((queue) => queue.current.length > 0);
+
 export const arrivalsToStage = ({ previous, cards, queued, redeal, enabled, isOnBoard }) => {
     if (!enabled) {
         return {};
@@ -39,8 +51,8 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
     const uuids = new Set(cards.map((card) => card.uuid));
     if (seen.current === null) {
         seen.current = uuids;
-        if (redeal && enabled && cards.length > 0) {
-            queue.current = cards.map((card) => card.uuid);
+        if (redeal && enabled) {
+            queue.current = cards.map((card) => card.uuid).filter((uuid) => !shown.has(uuid));
             total.current = queue.current.length;
         }
     } else {
@@ -92,13 +104,14 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
         timer.current = setTimeout(release, delay);
     });
 
-    useEffect(
-        () => () => {
+    useEffect(() => {
+        const unstage = stageQueue(queue);
+        return () => {
+            unstage();
             clearTimeout(timer.current);
             timer.current = null;
-        },
-        []
-    );
+        };
+    }, []);
 
     useLayoutEffect(() => {
         if (tick > 0) {
@@ -106,10 +119,8 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
         }
     }, [tick]);
 
-    if (queue.current.length === 0) {
-        return cards;
-    }
-
     const hidden = new Set(queue.current);
-    return cards.filter((card) => !hidden.has(card.uuid));
+    const showing = cards.filter((card) => !hidden.has(card.uuid));
+    showing.forEach((card) => shown.add(card.uuid));
+    return showing.length === cards.length ? cards : showing;
 };

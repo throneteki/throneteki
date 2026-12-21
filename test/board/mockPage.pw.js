@@ -128,3 +128,25 @@ test('hovering a card whose image is slow shows its text preview at once', async
     expect(layer.text).toContain('LOADING');
     expect(layer.text.replace(/Image|LOADING|slowly/g, '').trim()).not.toBe('');
 });
+
+test('moving the hover from one slow card straight to another shows its preview', async ({
+    page
+}) => {
+    await page.route(/\/img\/cards\/(?!cardback)/, () => {});
+    await page.goto('/play?mock=2&panel=0', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
+    const cards = page.locator('[data-flip-source="play area"]');
+    const first = await cards.nth(0).boundingBox();
+    const second = await cards.nth(1).boundingBox();
+
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await page.waitForTimeout(500);
+    await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2, {
+        steps: 1
+    });
+    await page.waitForTimeout(1000);
+
+    const [layer] = await hoverLayer(page);
+    expect(layer.opacity).toBe('1');
+    expect(layer.text).toContain('LOADING');
+});

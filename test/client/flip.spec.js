@@ -158,6 +158,26 @@ describe('rotation and scheduling', function () {
         expect(shift).toMatchObject({ delay: slapConfig.move, duration: slapConfig.move });
     });
 
+    it('holds a card back until a card it waits on has itself left, along a chain of areas', function () {
+        const before = new Map([
+            ['x', card(0, 0, { source: 'discard pile' })],
+            ['z', card(100, 0, { source: 'hand' })],
+            ['y', card(200, 0, { source: 'dead pile' })]
+        ]);
+        const after = new Map([
+            ['y', card(300, 300, { source: 'play area' })],
+            ['x', card(400, 100, { source: 'dead pile' })],
+            ['z', card(500, 200, { source: 'discard pile' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+        const landed = (item) => item.delay + slapConfig.move;
+
+        expect(byEl('x').delay).toBeGreaterThanOrEqual(landed(byEl('y')));
+        expect(byEl('z').delay).toBeGreaterThanOrEqual(landed(byEl('x')));
+    });
+
     it('sends several cards one at a time, whichever areas they move between', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],

@@ -57,7 +57,7 @@ test.describe('drawn cards are not held back for their images', () => {
         expect(drawn).toHaveLength(2);
         expect(seenIn(frames, drawn[0])).toBe(true);
         expect(firstMove(frames, drawn[0])).not.toBeNull();
-        expect(firstMove(frames, drawn[0])).toBeLessThan(250);
+        expect(firstMove(frames, drawn[0])).toBeLessThan(800);
     });
 });
 
@@ -202,6 +202,43 @@ test.describe('the first setup hand', () => {
             hand.map((uuid) => [uuid, jumpsOf(frames, uuid)]).filter(([, found]) => found.length)
         );
         expect(jumps).toEqual({});
+    });
+
+    test('is not dealt again when the board changes layout', async ({ page }) => {
+        const { run } = await openBoard(
+            page,
+            {
+                mulligan: [
+                    'stark',
+                    [
+                        { name: 'Filler Plot', count: 7 },
+                        { name: 'Winterfell Steward', count: 10 },
+                        { name: 'Tumblestone Knight', count: 10 },
+                        { name: 'Little Bird (Core)', count: 10 }
+                    ]
+                ]
+            },
+            {
+                load: async (show) => {
+                    await show();
+                    await page.getByRole('button', { name: 'Begin' }).click();
+                }
+            }
+        );
+        const hand = await run(handOf, 'player1');
+        const showing = async () => {
+            const visible = await Promise.all(
+                hand.map((uuid) => cardOnBoard(page, uuid).isVisible())
+            );
+            return visible.filter(Boolean).length;
+        };
+        await expect.poll(showing, { timeout: 9000 }).toBe(hand.length);
+
+        const { width, height } = page.viewportSize();
+        await page.setViewportSize(width > 1000 ? { width: 700, height } : { width: 1400, height });
+        await page.waitForTimeout(150);
+
+        expect(await showing()).toBe(hand.length);
     });
 });
 

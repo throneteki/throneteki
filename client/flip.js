@@ -550,8 +550,6 @@ const latest = (items) => items.reduce((last, item) => (doneAt(item) > doneAt(la
 const earliest = (items) =>
     items.reduce((first, item) => (item.delay < first.delay ? item : first));
 
-// Cards leave a zone first; the cards left behind close up, and new ones arrive, once the last has gone. Cards that
-// make room for a new one move as it sets off. A shift takes as long as the move that caused it.
 export const scheduleFlip = (plan, config = flipConfig) => {
     const hold = holdAfterReturns(plan, config);
     const travellers = plan
@@ -576,17 +574,30 @@ export const scheduleFlip = (plan, config = flipConfig) => {
     });
 
     const leavers = scheduled.filter(leavesZone);
-    const lastOut = new Map();
-    for (const item of leavers) {
-        lastOut.set(item.fromSource, latest([item, lastOut.get(item.fromSource) ?? item]));
-    }
-    const leftBy = new Map([...lastOut].map(([zone, item]) => [zone, doneAt(item)]));
+    const lastOutOf = () => {
+        const last = new Map();
+        for (const item of leavers) {
+            last.set(item.fromSource, latest([item, last.get(item.fromSource) ?? item]));
+        }
+        return last;
+    };
+    let lastOut = lastOutOf();
     const arrivals = scheduled.filter(arrivesIn);
-    for (const [zone, left] of leftBy) {
-        const into = arrivals.filter((item) => item.toSource === zone);
-        const wait = into.length > 0 ? left - Math.min(...into.map((item) => item.delay)) : 0;
-        if (wait > 0) {
-            into.forEach((item) => (item.delay += wait));
+    // A held card can be the last to leave another zone, so waits pass along a chain; a cycle stops at the bound
+    for (let pass = 0; pass <= lastOut.size; pass++) {
+        let held = false;
+        for (const [zone, left] of lastOut) {
+            const into = arrivals.filter((item) => item.toSource === zone);
+            const wait =
+                into.length > 0 ? doneAt(left) - Math.min(...into.map((item) => item.delay)) : 0;
+            if (wait > 0) {
+                into.forEach((item) => (item.delay += wait));
+                held = true;
+            }
+        }
+        lastOut = lastOutOf();
+        if (!held) {
+            break;
         }
     }
 
@@ -1365,7 +1376,6 @@ const settledFlight = (el) =>
 const flights = new Map();
 const staleAfter = 3000;
 
-// A copy that has landed and only glows hands its card back, glow and all, so the card moves with the cards around it
 const handBack = (uuid, flight) => {
     const card = document.querySelector(`[data-flip="${CSS.escape(uuid)}"]:not([data-flip-copy])`);
     const from = surfaceOf(flight.copy);

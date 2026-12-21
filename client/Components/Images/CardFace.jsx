@@ -14,8 +14,7 @@ const fallbackFadeMs = 300;
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
 const failedArts = new Set();
-// Images that have been slow on this page, so another copy (a card's hover, or the card in a new place) shows its
-// preview at once rather than waiting out the delay again
+// Shared, so a hover or a moved card shows the preview at once instead of waiting out the delay again
 const slowImages = new Set();
 
 const CardFace = ({
@@ -62,7 +61,7 @@ const CardFace = ({
         if (slow) {
             onSlow?.();
         }
-    }, [slow, onSlow]);
+    }, [slow, src, onSlow]);
 
     useEffect(() => {
         if (ready || failed || slow) {

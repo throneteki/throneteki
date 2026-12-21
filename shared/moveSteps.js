@@ -14,11 +14,13 @@ const shown = [
 export const watchMoves = (game, viewers) => {
     let moved = new Set();
     let steps = [];
+    let kept = 0;
     game.on('cardMoving', (card, location) => {
         if (card.location === location) {
             return;
         }
         if (moved.has(card.uuid)) {
+            kept++;
             steps.push(
                 Object.fromEntries(
                     viewers().map((name) => {
@@ -36,6 +38,7 @@ export const watchMoves = (game, viewers) => {
     });
 
     return {
+        kept: () => kept,
         take: () => {
             const taken = steps;
             steps = [];

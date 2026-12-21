@@ -78,6 +78,42 @@ describe('steps for cards that move twice before a state is sent', function () {
         });
     });
 
+    describe('when a step is kept', function () {
+        beforeEach(function () {
+            this.player1.selectPlot('Filler Plot');
+            this.player2.selectPlot('Marched to the Wall');
+            this.selectFirstPlayer(this.player1);
+            this.server.sendGameState(this.game);
+            this.player1.clickCard(this.tumblestoneKnight);
+        });
+
+        it('counts the player’s messages as handled only from the final board', function () {
+            const board = this.sent1
+                .slice(1)
+                .reduce(
+                    (state, { payload }) => patchGameState(state, payload),
+                    structuredClone(this.sent1[0].payload)
+                );
+            this.server.handledMessages.set(this.player1.player.socket, 5);
+            this.server.sendGameState(this.game);
+
+            const { steps, ...rest } = this.sent1.at(-1).payload;
+            const step = patchGameState(structuredClone(board), steps[0]);
+            expect(step.handledMessages).toBe(0);
+            expect(patchGameState(step, rest).handledMessages).toBe(5);
+            expect(this.player1).isReadyToTakeAction();
+        });
+
+        it('does not send the step to a player already sent the board after it', function () {
+            this.server.sendGameState(this.game, 'player1');
+            this.server.sendGameState(this.game);
+
+            expect(this.sent1.at(-1).payload.steps).toBeUndefined();
+            expect(this.sent2.at(-1).payload.steps).toHaveLength(1);
+            expect(this.player1).isReadyToTakeAction();
+        });
+    });
+
     it('sends no steps for cards that move once', function () {
         this.player1.selectPlot('Filler Plot');
         this.player2.selectPlot('Filler Plot');
