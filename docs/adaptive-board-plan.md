@@ -1467,6 +1467,8 @@ From the review on 2026-11-30:
       instead of leaving a gap.
     - The first setup hand is dealt from the deck. Staged draws wait while the board holds or pauses its
       animations (the opening settle and the start overlay).
+    - The opening settle ends once the board's layout has held still for 200ms (fonts loaded), at most 1.5s, rather than
+      always 1.5s (`useBoardSettle.js`). A hand that mounts again during setup does not deal its cards again.
     - Chained moves stop on the way. A card that moves again before the state is sent makes the game node keep
       the board in between as a step (`shared/moveSteps.js`), and the client shows each step until its cards
       rest. Only moves everyone sees start a chain, so steps never hint at hidden cards.

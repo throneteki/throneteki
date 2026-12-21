@@ -674,6 +674,18 @@ export const holdFlip = (milliseconds) => {
     holdUntil = Math.max(holdUntil, performance.now() + milliseconds);
 };
 
+let settleUntil = 0;
+
+export const holdUntilSettled = (longest) => {
+    settleUntil = performance.now() + longest;
+};
+
+export const boardSettled = () => {
+    settleUntil = 0;
+};
+
+const heldUntil = () => Math.max(holdUntil, settleUntil);
+
 let paused = false;
 export const setFlipPaused = (value) => {
     paused = value;
@@ -682,14 +694,18 @@ export const setFlipPaused = (value) => {
 export const motionSettingOff = () => document.documentElement.dataset.motion === 'off';
 
 export const motionOff = () =>
-    document.hidden || paused || performance.now() < holdUntil || motionSettingOff();
+    document.hidden || paused || performance.now() < heldUntil() || motionSettingOff();
 
 let drawHoldUntil = 0;
 
-const pausedRecheck = 100;
+// A pause and the opening settle can end early, so a wait for either is checked again rather than waited out
+const holdRecheck = 100;
 
-export const drawHoldRemaining = () =>
-    paused ? pausedRecheck : Math.max(0, Math.max(drawHoldUntil, holdUntil) - performance.now());
+export const drawHoldRemaining = () => {
+    const now = performance.now();
+    const remaining = Math.max(0, Math.max(drawHoldUntil, heldUntil()) - now);
+    return paused ? holdRecheck : settleUntil > now ? Math.min(remaining, holdRecheck) : remaining;
+};
 
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
 

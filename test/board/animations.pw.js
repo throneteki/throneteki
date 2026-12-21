@@ -204,6 +204,43 @@ test.describe('the first setup hand', () => {
         expect(jumps).toEqual({});
     });
 
+    test('is dealt as soon as the board has settled, without a fixed wait', async ({ page }) => {
+        let frames;
+        const { run } = await openBoard(
+            page,
+            {
+                mulligan: [
+                    'stark',
+                    [
+                        { name: 'Filler Plot', count: 7 },
+                        { name: 'Winterfell Steward', count: 10 },
+                        { name: 'Tumblestone Knight', count: 10 },
+                        { name: 'Little Bird (Core)', count: 10 }
+                    ]
+                ]
+            },
+            {
+                load: async (show) => {
+                    frames = await traceDuring(
+                        page,
+                        async () => {
+                            await show();
+                            await page.evaluate(() =>
+                                window.mockBoard.settings({ hud: { overlays: false } })
+                            );
+                        },
+                        { until: 4000 }
+                    );
+                }
+            }
+        );
+        const hand = await run(handOf, 'player1');
+        const starts = hand.map((uuid) => firstMove(frames, uuid)).filter((at) => at !== null);
+
+        expect(starts).toHaveLength(hand.length);
+        expect(Math.min(...starts)).toBeLessThan(1400);
+    });
+
     test('is not dealt again when the board changes layout', async ({ page }) => {
         const { run } = await openBoard(
             page,
