@@ -66,6 +66,31 @@ test('a faction card whose image is slow shows its faction', async ({ page }) =>
     }
 });
 
+test("a faction card's preview has its faction's border", async ({ page }) => {
+    await page.route(/\/img\/factions\//, (route) =>
+        route.request().resourceType() === 'image' ? undefined : route.continue()
+    );
+    await page.goto('/play?mock=2', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
+
+    const borders = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-card-face]')]
+            .filter((face) => face.querySelector('img')?.src.includes('/factions/'))
+            .map((face) =>
+                [...face.querySelectorAll('*')]
+                    .map((element) => getComputedStyle(element))
+                    .filter((style) => style.borderTopWidth !== '0px')
+                    .map((style) => style.borderTopColor)
+                    .filter((color) => !['rgb(255, 255, 255)', 'rgba(0, 0, 0, 0)'].includes(color))
+            )
+    );
+
+    expect(borders.length).toBeGreaterThan(0);
+    for (const colours of borders) {
+        expect(colours).not.toEqual([]);
+    }
+});
+
 const hoverLayer = (page) =>
     page.evaluate(() =>
         [...document.querySelectorAll('body > div.fixed.z-450')].map((layer) => ({

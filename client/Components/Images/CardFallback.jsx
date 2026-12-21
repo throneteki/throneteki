@@ -25,13 +25,23 @@ const blankCard = {
     fontSize: 14
 };
 
-const BlankFallback = ({ watermark }) => (
+// The watermark lies over a typeless card, which is only the border, in the faction's colour when it has one
+const overBorder = { ...blankCard, background: 'transparent', borderColor: 'transparent' };
+
+const BlankFallback = ({ watermark, faction }) => (
     <div className='absolute inset-0 overflow-hidden'>
-        <CardBlank styles={{ inner: blankCard }}>
-            <span>{watermark.top}</span>
-            <span style={{ fontSize: 36, lineHeight: 1 }}>{watermark.middle}</span>
-            <span>{watermark.bottom}</span>
-        </CardBlank>
+        {faction && (
+            <div className='absolute inset-0'>
+                <CardPreview card={{ faction }} rounded={false} />
+            </div>
+        )}
+        <div className='absolute inset-0'>
+            <CardBlank styles={{ inner: faction ? overBorder : blankCard }}>
+                <span>{watermark.top}</span>
+                <span style={{ fontSize: 36, lineHeight: 1 }}>{watermark.middle}</span>
+                <span>{watermark.bottom}</span>
+            </CardBlank>
+        </div>
     </div>
 );
 
@@ -44,7 +54,7 @@ const CardFallback = ({ code, orientation = 'vertical', watermark = failedWaterm
     const card = cards?.[code];
 
     if (faction) {
-        return <BlankFallback watermark={factionWatermark(faction)} />;
+        return <BlankFallback watermark={factionWatermark(faction)} faction={faction.value} />;
     }
 
     if (!card) {
