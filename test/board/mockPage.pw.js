@@ -65,3 +65,41 @@ test('a faction card whose image is slow shows its faction', async ({ page }) =>
         expect(text).toMatch(/^(House|The)\S.*Faction card$/);
     }
 });
+
+const hoverLayer = (page) =>
+    page.evaluate(() =>
+        [...document.querySelectorAll('body > div.fixed.z-450')].map((layer) => ({
+            opacity: getComputedStyle(layer.firstElementChild).opacity,
+            text: layer.textContent
+        }))
+    );
+
+const hoverCard = async (page) => {
+    const box = await page.locator('[data-flip-source="play area"]').first().boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+};
+
+test('hovering a card whose image failed shows its text preview', async ({ page }) => {
+    await page.route(/\/img\/cards\/(?!cardback)/, (route) => route.abort());
+    await page.goto('/play?mock=2&panel=0');
+    await hoverCard(page);
+    await page.waitForTimeout(1000);
+
+    const [layer] = await hoverLayer(page);
+    expect(layer.opacity).toBe('1');
+    expect(layer.text).toContain('FAILED');
+    expect(layer.text.replace(/Image|FAILED|to load/g, '').trim()).not.toBe('');
+});
+
+test('hovering a card whose image is slow shows its text preview at once', async ({ page }) => {
+    await page.route(/\/img\/cards\/(?!cardback)/, () => {});
+    await page.goto('/play?mock=2&panel=0', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
+    await hoverCard(page);
+    await page.waitForTimeout(1000);
+
+    const [layer] = await hoverLayer(page);
+    expect(layer.opacity).toBe('1');
+    expect(layer.text).toContain('LOADING');
+    expect(layer.text.replace(/Image|LOADING|slowly/g, '').trim()).not.toBe('');
+});

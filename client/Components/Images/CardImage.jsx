@@ -14,7 +14,8 @@ const CardImage = forwardRef(function CardImage(
         size,
         disableSkeleton = false,
         onLoad,
-        onError
+        onError,
+        onSlow
     },
     ref
 ) {
@@ -36,6 +37,7 @@ const CardImage = forwardRef(function CardImage(
                 disableSkeleton={disableSkeleton}
                 onLoad={onLoad}
                 onError={onError}
+                onSlow={onSlow}
             />
         </div>
     );

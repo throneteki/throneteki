@@ -14,6 +14,9 @@ const fallbackFadeMs = 300;
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
 const failedArts = new Set();
+// Images that have been slow on this page, so another copy (a card's hover, or the card in a new place) shows its
+// preview at once rather than waiting out the delay again
+const slowImages = new Set();
 
 const CardFace = ({
     code,
@@ -24,7 +27,8 @@ const CardFace = ({
     className,
     disableSkeleton = false,
     onLoad,
-    onError
+    onError,
+    onSlow
 }) => {
     const shownArt = useShownArt(art);
     const [, setArtFailures] = useState(0);
@@ -38,7 +42,10 @@ const CardFace = ({
     const ready = current === 'loaded';
     const failed = current === 'error';
     const [slowSrc, setSlowSrc] = useState(null);
-    const slow = !ready && !failed && slowSrc === src && !code?.startsWith('cardback');
+    const turnedSlow = slowSrc === src;
+    const slow =
+        !ready && !failed && (turnedSlow || slowImages.has(src)) && !code?.startsWith('cardback');
+    const fades = failed || turnedSlow;
 
     const [coveredSrc, setCoveredSrc] = useState(null);
     const covered = coveredSrc === src;
@@ -52,12 +59,21 @@ const CardFace = ({
     }, [src, slow, failed]);
 
     useEffect(() => {
-        if (ready || failed) {
+        if (slow) {
+            onSlow?.();
+        }
+    }, [slow, onSlow]);
+
+    useEffect(() => {
+        if (ready || failed || slow) {
             return;
         }
-        const timer = setTimeout(() => setSlowSrc(src), slowImageMs);
+        const timer = setTimeout(() => {
+            slowImages.add(src);
+            setSlowSrc(src);
+        }, slowImageMs);
         return () => clearTimeout(timer);
-    }, [src, ready, failed]);
+    }, [src, ready, failed, slow]);
 
     // An image the browser already has is complete before its load event, so it shows at once with no placeholder
     useLayoutEffect(() => {
@@ -76,9 +92,15 @@ const CardFace = ({
 
     return (
         <div data-card-face='' className='absolute inset-0 overflow-hidden rounded-[inherit]'>
-            {!ready && !covered && skeleton}
+            {!ready && (fades ? !covered : !slow) && skeleton}
             {(failed || slow) && (
-                <div className='absolute inset-0 transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none in-data-[motion=off]:transition-none'>
+                <div
+                    className={classNames(
+                        'absolute inset-0',
+                        fades &&
+                            'transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none in-data-[motion=off]:transition-none'
+                    )}
+                >
                     <CardFallback
                         code={code}
                         orientation={orientation}
@@ -100,6 +122,7 @@ const CardFace = ({
                 )}
                 onLoad={(event) => {
                     loadedImages.add(src);
+                    slowImages.delete(src);
                     setStatus({ src, value: 'loaded' });
                     onLoad && onLoad(event);
                 }}

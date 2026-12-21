@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import classNames from 'classnames';
-import { Provider, useDispatch, useSelector } from 'react-redux';
+import { Provider, useDispatch, useSelector, useStore } from 'react-redux';
 import { configureStore, createNextState } from '@reduxjs/toolkit';
 import auth, { setUser } from '../redux/reducers/auth.js';
 import lobby, { receiveGameState } from '../redux/reducers/lobby';
@@ -434,6 +434,7 @@ const readLag = () => {
 // address: &fixture=crowded, &players=2..6 (3 or more is a melee), &long=1, &manual=1, &spectate=1, &crowd=1,
 // &limit=1, &clocks=1 and &lag=300|1000|5000. &panel=0 hides the controls.
 const MockBoard = () => {
+    const appStore = useStore();
     const [options, setOptions] = useState(readOptions);
     const [lag, setLag] = useState(readLag);
     const [actionKind, setActionKind] = useState(readActionKind);
@@ -455,6 +456,20 @@ const MockBoard = () => {
         loadFixture(created, state.current, viewerOf(options.spectate));
         return created;
     });
+
+    // The card preview on hover belongs to the site, outside the board's own store
+    useEffect(() => {
+        let shared;
+        const share = () => {
+            const cards = knownCards(store);
+            if (cards && cards !== shared) {
+                shared = cards;
+                setCards(appStore, cards);
+            }
+        };
+        share();
+        return store.subscribe(share);
+    }, [store, appStore]);
 
     useEffect(() => {
         devLag = Number(lag);
