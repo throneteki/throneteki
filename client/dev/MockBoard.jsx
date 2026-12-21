@@ -204,8 +204,27 @@ const loadFixture = (store, state, viewer) => {
         })
     );
     store.dispatch(receiveGameState(state, viewer));
-    store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cardsOf(state)));
+    fillCards(store, cardsOf(state));
+    loadPackCards().then((cards) => setCards(store, { ...knownCards(store), ...cards }));
 };
+
+const knownCards = (store) => store.getState().api.queries['getCards({})']?.data;
+const setCards = (store, cards) =>
+    store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cards));
+const fillCards = (store, cards) => setCards(store, { ...cards, ...knownCards(store) });
+
+const packFiles = import.meta.glob('../../throneteki-json-data/packs/*.json', {
+    import: 'default'
+});
+let packCards;
+const loadPackCards = () =>
+    (packCards ??= Promise.all(Object.values(packFiles).map((load) => load())).then((packs) =>
+        Object.fromEntries(
+            packs.flatMap((pack) =>
+                pack.cards.map((card) => [card.code, { ...card, packCode: pack.code }])
+            )
+        )
+    ));
 
 const cardsOf = (state) => {
     const found = {};
@@ -487,16 +506,7 @@ const MockBoard = () => {
     };
     const show = (next) => {
         state.current = next;
-        store.dispatch(
-            apiSlice.util.upsertQueryData(
-                'getCards',
-                {},
-                {
-                    ...store.getState().api.queries['getCards({})']?.data,
-                    ...cardsOf(state.current)
-                }
-            )
-        );
+        fillCards(store, cardsOf(state.current));
         store.dispatch(receiveGameState(state.current, devViewer));
     };
     const patched = (from, delta) =>
@@ -528,7 +538,7 @@ const MockBoard = () => {
             load: (next, viewer) => openRef.current(next, viewer),
             patch: (delta) => patchRef.current(delta),
             store: () => store.getState(),
-            cards: (cards) => store.dispatch(apiSlice.util.upsertQueryData('getCards', {}, cards)),
+            cards: (cards) => setCards(store, cards),
             settings: (settings) =>
                 store.dispatch(setUser({ ...store.getState().auth.user, settings }))
         };
