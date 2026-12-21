@@ -46,3 +46,22 @@ test('a slow card fades to its text preview, then drops its placeholder', async 
     );
     expect(placeholders).toBe(0);
 });
+
+test('a faction card whose image is slow shows its faction', async ({ page }) => {
+    await page.route(/\/img\/factions\//, (route) =>
+        route.request().resourceType() === 'image' ? undefined : route.continue()
+    );
+    await page.goto('/play?mock=2', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
+
+    const factions = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-card-face]')]
+            .filter((face) => face.querySelector('img')?.src.includes('/factions/'))
+            .map((face) => face.textContent)
+    );
+
+    expect(factions.length).toBeGreaterThan(0);
+    for (const text of factions) {
+        expect(text).toMatch(/^(House|The)\S.*Faction card$/);
+    }
+});

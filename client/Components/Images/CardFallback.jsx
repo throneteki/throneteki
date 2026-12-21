@@ -1,9 +1,15 @@
 import React from 'react';
 import { CardBlank, CardPreview } from '@agot/card-preview';
 import { useGetCardsQuery } from '../../redux/middleware/api';
+import { Constants } from '../../constants';
 
 export const failedWatermark = { top: 'Image', middle: 'FAILED', bottom: 'to load' };
 export const slowWatermark = { top: 'Image', middle: 'LOADING', bottom: 'slowly' };
+
+const factionWatermark = ({ name }) => {
+    const [top, ...rest] = name.split(' ');
+    return { top, middle: rest.join(' '), bottom: 'Faction card' };
+};
 
 const blankCard = {
     background: 'white',
@@ -33,8 +39,13 @@ const BlankFallback = ({ watermark }) => (
 // list arrives the card shows what it showed while loading, not a blank card.
 const CardFallback = ({ code, orientation = 'vertical', watermark = failedWatermark, loading }) => {
     const isBack = code?.startsWith('cardback');
-    const { data: cards, isLoading } = useGetCardsQuery({}, { skip: isBack });
+    const faction = Constants.Factions.find((each) => each.value === code);
+    const { data: cards, isLoading } = useGetCardsQuery({}, { skip: isBack || !!faction });
     const card = cards?.[code];
+
+    if (faction) {
+        return <BlankFallback watermark={factionWatermark(faction)} />;
+    }
 
     if (!card) {
         return isLoading && loading ? loading : <BlankFallback watermark={watermark} />;
