@@ -10,21 +10,29 @@ const afterMotion = async () => {
     await new Promise((resolve) => setTimeout(resolve, flipRemaining(document) + restAtStep));
 };
 
-// Each step the server kept is shown until its cards come to rest, so a card that moved twice stops on the way
-export const playSteps = async (state, delta, { patch, show, current }) => {
-    const { steps = [], ...rest } = delta;
-    let shown = state;
-    for (const step of steps) {
-        shown = patch(shown, step);
+// Each step is shown until its cards come to rest, so a card that moved twice stops on the way
+export const showSteps = async (states, { show, current }) => {
+    for (const state of states) {
         if (!motionOff()) {
-            show(shown);
+            show(state);
             await afterMotion();
             if (!current()) {
-                return null;
+                return false;
             }
         }
     }
-    return patch(shown, rest);
+    return true;
+};
+
+export const playSteps = async (state, delta, { patch, show, current }) => {
+    const { steps = [], ...rest } = delta;
+    const states = [];
+    let last = state;
+    for (const step of steps) {
+        last = patch(last, step);
+        states.push(last);
+    }
+    return (await showSteps(states, { show, current })) ? patch(last, rest) : null;
 };
 
 // Runs work in the order it arrives, waiting for any steps still playing

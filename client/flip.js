@@ -12,9 +12,7 @@ export const flipConfig = {
     sequenceStep: 380,
     maxSequence: 2000,
     maxAnimated: 30,
-    minDistance: 1,
-    fillDuration: 220,
-    fillEasing: 'cubic-bezier(0.2, 0.9, 0.3, 1)'
+    minDistance: 1
 };
 
 const plotDeckPrefix = 'plots:';
@@ -538,9 +536,22 @@ const changesZone = (item) => item.fromSource != null && item.fromSource !== ite
 const leavesZone = (item) => (item.type === 'exit' || item.travel) && changesZone(item);
 const arrivesIn = (item) => item.type === 'move' && item.travel && changesZone(item);
 const doneAt = (item) => (item.type === 'exit' ? item.delay + item.duration : landsAt(item));
+const travelOf = (item) => doneAt(item) - item.delay;
+const slaps = (item) =>
+    ['move', 'ghost'].includes(item.type) &&
+    !item.returning &&
+    !item.nested &&
+    slapsInto(item.toSource);
+const paceOf = (item) => ({
+    duration: travelOf(item),
+    easing: slaps(item) ? slapConfig.easing : flipConfig.easing
+});
+const latest = (items) => items.reduce((last, item) => (doneAt(item) > doneAt(last) ? item : last));
+const earliest = (items) =>
+    items.reduce((first, item) => (item.delay < first.delay ? item : first));
 
 // Cards leave a zone first; the cards left behind close up, and new ones arrive, once the last has gone. Cards that
-// make room for a new one move as it sets off.
+// make room for a new one move as it sets off. A shift takes as long as the move that caused it.
 export const scheduleFlip = (plan, config = flipConfig) => {
     const hold = holdAfterReturns(plan, config);
     const travellers = plan
@@ -565,10 +576,11 @@ export const scheduleFlip = (plan, config = flipConfig) => {
     });
 
     const leavers = scheduled.filter(leavesZone);
-    const leftBy = new Map();
+    const lastOut = new Map();
     for (const item of leavers) {
-        leftBy.set(item.fromSource, Math.max(leftBy.get(item.fromSource) ?? 0, doneAt(item)));
+        lastOut.set(item.fromSource, latest([item, lastOut.get(item.fromSource) ?? item]));
     }
+    const leftBy = new Map([...lastOut].map(([zone, item]) => [zone, doneAt(item)]));
     const arrivals = scheduled.filter(arrivesIn);
     for (const [zone, left] of leftBy) {
         const into = arrivals.filter((item) => item.toSource === zone);
@@ -582,11 +594,16 @@ export const scheduleFlip = (plan, config = flipConfig) => {
         if (item.type !== 'move' || item.travel) {
             return item;
         }
+        const left = lastOut.get(item.toSource);
+        if (left) {
+            return { ...item, delay: doneAt(left), ...paceOf(left) };
+        }
         const into = arrivals.filter((arrival) => arrival.toSource === item.toSource);
-        const delay =
-            leftBy.get(item.toSource) ??
-            (into.length > 0 ? Math.min(...into.map((arrival) => arrival.delay)) : 0);
-        return { ...item, delay, duration: config.fillDuration, easing: config.fillEasing };
+        if (into.length > 0) {
+            const first = earliest(into);
+            return { ...item, delay: first.delay, ...paceOf(first) };
+        }
+        return { ...item, delay: 0, duration: config.duration };
     });
 };
 

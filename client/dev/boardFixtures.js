@@ -1401,6 +1401,54 @@ export const fixtureActions = {
         }
     },
     Animations: {
+        drawThree: {
+            label: 'Draw three cards',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                const { hand } = me.cardPiles;
+                me.cardPiles.hand = [...hand, ...takeFromDeck(me, 3, hand.length)];
+            }
+        },
+        discardThenKill: {
+            label: 'Discard a character, then kill it',
+            steps: [
+                (state) => {
+                    const { cardPiles } = state.players[fixtureUsername];
+                    const card = cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
+                    if (card) {
+                        cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter(
+                            (entry) => entry !== card
+                        );
+                        cardPiles.discardPile = [
+                            { ...card, attachments: [], kneeled: false },
+                            ...cardPiles.discardPile
+                        ];
+                    }
+                },
+                (state) => {
+                    const { cardPiles } = state.players[fixtureUsername];
+                    const [card] = cardPiles.discardPile;
+                    if (card?.type === 'character') {
+                        cardPiles.discardPile = cardPiles.discardPile.slice(1);
+                        cardPiles.deadPile = [card, ...cardPiles.deadPile];
+                    }
+                }
+            ]
+        },
+        manyLocations: {
+            label: 'Play twenty locations',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const codes = ['01038', '01039', '01040', '01154', '01155', '01156'];
+                revealed++;
+                cardPiles.cardsInPlay = [
+                    ...cardPiles.cardsInPlay,
+                    ...Array.from({ length: 20 }, (_, index) =>
+                        fixtureCard(codes[index % codes.length], `location-${revealed}-${index}`)
+                    )
+                ];
+            }
+        },
         killThree: {
             label: 'Kill three characters',
             apply: (state) => {

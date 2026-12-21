@@ -105,7 +105,7 @@ test.describe('drawn cards land in order', () => {
 });
 
 test.describe('cards closing a gap', () => {
-    test('wait for the cards that left the hand to reach their pile, then close up quickly', async ({
+    test('wait for the cards that left the hand to reach their pile, then close up as fast as they moved', async ({
         page
     }) => {
         const { run, engine, sync } = await openBoard(page, {
@@ -148,10 +148,16 @@ test.describe('cards closing a gap', () => {
                 );
             }, leaving)
         ).toEqual([true, true]);
-        const landed = Math.max(...leaving.map((uuid) => arrivedAt(frames, uuid)));
+        const last = leaving.reduce((one, other) =>
+            arrivedAt(frames, other) > arrivedAt(frames, one) ? other : one
+        );
+        const landed = arrivedAt(frames, last);
+        const travel = landed - firstMove(frames, last);
         for (const uuid of staying) {
             expect(firstMove(frames, uuid)).toBeGreaterThanOrEqual(landed - 40);
-            expect(arrivedAt(frames, uuid) - firstMove(frames, uuid)).toBeLessThanOrEqual(300);
+            expect(
+                Math.abs(arrivedAt(frames, uuid) - firstMove(frames, uuid) - travel)
+            ).toBeLessThan(100);
             expect(jumpsOf(frames, uuid)).toEqual([]);
         }
     });

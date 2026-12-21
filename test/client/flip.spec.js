@@ -155,7 +155,7 @@ describe('rotation and scheduling', function () {
         const leaves = scheduled.find((item) => item.el === after.get('leaves').el);
 
         expect(leaves).toMatchObject({ delay: 0, duration: 380 });
-        expect(shift).toMatchObject({ delay: slapConfig.move, duration: flipConfig.fillDuration });
+        expect(shift).toMatchObject({ delay: slapConfig.move, duration: slapConfig.move });
     });
 
     it('sends several cards one at a time, whichever areas they move between', function () {
@@ -198,12 +198,12 @@ describe('rotation and scheduling', function () {
 
         expect(shift).toMatchObject({
             delay: 380 + slapConfig.move,
-            duration: flipConfig.fillDuration
+            duration: slapConfig.move
         });
         expect(shift.travel).toBe(false);
     });
 
-    it('closes a gap quickly, not across the time the cards took to leave', function () {
+    it('closes a gap as fast as the last card left it, not across every card that left', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],
             ['b', card(100, 0, { source: 'hand' })],
@@ -220,8 +220,8 @@ describe('rotation and scheduling', function () {
 
         expect(shift).toMatchObject({
             delay: 380 + slapConfig.move,
-            duration: flipConfig.fillDuration,
-            easing: flipConfig.fillEasing
+            duration: slapConfig.move,
+            easing: slapConfig.easing
         });
     });
 
@@ -242,7 +242,7 @@ describe('rotation and scheduling', function () {
         const scheduled = scheduleFlip(planFlip({ before, after }));
         const shift = scheduled.find((item) => item.el === after.get('y').el);
 
-        expect(shift).toMatchObject({ delay: 0, duration: flipConfig.fillDuration });
+        expect(shift).toMatchObject({ delay: 0, duration: slapConfig.move });
     });
 
     it('draws one card at a time, each after the previous one lands', function () {
@@ -322,7 +322,7 @@ describe('cards that leave for a pile', function () {
         expect(ghosts.map((item) => item.delay)).toEqual([0, 380]);
         expect(scheduled.find((item) => item.el === after.get('c').el)).toMatchObject({
             delay: 380 + slapConfig.move,
-            duration: flipConfig.fillDuration
+            duration: slapConfig.move
         });
     });
 
@@ -359,7 +359,7 @@ describe('cards that leave for a pile', function () {
 
         expect(scheduled.find((item) => item.el === after.get('b').el)).toMatchObject({
             delay: flipConfig.exitDuration,
-            duration: flipConfig.fillDuration
+            duration: flipConfig.exitDuration
         });
     });
 });

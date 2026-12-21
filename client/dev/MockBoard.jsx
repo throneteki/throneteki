@@ -20,7 +20,7 @@ import navigation from '../redux/reducers/navigation.js';
 import admin from '../redux/reducers/admin';
 import { apiSlice } from '../redux/middleware/api';
 import { serverWait } from '../Components/GameBoard/serverWait';
-import { inTurn, playSteps } from '../Components/GameBoard/stateSteps';
+import { inTurn, playSteps, showSteps } from '../Components/GameBoard/stateSteps';
 import {
     applyPredictions,
     predictionFor,
@@ -459,12 +459,25 @@ const MockBoard = () => {
         setQuery(next);
         open(buildFixture(next), viewerOf(next.spectate));
     };
-    const act = ({ apply, reopen }) => {
+    const act = ({ apply, steps, reopen }) => {
         // Like the game's own updates, cards that do not change keep their objects
-        const next = createNextState(state.current, (draft) => {
-            apply(draft);
-            runTimers(draft);
-        });
+        const applied = (from, change) =>
+            createNextState(from, (draft) => {
+                change(draft);
+                runTimers(draft);
+            });
+        if (steps) {
+            const states = [];
+            for (const step of steps) {
+                states.push(applied(states.at(-1) ?? state.current, step));
+            }
+            const last = states.pop();
+            engineTurns.run(() =>
+                showSteps(states, { show, current: () => true }).then(() => show(last))
+            );
+            return;
+        }
+        const next = applied(state.current, apply);
         if (reopen) {
             open(next, devViewer);
             return;

@@ -1471,8 +1471,9 @@ From the review on 2026-11-30:
       the board in between as a step (`shared/moveSteps.js`), and the client shows each step until its cards
       rest. Only moves everyone sees start a chain, so steps never hint at hidden cards.
     - Cards leave a zone first: those left behind close up, and new ones arrive, only once the last card to leave
-      has landed. Shifts are short and snappy (`fillDuration`, `fillEasing`) instead of spreading across the
-      leaving cards' flights; shifts that make room for an arriving card start as it sets off.
+      has landed. A shift moves at the pace of the move that caused it (the same time and easing as the last
+      card to leave, or the first to arrive) instead of spreading across every flight; shifts that make room for an
+      arriving card start as it sets off.
     - Attachments drawn over their character, then behind it: not reproduced (only character, between others,
       already attached, kneeling, an opponent's character, slow images). Those cases stay as tests.
 
