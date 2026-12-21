@@ -7,6 +7,8 @@ import CardSkeleton, { skeletonKind } from './CardSkeleton';
 import { useShownArt } from '../AltArts/useShowAltArts';
 
 const slowImageMs = 5000;
+// Keep in step with the fallback's duration-300
+const fallbackFadeMs = 300;
 
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
@@ -38,6 +40,17 @@ const CardFace = ({
     const [slowSrc, setSlowSrc] = useState(null);
     const slow = !ready && !failed && slowSrc === src && !code?.startsWith('cardback');
 
+    const [coveredSrc, setCoveredSrc] = useState(null);
+    const covered = coveredSrc === src;
+
+    useEffect(() => {
+        if (!slow && !failed) {
+            return;
+        }
+        const timer = setTimeout(() => setCoveredSrc(src), fallbackFadeMs);
+        return () => clearTimeout(timer);
+    }, [src, slow, failed]);
+
     useEffect(() => {
         if (ready || failed) {
             return;
@@ -63,16 +76,17 @@ const CardFace = ({
 
     return (
         <div data-card-face='' className='absolute inset-0 overflow-hidden rounded-[inherit]'>
-            {failed && <CardFallback code={code} orientation={orientation} loading={skeleton} />}
-            {slow && (
-                <CardFallback
-                    code={code}
-                    orientation={orientation}
-                    watermark={slowWatermark}
-                    loading={skeleton}
-                />
+            {!ready && !covered && skeleton}
+            {(failed || slow) && (
+                <div className='absolute inset-0 transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none in-data-[motion=off]:transition-none'>
+                    <CardFallback
+                        code={code}
+                        orientation={orientation}
+                        watermark={failed ? undefined : slowWatermark}
+                        loading={skeleton}
+                    />
+                </div>
             )}
-            {!ready && !failed && !slow && skeleton}
             <img
                 ref={imageRef}
                 src={src}

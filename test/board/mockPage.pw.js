@@ -16,3 +16,33 @@ test('a card whose image is slow shows its text preview, as in a game', async ({
     expect(faces.length).toBeGreaterThan(0);
     expect(faces.filter((text) => !text.includes('LOADING'))).toEqual([]);
 });
+
+test('a slow card fades to its text preview, then drops its placeholder', async ({ page }) => {
+    await page.route(/\/img\/cards\/(?!cardback)/, () => {});
+    await page.goto('/play?mock=2');
+
+    const fading = await page.waitForFunction(
+        () =>
+            [...document.querySelectorAll('[data-card-face]')].some(
+                (face) =>
+                    face.textContent.includes('LOADING') &&
+                    face
+                        .getAnimations({ subtree: true })
+                        .some((animation) => animation.transitionProperty === 'opacity')
+            ),
+        null,
+        { polling: 'raf', timeout: 8000 }
+    );
+    expect(await fading.jsonValue()).toBe(true);
+
+    await page.waitForTimeout(1000);
+    const placeholders = await page.evaluate(
+        () =>
+            [...document.querySelectorAll('[data-card-face]')].filter(
+                (face) =>
+                    face.textContent.includes('LOADING') &&
+                    face.querySelector('[data-card-skeleton]')
+            ).length
+    );
+    expect(placeholders).toBe(0);
+});
