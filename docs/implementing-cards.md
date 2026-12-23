@@ -721,6 +721,12 @@ this.action({
 });
 ```
 
+Each selecting cost in an array prompts on its own, so two of them let the player choose two
+different cards. When the text pays more than one cost with the same card ("Stand a participating
+Army character and remove it from the challenge"), use one cost that does both, such as
+`ability.costs.standAndRemoveFromChallenge(condition)`. See
+[Mace Tyrell (TSoW)](../server/game/cards/24-TSoW/MaceTyrell.js).
+
 #### Choosing / targeting cards
 
 Cards that specify to 'choose' or otherwise target a specific card can be implemented by passing a `target` property, At minimum, the target property must have an `activePromptTitle` to be used as the prompt text, and a `cardCondition` function that returns `true` for valid targets. Any other properties that apply to `Game.promptForSelect` are valid.

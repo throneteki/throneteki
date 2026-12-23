@@ -11,22 +11,19 @@ class MaceTyrell extends DrawCard {
         this.action({
             title: 'Stand and remove Army',
             condition: (context) => context.game.isDuringChallenge(),
-            cost: [
-                ability.costs.stand((card) => card.hasTrait('Army') && card.isParticipating()),
-                ability.costs.removeFromChallenge(
-                    (card) => card.hasTrait('Army') && card.isParticipating()
-                )
-            ],
+            cost: ability.costs.standAndRemoveFromChallenge((card) => card.hasTrait('Army')),
             target: {
-                cardCondition: (card, context) =>
-                    card.isParticipating() &&
-                    (!context.costs.stand ||
-                        (card !== context.costs.stand &&
-                            card.getPrintedCost() <= context.costs.stand.getPrintedCost()))
+                cardCondition: (card, context) => {
+                    const army = context.costs.standAndRemoveFromChallenge;
+                    return (
+                        card.isParticipating() &&
+                        (!army || (card !== army && card.getPrintedCost() <= army.getPrintedCost()))
+                    );
+                }
             },
             limit: ability.limit.perPhase(1),
             message:
-                '{player} uses {source}, stands and removes {cost.stand} from the challenge to stand and remove {target} from the challenge',
+                '{player} uses {source}, stands and removes {cost.standAndRemoveFromChallenge} from the challenge to stand and remove {target} from the challenge',
             gameAction: GameActions.simultaneously((context) => [
                 GameActions.standCard({ card: context.target }),
                 GameActions.removeFromChallenge({ card: context.target })
