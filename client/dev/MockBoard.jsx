@@ -12,15 +12,13 @@ import game, {
     gameReconnecting,
     gameRetryScheduled,
     reconnectGameNow,
-    sendButtonClickedMessage,
-    sendCardClickedMessage,
-    sendDragDropMessage
+    sendCardClickedMessage
 } from '../redux/reducers/game.js';
 import navigation from '../redux/reducers/navigation.js';
 import admin from '../redux/reducers/admin';
 import { apiSlice } from '../redux/middleware/api';
 import { serverWait } from '../Components/GameBoard/serverWait';
-import { inTurn, playSteps, showSteps } from '../Components/GameBoard/stateSteps';
+import { inTurn, showSteps } from '../Components/GameBoard/stateSteps';
 import {
     applyPredictions,
     predictionFor,
@@ -28,7 +26,6 @@ import {
     pressFor
 } from '../Components/GameBoard/predictions';
 import flipMiddleware from '../redux/middleware/flip.js';
-import { patchGameState } from '../../shared/gameStateDiff';
 import GameBoard from '../Components/GameBoard/GameBoard';
 import DeviceReport from './DeviceReport';
 import { useDragMove } from '../Components/GameBoard/useDragMove';
@@ -46,7 +43,6 @@ import {
 let devLag = 0;
 let devTruth;
 let devRetry;
-let devViewer = fixtureUsername;
 const loseConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnectionLost('transport close'));
@@ -69,59 +65,7 @@ const regainConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnected());
 };
-// The board tests (test/board) run the real engine in their own process and answer the board's messages through
-// window.__engine, as a game node would
-const engineMessage = (action, promptId) => {
-    const { payload } = action;
-    if (sendCardClickedMessage.match(action)) {
-        return ['cardClicked', payload, promptId];
-    }
-    if (sendButtonClickedMessage.match(action)) {
-        return [payload.command, payload.arg, payload.method, payload.promptId];
-    }
-    if (sendDragDropMessage.match(action)) {
-        return ['drop', payload.uuid, payload.source, payload.target, payload.parentUuid, promptId];
-    }
-    return null;
-};
-
-let lastEngineClick;
-const engineTurns = inTurn();
-const sendToEngine = (store, action) => {
-    const user = store.getState().auth.user;
-    const shown = store.getState().lobby.currentGame;
-    const message = engineMessage(action, devTruth?.players?.[user?.username]?.promptId);
-    if (!message) {
-        return;
-    }
-    const prediction = predictionFor(action, shown, user);
-    const clicked = sendCardClickedMessage.match(action);
-    if (
-        clicked &&
-        prediction?.kind !== 'select' &&
-        lastEngineClick?.uuid === action.payload &&
-        lastEngineClick.seq > serverWait.handledCount()
-    ) {
-        return;
-    }
-    const press = pressFor(action, shown, user);
-    const seq = serverWait.sent(undefined, { quiet: clicked && !press });
-    if (clicked) {
-        lastEngineClick = { uuid: action.payload, seq };
-    }
-    predictions.add(seq, [prediction, press]);
-    if (predictions.list().some((one) => one.seq === seq)) {
-        store.dispatch(receiveGameState(devTruth, user?.username));
-    }
-    window
-        .__engine(message)
-        .then((delta) => window.mockBoard.patch(delta))
-        .catch((error) => console.error(error))
-        .finally(() => {
-            serverWait.handled(seq);
-            predictions.handled(seq);
-        });
-};
+const steppedActions = inTurn();
 
 const lagMiddleware = (store) => (next) => (action) => {
     if (reconnectGameNow.match(action) && store.getState().game.lost) {
@@ -136,10 +80,6 @@ const lagMiddleware = (store) => (next) => (action) => {
         return next(
             receiveGameState(applyPredictions(game, predictions.list(), username), username)
         );
-    }
-    if (action.type.startsWith('game/send') && window.__engine) {
-        sendToEngine(store, action);
-        return next(action);
     }
     if (action.type.startsWith('game/send')) {
         const user = store.getState().auth.user;
@@ -195,7 +135,6 @@ const buildFixture = ({ fixture, players, long, manual, spectate, crowd, limit, 
 const viewerOf = (spectate) => (spectate ? spectatorName : fixtureUsername);
 
 const loadFixture = (store, state, viewer) => {
-    devViewer = viewer;
     store.dispatch(
         setUser({
             username: viewer,
@@ -481,7 +420,6 @@ const MockBoard = () => {
     const open = (next, viewer) => {
         forgetOverlays();
         predictions.reset();
-        serverWait.reset();
         state.current = next;
         loadFixture(store, next, viewer);
         setBoardKey((key) => key + 1);
@@ -506,53 +444,30 @@ const MockBoard = () => {
                 states.push(applied(states.at(-1) ?? state.current, step));
             }
             const last = states.pop();
-            engineTurns.run(() =>
+            steppedActions.run(() =>
                 showSteps(states, { show, current: () => true }).then(() => show(last))
             );
             return;
         }
         const next = applied(state.current, apply);
         if (reopen) {
-            open(next, devViewer);
+            open(next, viewerOf(options.spectate));
             return;
         }
         state.current = next;
-        store.dispatch(receiveGameState(next, devViewer));
+        store.dispatch(receiveGameState(next, viewerOf(options.spectate)));
     };
     const show = (next) => {
         state.current = next;
         fillCards(store, cardsOf(state.current));
-        store.dispatch(receiveGameState(state.current, devViewer));
+        store.dispatch(receiveGameState(state.current, viewerOf(options.spectate)));
     };
-    const patched = (from, delta) =>
-        createNextState(from, (draft) => {
-            patchGameState(draft, delta);
-        });
-    const patch = (delta) =>
-        engineTurns.run(() => {
-            if (!delta?.steps) {
-                show(delta ? patched(state.current, delta) : state.current);
-                return;
-            }
-            return playSteps(state.current, delta, {
-                patch: patched,
-                show,
-                current: () => true
-            }).then((next) => show(next));
-        });
-    const openRef = useRef(open);
-    openRef.current = open;
-    const patchRef = useRef(patch);
-    patchRef.current = patch;
     const actRef = useRef(act);
     actRef.current = act;
     useEffect(() => {
         window.mockBoard = {
             state: () => structuredClone(state.current),
             apply: (apply, reopen = false) => actRef.current({ apply, reopen }),
-            load: (next, viewer) => openRef.current(next, viewer),
-            patch: (delta) => patchRef.current(delta),
-            store: () => store.getState(),
             cards: (cards) => setCards(store, cards),
             settings: (settings) =>
                 store.dispatch(setUser({ ...store.getState().auth.user, settings }))

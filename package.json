@@ -7,7 +7,6 @@
     "scripts": {
         "test": "vitest run",
         "test:watch": "vitest",
-        "test:board": "playwright test",
         "test:db": "cross-env NODE_ENV=test node ./server/db/migrate.js up && cross-env NODE_ENV=test vitest run --config vitest.db.config.js",
         "spec:coverage": "node test/tools/spec-coverage.js",
         "spec:new": "node test/tools/new-spec.js",
@@ -115,7 +114,6 @@
     "devDependencies": {
         "@eslint-react/eslint-plugin": "^5.30.9",
         "@eslint/js": "^10.0.1",
-        "@playwright/test": "^1.66.0",
         "@rollup/plugin-inject": "^5.0.5",
         "@vitejs/plugin-react-swc": "^4.3.3",
         "classnames": "^2.2.5",

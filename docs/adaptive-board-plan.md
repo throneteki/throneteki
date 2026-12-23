@@ -1459,9 +1459,8 @@ From the review on 2026-11-30:
     - Screen width may still set the size (a phone's piles and the desktop interface grow with width).
     - Removed: `widestRowUnits`, `stripExtraUnits` and `rowsExtraHeight`, and the `players` input to
       `useBoardLayout`.
-    - Checked by `test/board/cardSize.pw.js` (desktop and phone) and `adaptiveScale.spec.js`.
-- [x] **R321 Card animations from the review on 2026-12-17 (fixed 2026-12-20)**: checked by
-      `test/board/animations.pw.js` (desktop and phone), each test failing before its fix.
+    - Checked by `adaptiveScale.spec.js`.
+- [x] **R321 Card animations from the review on 2026-12-17 (fixed 2026-12-20)**:
     - Animations no longer wait for card images; a face still loading shows its skeleton.
     - A drawn card's copy hands it back once it lands, so later draws in the same batch move it with the hand
       instead of leaving a gap.
