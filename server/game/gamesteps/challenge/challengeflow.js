@@ -311,10 +311,6 @@ class ChallengeFlow extends BaseStep {
             return;
         }
 
-        if (this.challenge.isSinglePlayer) {
-            return;
-        }
-
         this.game.queueStep(new ClaimPrompt(this.game, this.challenge));
     }
 

@@ -221,6 +221,8 @@ Text without a trigger has its own constructs:
 - **Claim** is applied without asking the winner when manual mode is off. Military claim only
   prompts for characters that can be killed, and characters that must be chosen for claim
   (Joffrey's Crossbow) are chosen automatically when nothing else is left.
+  In a solo game claim is applied against a placeholder player with no cards or power, so it has no
+  effect but abilities that respond to claim still trigger.
 - **Redirect.** A redirected challenge is still considered initiated against the original
   opponent (`initiatedAgainstPlayer`).
 - **Cancelling.** A cancelled challenge drops its remaining steps, but the event that cancelled it
