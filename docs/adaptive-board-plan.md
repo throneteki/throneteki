@@ -1455,6 +1455,8 @@ From the review on 2026-11-30:
       (1 to 1.05 at 430×932).
     - A wide row wraps or the board scrolls sideways (R1, R148).
     - Play rows keep a fixed allowance for stacks (a tenth of a card height); taller stacks scroll.
+    - No room is kept for a row of cards in play that are neither characters nor locations (rare); on a
+      phone the board scrolls while it shows. Room kept only while it shows would let the board size the cards.
     - Piles keep their size and a full strip scrolls sideways.
     - Screen width may still set the size (a phone's piles and the desktop interface grow with width).
     - Removed: `widestRowUnits`, `stripExtraUnits` and `rowsExtraHeight`, and the `players` input to

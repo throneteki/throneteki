@@ -178,6 +178,60 @@ describe('rotation and scheduling', function () {
         expect(byEl('z').delay).toBeGreaterThanOrEqual(landed(byEl('x')));
     });
 
+    it('does not hold back either card when two areas swap cards', function () {
+        const before = new Map([
+            ['a', card(0, 0, { source: 'hand' })],
+            ['b', card(100, 300, { source: 'play area' })]
+        ]);
+        const after = new Map([
+            ['a', card(100, 300, { source: 'play area' })],
+            ['b', card(0, 0, { source: 'hand' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('a').delay).toBe(0);
+        expect(byEl('b').delay).toBe(380);
+    });
+
+    it("does not hold a card arriving in one player's area for a card leaving another player's", function () {
+        const before = new Map([
+            ['mine', card(0, 0, { source: 'hand', owner: 'bob' })],
+            ['theirs', card(100, 0, { source: 'play area', owner: 'alice' })]
+        ]);
+        const after = new Map([
+            ['mine', card(100, 300, { source: 'play area', owner: 'bob' })],
+            ['theirs', card(400, 100, { source: 'dead pile', owner: 'alice' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('mine').delay).toBe(0);
+    });
+
+    it("shifts one player's row at its own pace when a card leaves another player's row", function () {
+        const before = new Map([
+            ['left', card(0, 0, { source: 'play area', owner: 'alice' })],
+            ['stays', card(100, 0, { source: 'play area', owner: 'alice' })],
+            ['theirs', card(0, 300, { source: 'play area', owner: 'bob' })],
+            ['shifted', card(100, 300, { source: 'play area', owner: 'bob' })]
+        ]);
+        const after = new Map([
+            ['left', card(400, 100, { source: 'dead pile', owner: 'alice' })],
+            ['stays', card(0, 0, { source: 'play area', owner: 'alice' })],
+            ['theirs', card(400, 400, { source: 'hand', owner: 'bob' })],
+            ['shifted', card(0, 300, { source: 'play area', owner: 'bob' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('shifted').delay).toBe(byEl('theirs').delay + byEl('theirs').duration);
+        expect(byEl('stays').delay).toBe(byEl('left').delay + slapConfig.move);
+    });
+
     it('sends several cards one at a time, whichever areas they move between', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],

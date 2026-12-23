@@ -1,5 +1,7 @@
 import {
     arrivalsToStage,
+    dealtCards,
+    handToDeal,
     stepForArrivals
 } from '../../client/Components/GameBoard/useStagedArrivals.js';
 import { flipConfig } from '../../client/flip.js';
@@ -120,5 +122,41 @@ describe('arrivalsToStage', function () {
         });
 
         expect(staging).toEqual({});
+    });
+});
+
+describe('dealing a hand as it mounts', function () {
+    const hand = (...ids) => ids.map((uuid) => ({ uuid }));
+    const storage = () => {
+        const items = new Map();
+        return {
+            getItem: (key) => items.get(key) ?? null,
+            setItem: (key, value) => items.set(key, String(value))
+        };
+    };
+
+    it('deals every card of a hand not dealt before', function () {
+        expect(handToDeal(hand('a', 'b', 'c'), dealtCards(storage()))).toEqual(['a', 'b', 'c']);
+    });
+
+    it('does not deal the hand again once the page reloads', function () {
+        const session = storage();
+        dealtCards(session).add(['a', 'b', 'c']);
+
+        expect(handToDeal(hand('a', 'b', 'c'), dealtCards(session))).toEqual([]);
+    });
+
+    it('deals only the cards not dealt before the reload', function () {
+        const session = storage();
+        dealtCards(session).add(['a', 'b']);
+
+        expect(handToDeal(hand('a', 'b', 'c'), dealtCards(session))).toEqual(['c']);
+    });
+
+    it('still deals when the browser keeps no session storage', function () {
+        const dealt = dealtCards(undefined);
+        dealt.add(['a']);
+
+        expect(handToDeal(hand('a', 'b'), dealt)).toEqual(['b']);
     });
 });

@@ -9,8 +9,49 @@ import {
 
 export const stepForArrivals = sequenceStep;
 
-// Shared, so a hand that mounts again (its tray, or a new layout) does not deal its cards again
-const shown = new Set();
+const dealtKey = 'dealtHand';
+const keptDealt = 200;
+
+export const dealtCards = (storage) => {
+    const read = () => {
+        try {
+            return JSON.parse(storage?.getItem(dealtKey) ?? '[]');
+        } catch {
+            return [];
+        }
+    };
+    let dealt = new Set(read());
+    return {
+        has: (uuid) => dealt.has(uuid),
+        add: (uuids) => {
+            const fresh = uuids.filter((uuid) => !dealt.has(uuid));
+            if (fresh.length === 0) {
+                return;
+            }
+            dealt = new Set([...dealt, ...fresh].slice(-keptDealt));
+            try {
+                storage?.setItem(dealtKey, JSON.stringify([...dealt]));
+            } catch {
+                // Storage can be full or refused; the hand is then only remembered until the page reloads
+            }
+        }
+    };
+};
+
+export const handToDeal = (cards, dealt) =>
+    cards.map((card) => card.uuid).filter((uuid) => !dealt.has(uuid));
+
+const sessionStore = () => {
+    try {
+        return window.sessionStorage;
+    } catch {
+        return undefined;
+    }
+};
+
+// Kept for the tab's session, so a hand that mounts again (its tray, a new layout, or a reload during setup) does
+// not deal its cards again
+const shown = dealtCards(sessionStore());
 
 export const arrivalsToStage = ({ previous, cards, queued, redeal, enabled, isOnBoard }) => {
     if (!enabled) {
@@ -43,7 +84,7 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
     if (seen.current === null) {
         seen.current = uuids;
         if (redeal && enabled) {
-            queue.current = cards.map((card) => card.uuid).filter((uuid) => !shown.has(uuid));
+            queue.current = handToDeal(cards, shown);
             total.current = queue.current.length;
         }
     } else {
@@ -111,6 +152,6 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
 
     const hidden = new Set(queue.current);
     const showing = cards.filter((card) => !hidden.has(card.uuid));
-    showing.forEach((card) => shown.add(card.uuid));
+    shown.add(showing.map((card) => card.uuid));
     return showing.length === cards.length ? cards : showing;
 };

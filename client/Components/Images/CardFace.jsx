@@ -4,6 +4,7 @@ import { cardImageSrc } from '../../cardImageSrc';
 import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
+import { faceParts } from './faceParts';
 import { useShownArt } from '../AltArts/useShowAltArts';
 
 const slowImageMs = 5000;
@@ -41,13 +42,20 @@ const CardFace = ({
     const ready = current === 'loaded';
     const failed = current === 'error';
     const [slowSrc, setSlowSrc] = useState(null);
-    const turnedSlow = slowSrc === src;
-    const slow =
-        !ready && !failed && (turnedSlow || slowImages.has(src)) && !code?.startsWith('cardback');
-    const fades = failed || turnedSlow;
-
     const [coveredSrc, setCoveredSrc] = useState(null);
-    const covered = coveredSrc === src;
+    const turnedSlow = slowSrc === src;
+    const {
+        slow,
+        fades,
+        skeleton: showsSkeleton
+    } = faceParts({
+        ready,
+        failed,
+        turnedSlow,
+        knownSlow: slowImages.has(src),
+        covered: coveredSrc === src,
+        cardback: !!code?.startsWith('cardback')
+    });
 
     useEffect(() => {
         if (!slow && !failed) {
@@ -91,7 +99,7 @@ const CardFace = ({
 
     return (
         <div data-card-face='' className='absolute inset-0 overflow-hidden rounded-[inherit]'>
-            {!ready && (fades ? !covered : !slow) && skeleton}
+            {showsSkeleton && skeleton}
             {(failed || slow) && (
                 <div
                     className={classNames(

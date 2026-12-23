@@ -68,6 +68,10 @@ export const setLandInPopup = (uuid) => {
 
 const leaving = (el) => !!el.closest?.('[data-leaving]');
 
+const ownerOf = (key) => key?.replace(plotDeckPrefix, '');
+const ownerAt = (el) =>
+    ownerOf(el?.dataset?.flipFrom) ?? el?.closest?.('[data-player]')?.dataset.player;
+
 const measureCards = (root = document, clone = true) => {
     const cards = new Map();
     root.querySelectorAll('[data-flip]').forEach((el) => {
@@ -90,6 +94,7 @@ const measureCards = (root = document, clone = true) => {
             slotEl,
             holdsCards: el.querySelector('[data-flip]') !== null,
             from: el.dataset.flipFrom,
+            owner: ownerAt(el),
             parent: el.parentElement?.closest('[data-flip]')?.dataset.flip,
             source: el.dataset.flipSource,
             face: imageOf(bodyOf(el))?.getAttribute('src'),
@@ -167,8 +172,10 @@ const planMove = (uuid, was, arrived, change, config) => {
         old: { left: was.left, top: was.top },
         now: { left: now.left, top: now.top },
         fromSource: was.source,
+        fromOwner: was.owner,
         liftedFrom: was.source,
         toSource: now.source,
+        toOwner: now.owner,
         nested: now.source === 'attached',
         z: now.z,
         size: sizeBetween(was, now)
@@ -214,14 +221,15 @@ const slotShift = (uuid, was, now, config) => {
         slotOnly: true,
         old: { left: was.slot.left, top: was.slot.top },
         now: { left: now.slot.left, top: now.slot.top },
-        toSource: now.source
+        toSource: now.source,
+        toOwner: now.owner
     };
 };
 
 // A hand card that has vanished most likely went back to its owner's draw deck
 const returnedToDeck = (was, decks) => {
     const deck = was.source === 'hand' && was.from && decks.get(was.from);
-    return deck ? { ...deck, source: 'draw deck' } : null;
+    return deck ? { ...deck, source: 'draw deck', owner: ownerOf(was.from) } : null;
 };
 
 const liesSideways = (rect, rot) => {
@@ -319,11 +327,13 @@ export const planFlip = ({
             travel: change.travel,
             sequential: !from.startsWith(plotDeckPrefix),
             fromSource: from.startsWith(plotDeckPrefix) ? 'plot deck' : 'draw deck',
+            fromOwner: ownerOf(from),
             size: sizeBetween(origin, now),
             ...turnOf(change),
             old: { left: origin.left, top: origin.top },
             now: { left: now.left, top: now.top },
             toSource: now.source,
+            toOwner: now.owner,
             ...inPile(findPile(uuid), now.source)
         });
     }
@@ -362,7 +372,13 @@ export const planFlip = ({
         const pile = found || returnedToDeck(was, decks);
         if (!pile) {
             if (was.el) {
-                plan.push({ type: 'exit', el: was.el, rect: was, fromSource: was.source });
+                plan.push({
+                    type: 'exit',
+                    el: was.el,
+                    rect: was,
+                    fromSource: was.source,
+                    fromOwner: was.owner
+                });
             }
             continue;
         }
@@ -391,8 +407,10 @@ export const planFlip = ({
             old: { left: was.left, top: was.top },
             now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
             fromSource: was.source,
+            fromOwner: was.owner,
             liftedFrom: was.el ? was.source : 'carried',
             toSource: pile.source,
+            toOwner: pile.owner ?? ownerAt(pile.pileEl ?? pile.el),
             depth: pile.depth,
             returning: pile.source === 'draw deck'
         });
@@ -435,8 +453,10 @@ export const planFlip = ({
             old: { left: origin.left, top: origin.top },
             now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
             fromSource: 'draw deck',
+            fromOwner: ownerOf(deckKey),
             liftedFrom: 'carried',
             toSource: pile.source,
+            toOwner: ownerAt(pile.pileEl),
             depth: pile.depth
         });
     }
@@ -535,6 +555,44 @@ const holdPiles = (items) => {
 const changesZone = (item) => item.fromSource != null && item.fromSource !== item.toSource;
 const leavesZone = (item) => (item.type === 'exit' || item.travel) && changesZone(item);
 const arrivesIn = (item) => item.type === 'move' && item.travel && changesZone(item);
+const fromZone = (item) => `${item.fromOwner ?? ''}|${item.fromSource}`;
+const toZone = (item) => `${item.toOwner ?? ''}|${item.toSource}`;
+
+// Groups zones that wait on each other, directly or through others (Tarjan's strongly connected components)
+const cyclesIn = (zones) => {
+    const next = (key) => {
+        const { into, out } = zones.get(key);
+        return into.length ? out.filter(arrivesIn).map(toZone) : [];
+    };
+    const index = new Map();
+    const low = new Map();
+    const cycleOf = new Map();
+    const stack = [];
+    let count = 0;
+    const visit = (key) => {
+        index.set(key, count);
+        low.set(key, count);
+        count++;
+        stack.push(key);
+        for (const to of next(key)) {
+            if (!index.has(to)) {
+                visit(to);
+                low.set(key, Math.min(low.get(key), low.get(to)));
+            } else if (!cycleOf.has(to)) {
+                low.set(key, Math.min(low.get(key), index.get(to)));
+            }
+        }
+        if (low.get(key) === index.get(key)) {
+            let member;
+            do {
+                member = stack.pop();
+                cycleOf.set(member, key);
+            } while (member !== key);
+        }
+    };
+    [...zones.keys()].forEach((key) => index.has(key) || visit(key));
+    return cycleOf;
+};
 const doneAt = (item) => (item.type === 'exit' ? item.delay + item.duration : landsAt(item));
 const travelOf = (item) => doneAt(item) - item.delay;
 const slaps = (item) =>
@@ -574,42 +632,50 @@ export const scheduleFlip = (plan, config = flipConfig) => {
     });
 
     const leavers = scheduled.filter(leavesZone);
-    const lastOutOf = () => {
-        const last = new Map();
-        for (const item of leavers) {
-            last.set(item.fromSource, latest([item, last.get(item.fromSource) ?? item]));
-        }
-        return last;
-    };
-    let lastOut = lastOutOf();
     const arrivals = scheduled.filter(arrivesIn);
-    // A held card can be the last to leave another zone, so waits pass along a chain; a cycle stops at the bound
-    for (let pass = 0; pass <= lastOut.size; pass++) {
-        let held = false;
-        for (const [zone, left] of lastOut) {
-            const into = arrivals.filter((item) => item.toSource === zone);
-            const wait =
-                into.length > 0 ? doneAt(left) - Math.min(...into.map((item) => item.delay)) : 0;
-            if (wait > 0) {
-                into.forEach((item) => (item.delay += wait));
-                held = true;
-            }
+    const zones = new Map();
+    const zone = (key) => zones.get(key) ?? zones.set(key, { into: [], out: [] }).get(key);
+    arrivals.forEach((item) => zone(toZone(item)).into.push(item));
+    leavers.forEach((item) => zone(fromZone(item)).out.push(item));
+    const cycleOf = cyclesIn(zones);
+    // A card held in one zone can be the last to leave another, so waits pass along a chain. Zones that wait on
+    // each other (a swap) do not hold each other back, or each wait would push back the other.
+    const shifts = new Map();
+    const shiftOf = (key) => {
+        if (!shifts.has(key)) {
+            const { into, out } = zones.get(key);
+            const inCycle = (item) =>
+                arrivesIn(item) && cycleOf.get(toZone(item)) === cycleOf.get(key);
+            const left = out
+                .filter((item) => !inCycle(item))
+                .map((item) => doneAt(item) + (arrivesIn(item) ? shiftOf(toZone(item)) : 0));
+            const first = Math.min(...into.map((item) => item.delay));
+            shifts.set(
+                key,
+                into.length && left.length ? Math.max(0, Math.max(...left) - first) : 0
+            );
         }
-        lastOut = lastOutOf();
-        if (!held) {
-            break;
-        }
+        return shifts.get(key);
+    };
+    [...zones.keys()].forEach(shiftOf);
+    for (const [key, { into }] of zones) {
+        into.forEach((item) => (item.delay += shifts.get(key)));
+    }
+    const lastOut = new Map();
+    for (const item of leavers) {
+        const key = fromZone(item);
+        lastOut.set(key, latest([item, lastOut.get(key) ?? item]));
     }
 
     return holdPiles(scheduled).map((item) => {
         if (item.type !== 'move' || item.travel) {
             return item;
         }
-        const left = lastOut.get(item.toSource);
+        const left = lastOut.get(toZone(item));
         if (left) {
             return { ...item, delay: doneAt(left), ...paceOf(left) };
         }
-        const into = arrivals.filter((arrival) => arrival.toSource === item.toSource);
+        const into = zones.get(toZone(item))?.into ?? [];
         if (into.length > 0) {
             const first = earliest(into);
             return { ...item, delay: first.delay, ...paceOf(first) };
