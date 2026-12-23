@@ -152,6 +152,10 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
 
     const hidden = new Set(queue.current);
     const showing = cards.filter((card) => !hidden.has(card.uuid));
-    shown.add(showing.map((card) => card.uuid));
+
+    useEffect(() => {
+        shown.add(showing.map((card) => card.uuid));
+    });
+
     return showing.length === cards.length ? cards : showing;
 };

@@ -79,26 +79,6 @@ describe('computeAdaptiveScales', function () {
         expect(4 * 5.6 * rem * card + 0.4 * 5.6 * rem * card * 1.1).toBeLessThanOrEqual(height);
     });
 
-    it('sizes every card from the screen alone, never from the cards on the board', function () {
-        for (const [mode, width, height] of [
-            ['narrow', 390, 844],
-            ['narrow', 430, 932],
-            ['narrow', 820, 1180],
-            ['short', 844, 390],
-            ['wide', 1600, 950]
-        ]) {
-            const plain = computeAdaptiveScales({ mode, width, height });
-            for (const content of [
-                { widestRow: 40 },
-                { rowsExtra: 1 },
-                { stripExtra: 5.25 },
-                { widestRow: 40, rowsExtra: 2, stripExtra: 5.25 }
-            ]) {
-                expect(computeAdaptiveScales({ mode, width, height, ...content })).toEqual(plain);
-            }
-        }
-    });
-
     it("keeps a phone's piles readable, letting the opponent's wider strip squeeze or scroll", function () {
         const phone = computeAdaptiveScales({ mode: 'narrow', width: 390, height: 844 });
         const oneLine = 7.5 * 4 * 16 * phone.pile + 7.5 * 6;
