@@ -1,3 +1,7 @@
+{{- $redisUrl := urlParse (.Values.nodeConfig.redisUrl | default "redis://redis.shared-services.svc.cluster.local:6379") }}
+{{- $redisHost := split ":" $redisUrl.host }}
+{{- $dbHost := dig "db" "host" "postgres.shared-services.svc.cluster.local" .Values.nodeConfig }}
+{{- $dbPort := dig "db" "port" 5432 .Values.nodeConfig }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,6 +31,26 @@ spec:
                 deployTime: {{ .Values.deployTime | default "0" | quote }}
         spec:
             initContainers:
+                - name: wait-for-postgres
+                  image: postgres:16
+                  imagePullPolicy: IfNotPresent
+                  command:
+                      - sh
+                      - -c
+                      - |
+                          until pg_isready -h {{ $dbHost }} -p {{ $dbPort }} -t 3; do
+                              echo 'Waiting for postgres...'; sleep 2
+                          done
+                - name: wait-for-redis
+                  image: redis:7
+                  imagePullPolicy: IfNotPresent
+                  command:
+                      - sh
+                      - -c
+                      - |
+                          until timeout 3 redis-cli -h {{ $redisHost._0 }} -p {{ $redisHost._1 | default "6379" }} ping 2>&1 | grep -qE 'PONG|NOAUTH'; do
+                              echo 'Waiting for redis...'; sleep 2
+                          done
                 # Runs before the pod is ready, so nginx has the new build's files before any page
                 # references them. Unchanged files are left alone to keep their ETags, and old hashed
                 # files stay for clients still on the previous build.
@@ -60,6 +84,13 @@ spec:
                       initialDelaySeconds: 5
                       periodSeconds: 5
                       failureThreshold: 3
+                  livenessProbe:
+                      httpGet:
+                          path: /health
+                          port: 80
+                      initialDelaySeconds: 60
+                      periodSeconds: 10
+                      failureThreshold: 6
                   env:
                       - name: NODE_CONFIG
                         valueFrom:

@@ -1,3 +1,5 @@
+{{- $redisUrl := urlParse (.Values.nodeConfig.redisUrl | default "redis://redis.shared-services.svc.cluster.local:6379") }}
+{{- $redisHost := split ":" $redisUrl.host }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -29,6 +31,17 @@ spec:
                 deployTime: {{ .Values.deployTime | default "0" | quote }}
         spec:
             terminationGracePeriodSeconds: 7200
+            initContainers:
+                - name: wait-for-redis
+                  image: redis:7
+                  imagePullPolicy: IfNotPresent
+                  command:
+                      - sh
+                      - -c
+                      - |
+                          until timeout 3 redis-cli -h {{ $redisHost._0 }} -p {{ $redisHost._1 | default "6379" }} ping 2>&1 | grep -qE 'PONG|NOAUTH'; do
+                              echo 'Waiting for redis...'; sleep 2
+                          done
             containers:
                 - name: throneteki-node
                   image: '{{ .Values.image.repository }}:{{ .Values.image.tag }}'
