@@ -18,7 +18,6 @@ import navigation from '../redux/reducers/navigation.js';
 import admin from '../redux/reducers/admin';
 import { apiSlice } from '../redux/middleware/api';
 import { serverWait } from '../Components/GameBoard/serverWait';
-import { inTurn, showSteps } from '../Components/GameBoard/stateSteps';
 import {
     applyPredictions,
     predictionFor,
@@ -65,8 +64,6 @@ const regainConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnected());
 };
-const steppedActions = inTurn();
-
 const lagMiddleware = (store) => (next) => (action) => {
     if (reconnectGameNow.match(action) && store.getState().game.lost) {
         clearTimeout(devRetry);
@@ -134,15 +131,15 @@ const buildFixture = ({ fixture, players, long, manual, spectate, crowd, limit, 
 
 const viewerOf = (spectate) => (spectate ? spectatorName : fixtureUsername);
 
-const loadFixture = (store, state, viewer) => {
+const loadFixture = (store, state, spectate) => {
     store.dispatch(
         setUser({
-            username: viewer,
+            username: viewerOf(spectate),
             permissions: {},
             settings: {}
         })
     );
-    store.dispatch(receiveGameState(state, viewer));
+    store.dispatch(receiveGameState(state, viewerOf(spectate)));
     fillCards(store, cardsOf(state));
     loadPackCards().then((cards) => setCards(store, { ...knownCards(store), ...cards }));
 };
@@ -392,7 +389,7 @@ const MockBoard = () => {
         const created = createFixtureStore();
         forgetOverlays();
         state.current = buildFixture(options);
-        loadFixture(created, state.current, viewerOf(options.spectate));
+        loadFixture(created, state.current, options.spectate);
         return created;
     });
 
@@ -417,11 +414,11 @@ const MockBoard = () => {
         setQuery({ lag: lag === '0' ? undefined : lag });
     }, [lag]);
 
-    const open = (next, viewer) => {
+    const open = (next, spectate) => {
         forgetOverlays();
         predictions.reset();
         state.current = next;
-        loadFixture(store, next, viewer);
+        loadFixture(store, next, spectate);
         setBoardKey((key) => key + 1);
     };
     const change = (changes) => {
@@ -429,38 +426,20 @@ const MockBoard = () => {
         next.fixture = fixtureFor(next.fixture, next.players);
         setOptions(next);
         setQuery(next);
-        open(buildFixture(next), viewerOf(next.spectate));
+        open(buildFixture(next), next.spectate);
     };
-    const act = ({ apply, steps, reopen }) => {
+    const act = ({ apply, reopen }) => {
         // Like the game's own updates, cards that do not change keep their objects
-        const applied = (from, change) =>
-            createNextState(from, (draft) => {
-                change(draft);
-                runTimers(draft);
-            });
-        if (steps) {
-            const states = [];
-            for (const step of steps) {
-                states.push(applied(states.at(-1) ?? state.current, step));
-            }
-            const last = states.pop();
-            steppedActions.run(() =>
-                showSteps(states, { show, current: () => true }).then(() => show(last))
-            );
-            return;
-        }
-        const next = applied(state.current, apply);
+        const next = createNextState(state.current, (draft) => {
+            apply(draft);
+            runTimers(draft);
+        });
         if (reopen) {
-            open(next, viewerOf(options.spectate));
+            open(next, options.spectate);
             return;
         }
         state.current = next;
         store.dispatch(receiveGameState(next, viewerOf(options.spectate)));
-    };
-    const show = (next) => {
-        state.current = next;
-        fillCards(store, cardsOf(state.current));
-        store.dispatch(receiveGameState(state.current, viewerOf(options.spectate)));
     };
     const actRef = useRef(act);
     actRef.current = act;

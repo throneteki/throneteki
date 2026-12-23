@@ -9,17 +9,8 @@ import {
 
 export const stepForArrivals = sequenceStep;
 
-const queues = new Set();
-
-export const stageQueue = (queue) => {
-    queues.add(queue);
-    return () => queues.delete(queue);
-};
-
 // Shared, so a hand that mounts again (its tray, or a new layout) does not deal its cards again
 const shown = new Set();
-
-export const stagedWaiting = () => [...queues].some((queue) => queue.current.length > 0);
 
 export const arrivalsToStage = ({ previous, cards, queued, redeal, enabled, isOnBoard }) => {
     if (!enabled) {
@@ -104,14 +95,13 @@ export const useStagedArrivals = (cards, enabled, redeal = false) => {
         timer.current = setTimeout(release, delay);
     });
 
-    useEffect(() => {
-        const unstage = stageQueue(queue);
-        return () => {
-            unstage();
+    useEffect(
+        () => () => {
             clearTimeout(timer.current);
             timer.current = null;
-        };
-    }, []);
+        },
+        []
+    );
 
     useLayoutEffect(() => {
         if (tick > 0) {

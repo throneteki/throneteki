@@ -324,6 +324,5 @@ export const Notifications = Object.freeze([
     'problemReportRequested',
     // Never raised; a limit that resets on it lasts for the whole game.
     'onGameEnded',
-    'sendGameState',
-    'cardMoving'
+    'sendGameState'
 ]);

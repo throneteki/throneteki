@@ -1409,32 +1409,6 @@ export const fixtureActions = {
                 me.cardPiles.hand = [...hand, ...takeFromDeck(me, 3, hand.length)];
             }
         },
-        discardThenKill: {
-            label: 'Discard a character, then kill it',
-            steps: [
-                (state) => {
-                    const { cardPiles } = state.players[fixtureUsername];
-                    const card = cardPiles.cardsInPlay.find((entry) => entry.type === 'character');
-                    if (card) {
-                        cardPiles.cardsInPlay = cardPiles.cardsInPlay.filter(
-                            (entry) => entry !== card
-                        );
-                        cardPiles.discardPile = [
-                            { ...card, attachments: [], kneeled: false },
-                            ...cardPiles.discardPile
-                        ];
-                    }
-                },
-                (state) => {
-                    const { cardPiles } = state.players[fixtureUsername];
-                    const [card] = cardPiles.discardPile;
-                    if (card?.type === 'character') {
-                        cardPiles.discardPile = cardPiles.discardPile.slice(1);
-                        cardPiles.deadPile = [card, ...cardPiles.deadPile];
-                    }
-                }
-            ]
-        },
         manyLocations: {
             label: 'Play twenty locations',
             apply: (state) => {

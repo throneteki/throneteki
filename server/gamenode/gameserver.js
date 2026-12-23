@@ -16,8 +16,7 @@ import ConfigService from '../services/ConfigService.js';
 import TextHelper from '../game/TextHelper.js';
 import HealthServer from './healthserver.js';
 import { checkSecrets } from '../configCheck.js';
-import { appendDelta, snapshotGameState } from '../../shared/gameStateDiff.js';
-import { deltaWithSteps, watchMoves } from '../../shared/moveSteps.js';
+import { appendDelta, diffGameState, snapshotGameState } from '../../shared/gameStateDiff.js';
 import { sentryDataCollection } from '../../shared/sentryDataCollection.js';
 
 if (config.sentryDsn) {
@@ -35,7 +34,6 @@ class GameServer {
         this.games = {};
         this.pendingProblemReports = new WeakMap();
         this.sentStates = new WeakMap();
-        this.moveSteps = new WeakMap();
         this.handledMessages = new WeakMap();
 
         this.protocol = 'https';
@@ -257,10 +255,6 @@ class GameServer {
             this.sentStates.set(game, sentStates);
         }
 
-        const watcher = this.moveSteps?.get(game);
-        const steps = onlyFor ? [] : (watcher?.take() ?? []);
-        const stepsKept = watcher?.kept() ?? 0;
-        const firstStep = stepsKept - steps.length + 1;
         const players = game.getPlayersAndSpectators();
         for (const name of sentStates.keys()) {
             const player = players[name];
@@ -291,20 +285,7 @@ class GameServer {
                 sent.messages === messages &&
                 messages.length >= sent.messageCount
             ) {
-                // A step older than what this player was last sent would take their board back; and the player's
-                // messages are only handled once the final board is shown
-                const delta = deltaWithSteps(
-                    sent.state,
-                    steps.map(
-                        (step, index) =>
-                            firstStep + index > (sent.stepsKept ?? 0) &&
-                            step[player.name] && {
-                                ...step[player.name],
-                                handledMessages: sent.state.handledMessages
-                            }
-                    ),
-                    state
-                );
+                const delta = diffGameState(sent.state, state) ?? {};
                 if (messages.length > sent.messageCount) {
                     delta.messages = appendDelta(
                         sent.messageCount,
@@ -324,7 +305,6 @@ class GameServer {
             sentStates.set(player.name, {
                 socket: player.socket,
                 state,
-                stepsKept,
                 messages,
                 messageCount: messages.length
             });
@@ -378,14 +358,6 @@ class GameServer {
         game.on('sendGameState', () => {
             this.sendGameState(game);
         });
-        this.moveSteps.set(
-            game,
-            watchMoves(game, () =>
-                Object.values(game.getPlayersAndSpectators())
-                    .filter((player) => !player.left)
-                    .map((player) => player.name)
-            )
-        );
         game.on('problemReportRequested', (report) => this.requestProblemReport(game, report));
         this.games[pendingGame.id] = game;
 

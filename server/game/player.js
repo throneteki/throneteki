@@ -1152,7 +1152,6 @@ class Player extends Spectator {
     }
 
     placeCardInPile({ card, location, bottom = false, wasFacedown = false }) {
-        this.game.emit?.('cardMoving', card, location);
         this.removeCardFromPile(card);
 
         let targetPile = this.getSourceList(location);

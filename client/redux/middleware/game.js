@@ -39,7 +39,6 @@ import {
 } from '../reducers/lobby';
 import { createSocketAuth } from '../refreshAuthToken';
 import { patchGameState } from '../../../shared/gameStateDiff';
-import { inTurn, playSteps } from '../../Components/GameBoard/stateSteps';
 import { addClockSample, dropClockSamples, resetClockSync } from '../../clockSync';
 import { serverWait } from '../../Components/GameBoard/serverWait';
 import {
@@ -104,7 +103,6 @@ const gameMiddleware = (store) => {
     let lag = 0;
     let left = false;
 
-    const turns = inTurn();
     const later = (callback) => (lag > 0 ? setTimeout(callback, lag / 2) : callback());
     const delayed =
         (handler) =>
@@ -143,7 +141,6 @@ const gameMiddleware = (store) => {
     const promptId = () => gameState?.players?.[username()]?.promptId;
 
     const resetPredictions = () => {
-        turns.reset();
         serverWait.reset();
         predictions.reset();
         lastClick = undefined;
@@ -164,36 +161,6 @@ const gameMiddleware = (store) => {
             Number.isInteger(state?.handledMessages) ? serverWait.handledCount() : Infinity
         );
         publish();
-    };
-
-    const patched = (state, delta) =>
-        createNextState(state, (draft) => {
-            patchGameState(draft, delta);
-        });
-
-    const receiveDelta = (delta, round) => {
-        if (!gameState) {
-            requestResync();
-            return;
-        }
-
-        if (!delta.steps) {
-            try {
-                receiveState(patched(gameState, delta));
-            } catch {
-                requestResync();
-            }
-            return;
-        }
-
-        return playSteps(gameState, delta, {
-            patch: patched,
-            show: receiveState,
-            current: () => turns.current(round)
-        }).then(
-            (state) => state && receiveState(state),
-            () => turns.current(round) && requestResync()
-        );
     };
 
     let pingTimer;
@@ -290,12 +257,10 @@ const gameMiddleware = (store) => {
 
             socket.on(
                 GameMessage.ClearGameState,
-                delayed(() =>
-                    turns.run(() => {
-                        gameState = undefined;
-                        dispatch(receiveClearGameState());
-                    })
-                )
+                delayed(() => {
+                    gameState = undefined;
+                    dispatch(receiveClearGameState());
+                })
             );
 
             socket.on(
@@ -309,17 +274,32 @@ const gameMiddleware = (store) => {
 
             socket.on(
                 GameMessage.GameState,
-                delayed((state) =>
-                    turns.run(() => {
-                        resyncing = false;
-                        receiveState(state);
-                    })
-                )
+                delayed((state) => {
+                    resyncing = false;
+                    receiveState(state);
+                })
             );
 
             socket.on(
                 GameMessage.GameStateDiff,
-                delayed((delta) => turns.run((round) => receiveDelta(delta, round)))
+                delayed((delta) => {
+                    if (!gameState) {
+                        requestResync();
+                        return;
+                    }
+
+                    let patched;
+                    try {
+                        patched = createNextState(gameState, (draft) => {
+                            patchGameState(draft, delta);
+                        });
+                    } catch {
+                        requestResync();
+                        return;
+                    }
+
+                    receiveState(patched);
+                })
             );
 
             clearInterval(pingTimer);
