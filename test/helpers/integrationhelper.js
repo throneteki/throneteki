@@ -50,6 +50,7 @@ export function addSetupTest(context, flowOptions = {}) {
             ...flowOptions,
             gameFormat: options.gameFormat || flowOptions.gameFormat || 'joust',
             gameDetails: options.gameDetails,
+            numOfPlayers: options.numOfPlayers || flowOptions.numOfPlayers,
             gameOptions: { manualMode: false, ...gameOptions }
         });
         if (gameOptions.manualMode === undefined) {
