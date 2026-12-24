@@ -165,8 +165,16 @@ class PendingGame {
         );
     }
 
+    // Either way round, so neither can join or watch the other's game, even with its link
     isUserBlocked(user) {
-        return _.contains(this.owner.blockList, user.username.toLowerCase());
+        const hasBlocked = (blocker, blocked) =>
+            (blocker.blockList || []).includes(blocked.username.toLowerCase());
+        const blocks = (other) => hasBlocked(other, user) || hasBlocked(user, other);
+
+        return (
+            blocks(this.owner) ||
+            Object.values(this.players).some((player) => !player.left && blocks(player.user))
+        );
     }
 
     async join(id, user, password, deckService) {
@@ -289,9 +297,11 @@ class PendingGame {
             return;
         }
 
-        player.argType = 'player';
+        if (player.user?.chatBanned) {
+            return;
+        }
 
-        this.addMessage('{0} {1}', player, message);
+        this.gameChat.addChatMessage('{0} {1}', player, message);
     }
 
     selectDeck(playerName, deck) {
@@ -357,12 +367,7 @@ class PendingGame {
             return true;
         }
 
-        let players = Object.values(this.players);
-        return (
-            !this.owner.hasUserBlocked(user) &&
-            !user.hasUserBlocked(this.owner) &&
-            players.every((player) => !player.user.hasUserBlocked(user))
-        );
+        return !this.isUserBlocked(user);
     }
 
     // Summary
@@ -427,7 +432,7 @@ class PendingGame {
             event: getPublicEvent(this.event),
             full: Object.values(this.players).length >= this.maxPlayers,
             id: this.id,
-            messages: activePlayer ? this.gameChat.messages : undefined,
+            messages: activePlayer ? this.gameChat.getMessagesForClient() : undefined,
             name: this.name,
             needsPassword: !!this.password,
             node: this.node ? this.node.identity : undefined,

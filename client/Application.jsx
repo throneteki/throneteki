@@ -8,7 +8,7 @@ import Router from './Router';
 import { tryParseJSON } from './util';
 import Notice from './Components/Site/Notice';
 import { useVerifyAuthenticationQuery } from './redux/middleware/api';
-import { setAuthTokens, setUser } from './redux/reducers/auth';
+import { renameNoticed, setAuthTokens, setUser } from './redux/reducers/auth';
 import { startConnecting } from './redux/reducers/lobby';
 import { navigate } from './redux/reducers/navigation';
 import LoadingSpinner from './Components/Site/LoadingSpinner';
@@ -17,6 +17,8 @@ import ErrorMessage from './Components/Site/ErrorMessage';
 import classNames from 'classnames';
 import PendingGameAlerter from './Components/Games/PendingGameAlerter';
 import RedeemPrompt from './Components/AltArts/RedeemPrompt';
+import TermsNotice from './Components/Site/TermsNotice';
+import { toast } from 'react-toastify';
 import { hidesNavbar, useAdaptiveLayoutMode } from './boardLayoutStore';
 import { customBackgroundUrl } from './util';
 import { builtInBackgroundUrl } from './backgrounds';
@@ -26,7 +28,8 @@ const Application = () => {
     const dispatch = useDispatch();
     const currentGame = useSelector((state) => state.lobby.currentGame);
     const path = useSelector((state) => state.navigation.path);
-    const { user, token, refreshToken } = useSelector((state) => state.auth);
+    const { user, token, refreshToken, renamedTo } = useSelector((state) => state.auth);
+    const chatBannedNotices = useSelector((state) => state.lobby.chatBannedNotices);
     const bgRef = useRef();
     const adaptiveLayoutMode = useAdaptiveLayoutMode();
 
@@ -69,6 +72,24 @@ const Application = () => {
             dispatch(setUser(data));
         }
     }, [data, dispatch]);
+
+    useEffect(() => {
+        if (renamedTo) {
+            toast.warning(
+                `A moderator changed your username to ${renamedTo}. Please log in again.`,
+                { autoClose: false }
+            );
+            dispatch(renameNoticed());
+            dispatch(startConnecting());
+            dispatch(navigate('/login'));
+        }
+    }, [dispatch, renamedTo]);
+
+    useEffect(() => {
+        if (chatBannedNotices > 0) {
+            toast.error('A moderator has stopped you from chatting');
+        }
+    }, [chatBannedNotices]);
 
     // Scenario games are created by the game node rather than from the lobby, so nothing else
     // takes the players to the board.
@@ -166,6 +187,7 @@ const Application = () => {
                             <PendingGameAlerter game={currentGame} user={user} />
                         )}
                         {user && <RedeemPrompt />}
+                        <TermsNotice />
                     </Sentry.ErrorBoundary>
                 </div>
             </main>

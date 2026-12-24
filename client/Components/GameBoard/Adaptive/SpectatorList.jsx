@@ -5,6 +5,8 @@ import Dialog from '../../Site/Dialog';
 import Field from '../../Site/Field';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEye, faEyeSlash, faSearch, faUsers } from '@fortawesome/free-solid-svg-icons';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
+import { useSelector } from 'react-redux';
 import { touchCloseButton } from '../touchCloseButton';
 
 export const searchFrom = 10;
@@ -27,7 +29,8 @@ export const findSpectators = (spectators, search) => {
         : spectators;
 };
 
-export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
+export const SpectatorList = ({ spectators, fill = false, heading = true, onReport }) => {
+    const username = useSelector((state) => state.auth.user?.username);
     const [search, setSearch] = useState('');
     const shown = findSpectators(spectators, search);
     return (
@@ -66,9 +69,22 @@ export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
                     {shown.map((spectator) => (
                         <li
                             key={spectator.id ?? spectator.name}
-                            className='shrink-0 truncate py-0.5 text-ink'
+                            className='flex shrink-0 items-center gap-1 py-0.5 text-ink'
                         >
-                            {spectator.name}
+                            <span className='min-w-0 flex-1 truncate'>{spectator.name}</span>
+                            {onReport && username && spectator.name !== username && (
+                                <Button
+                                    isIconOnly
+                                    size='sm'
+                                    variant='ghost'
+                                    aria-label={`Report ${spectator.name}`}
+                                    title={`Report ${spectator.name}`}
+                                    className='size-6 min-w-6 text-ink-faint hover:text-ink'
+                                    onPress={() => onReport(spectator.name)}
+                                >
+                                    <FontAwesomeIcon icon={faFlag} />
+                                </Button>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -77,7 +93,14 @@ export const SpectatorList = ({ spectators, fill = false, heading = true }) => {
     );
 };
 
-export const SpectatorSheet = ({ isOpen, onOpenChange, spectators, muted, onToggleMute }) => (
+export const SpectatorSheet = ({
+    isOpen,
+    onOpenChange,
+    spectators,
+    muted,
+    onToggleMute,
+    onReport
+}) => (
     <Dialog
         isOpen={isOpen}
         onOpenChange={onOpenChange}
@@ -100,6 +123,6 @@ export const SpectatorSheet = ({ isOpen, onOpenChange, spectators, muted, onTogg
                 </Button>
             </div>
         )}
-        <SpectatorList spectators={spectators} fill heading={false} />
+        <SpectatorList spectators={spectators} fill heading={false} onReport={onReport} />
     </Dialog>
 );

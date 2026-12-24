@@ -17,6 +17,7 @@ import DeckService from './DeckService.js';
 import GameService from './GameService.js';
 import NewsService from './NewsService.js';
 import ProblemReportService from './ProblemReportService.js';
+import ReportService from './ReportService.js';
 import BannerService from './BannerService.js';
 import AltArtService from './AltArtService.js';
 import AltArtEmailService from './AltArtEmailService.js';
@@ -137,6 +138,13 @@ const factory = {
         }
 
         return services.problemReportService;
+    },
+    reportService: () => {
+        if (!services.reportService) {
+            services.reportService = new ReportService();
+        }
+
+        return services.reportService;
     },
     bannerService: () => {
         if (!services.bannerService) {

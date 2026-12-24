@@ -71,6 +71,12 @@ const Privacy = () => {
                         be moderated to remove offensive content, or deleted altogether at our
                         discretion.
                     </p>
+                    <p>
+                        When you report a message or a player, we store your report, the reported
+                        message and the chat before it, so that a moderator can look at it. Reports
+                        are deleted six months after a moderator dismisses them, or a year after
+                        they act on them.
+                    </p>
                 </div>
             </Frame>
         </Page>

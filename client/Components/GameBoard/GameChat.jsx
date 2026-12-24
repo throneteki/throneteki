@@ -101,6 +101,7 @@ const GameChat = ({
     className,
     inputRef,
     onUnreadChange,
+    onReport,
     animate = false
 }) => {
     const messagePanel = useRef(null);
@@ -273,6 +274,7 @@ const GameChat = ({
                                 messages={shown}
                                 showTimes={showTimes}
                                 arriveFrom={arriveFrom}
+                                onReport={onReport}
                             />
                         </ChatArea>
                     </div>

@@ -139,6 +139,15 @@ class GameSocket extends EventEmitter {
             case 'PROBLEMREPORTFAILED':
                 this.emit('onProblemReportFailed', message.arg.gameId);
                 break;
+            case 'REMOVESPECTATOR':
+                this.emit('onRemoveSpectator', message.arg.gameId, message.arg.username);
+                break;
+            case 'CHATBAN':
+                this.emit('onChatBan', message.arg.username, message.arg.chatBanned);
+                break;
+            case 'REPORTRESULT':
+                this.emit('onReportResult', message.arg);
+                break;
             case 'LOBBYHELLO':
                 this.emit('onGameSync', this.onGameSync.bind(this));
                 break;

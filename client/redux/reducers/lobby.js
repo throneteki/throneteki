@@ -14,6 +14,9 @@ const initialState = {
     newGame: false,
     eventGameRequest: undefined,
     lobbyError: false,
+    chatBannedNotices: 0,
+    reportCount: 0,
+    blockedFormerNames: {},
     notice: undefined,
     motd: undefined
 };
@@ -151,6 +154,19 @@ const lobbySlice = createSlice({
         receiveNoChat: (state) => {
             state.lobbyError = true;
         },
+        receiveChatBanned: (state) => {
+            state.chatBannedNotices += 1;
+        },
+        receiveReportCount: (state, action) => {
+            state.reportCount = action.payload;
+        },
+        // Chat already on screen still carries a blocked player's old names
+        blockedPlayerRenamed: (state, action) => {
+            const { from, to } = action.payload;
+            const former = state.blockedFormerNames[from] || [];
+            delete state.blockedFormerNames[from];
+            state.blockedFormerNames[to] = [...new Set([from, ...former])];
+        },
         receiveRemoveMessage: create.preparedReducer(
             (messageId, removedBy) => {
                 return { payload: { messageId, removedBy } };
@@ -282,6 +298,9 @@ export const {
     receiveLobbyChat,
     receiveLobbyMessages,
     receiveNoChat,
+    receiveChatBanned,
+    receiveReportCount,
+    blockedPlayerRenamed,
     receiveRemoveMessage,
     receiveBanner,
     receiveMotd,

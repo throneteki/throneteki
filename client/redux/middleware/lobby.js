@@ -15,6 +15,9 @@ import {
     receiveMotd,
     receiveNewGame,
     receiveNoChat,
+    receiveChatBanned,
+    receiveReportCount,
+    blockedPlayerRenamed,
     receivePasswordError,
     receiveRemoveGame,
     receiveRemoveMessage,
@@ -42,10 +45,11 @@ import {
     sendLobbyChatMessage
 } from '../reducers/lobby';
 import { receiveNodeStatus } from '../reducers/admin';
-import { setAuthTokens } from '../reducers/auth';
+import { renamedByModerator, setAuthTokens } from '../reducers/auth';
 import { reconnectGameNow, startGameConnecting } from '../reducers/game';
 import { createSocketAuth } from '../refreshAuthToken';
-import { altArtCollectionChanged, altArtGrantsChanged } from './api';
+import { altArtCollectionChanged, altArtGrantsChanged, apiSlice } from './api';
+import { setReportSocket } from '../reportSockets';
 
 const AltArtReloadSpreadMs = 20 * 1000;
 
@@ -60,6 +64,10 @@ const LobbyMessage = Object.freeze({
     NewGame: 'newgame',
     NewUserMessage: 'newuser',
     NoChat: 'nochat',
+    ChatBanned: 'chatbanned',
+    ReportCount: 'reportcount',
+    BlockedPlayerRenamed: 'blockedplayerrenamed',
+    Renamed: 'renamed',
     PongMessage: 'pong',
     UpdateGame: 'updategame',
     UserLeftMessage: 'userleft',
@@ -137,6 +145,7 @@ const lobbyMiddleware = (store) => {
                     version: import.meta.env.VITE_VERSION || 'Local build'
                 }
             });
+            setReportSocket('lobby', socket);
 
             socket.on(LobbyEvent.Connected, () => {
                 dispatch(lobbyConnected());
@@ -202,6 +211,24 @@ const lobbyMiddleware = (store) => {
 
             socket.on(LobbyMessage.NoChat, () => {
                 dispatch(receiveNoChat());
+            });
+
+            socket.on(LobbyMessage.ChatBanned, () => {
+                dispatch(receiveChatBanned());
+            });
+
+            socket.on(LobbyMessage.ReportCount, (count) => {
+                dispatch(receiveReportCount(count));
+                dispatch(apiSlice.util.invalidateTags(['Report']));
+            });
+
+            socket.on(LobbyMessage.BlockedPlayerRenamed, (rename) => {
+                dispatch(blockedPlayerRenamed(rename));
+                dispatch(apiSlice.util.invalidateTags(['BlockList']));
+            });
+
+            socket.on(LobbyMessage.Renamed, (username) => {
+                dispatch(renamedByModerator(username));
             });
 
             socket.on(LobbyMessage.RemoveMessage, (messageId, deletedBy) => {

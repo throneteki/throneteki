@@ -5,6 +5,8 @@ import News from '../Components/News/News';
 import Frame from '../Components/Site/Frame';
 import Notice from '../Components/Site/Notice';
 import LobbyChat from '../Components/Lobby/LobbyChat';
+import ReportDialog from '../Components/Reports/ReportDialog';
+import { useBlockedNames } from '../Components/Reports/useBlockedNames';
 import EventBanners from '../Components/Banners/EventBanners';
 import { getMessageWithLinks } from '../util';
 
@@ -45,7 +47,17 @@ const Lobby = () => {
               }
             : null
     );
-    const messages = mock?.messages ?? lobbyMessages;
+    const blockedNames = useBlockedNames();
+    const [reportTarget, setReportTarget] = useState();
+    const allMessages = mock?.messages ?? lobbyMessages;
+    // The lobby only leaves these out when it sends the chat, so someone blocked since would still show
+    const messages = useMemo(
+        () =>
+            allMessages.filter(
+                (message) => !blockedNames.has(message.user?.username?.toLowerCase())
+            ),
+        [allMessages, blockedNames]
+    );
     const users = mock?.users ?? lobbyUsers;
     const { user } = useSelector((state) => state.auth);
     const bannerNotice = useSelector(getBannerNotice);
@@ -160,8 +172,19 @@ const Lobby = () => {
                     messages={messages}
                     isModerator={user && user.permissions.canModerateChat}
                     lobbyError={lobbyError}
+                    onReportMessageClick={(message) =>
+                        setReportTarget({
+                            source: 'lobby',
+                            messageId: message._id,
+                            username: message.user.username,
+                            text: message.message
+                        })
+                    }
                 />
             </Frame>
+            {reportTarget && (
+                <ReportDialog target={reportTarget} onClose={() => setReportTarget(undefined)} />
+            )}
         </Page>
     );
 };

@@ -4,6 +4,9 @@ import { useDispatch, useSelector } from 'react-redux';
 import LoadingSpinner from '../Site/LoadingSpinner';
 
 import GameChat from './GameChat';
+import { isFromBlockedUser } from './chatMessages';
+import ReportDialog from '../Reports/ReportDialog';
+import { useBlockedNames } from '../Reports/useBlockedNames';
 import GameConfigurationModal from './GameConfigurationModal';
 import KeyboardShortcutsModal from './KeyboardShortcutsModal';
 import { isShortcutEvent, keyboardShortcutsEnabled } from './keyboardShortcuts';
@@ -112,6 +115,19 @@ const GameBoard = () => {
     const [showModal, setShowModal] = useState(false);
     const [showShortcuts, setShowShortcuts] = useState(false);
     const [chatUnread, setChatUnread] = useState(0);
+    const [reportTarget, setReportTarget] = useState();
+    const blockedNames = useBlockedNames();
+    const chatMessages = useMemo(
+        () =>
+            (currentGame?.messages || []).filter(
+                (message) => !isFromBlockedUser(message, blockedNames)
+            ),
+        [blockedNames, currentGame?.messages]
+    );
+    const reportMessage = useCallback(
+        (message) => setReportTarget({ ...message, source: 'game', inGame: true }),
+        []
+    );
     const chatInputRef = useRef(null);
     const shortcutsEnabled = keyboardShortcutsEnabled(user?.settings);
 
@@ -515,7 +531,8 @@ const GameBoard = () => {
                         className='shrink-0 grow-0'
                         isOpen={showGameChat}
                         onToggle={onChatToggle}
-                        messages={currentGame.messages}
+                        messages={chatMessages}
+                        onReport={reportMessage}
                         onSendChat={onSendChat}
                         onTyping={onChatTyping}
                         muted={!thisPlayer && currentGame.muteSpectators}
@@ -571,6 +588,9 @@ const GameBoard = () => {
                 onClose={() => setShowShortcuts(false)}
                 fullScreen={phoneLayout}
             />
+            {reportTarget && (
+                <ReportDialog target={reportTarget} onClose={() => setReportTarget(undefined)} />
+            )}
         </>
     );
 };
