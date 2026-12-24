@@ -93,4 +93,48 @@ describe('DeckService card data', function () {
             expect(getAllCards).toHaveBeenCalledTimes(1);
         });
     });
+
+    describe('when the first load of the card data fails', function () {
+        beforeEach(async function () {
+            this.cardService = fakeCardService(deckBuilder.cards);
+            this.getAllCards = vi
+                .spyOn(this.cardService, 'getAllCards')
+                .mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+            this.deckService = new DeckService(this.cardService, {});
+            await expect(this.deckService.init()).rejects.toThrow('ECONNREFUSED');
+        });
+
+        it('has no card data', function () {
+            expect(this.deckService.hasCardData()).toBe(false);
+        });
+
+        it('loads the cards when the next deck is processed', async function () {
+            const status = await validate(this.deckService);
+
+            expect(this.getAllCards).toHaveBeenCalledTimes(2);
+            expect(this.deckService.hasCardData()).toBe(true);
+            expect(this.deckService.packs.length).toBeGreaterThan(0);
+            expect(status).toContain('Must contain 12 or more Guard characters');
+        });
+    });
+
+    describe('when a reload of the card data fails', function () {
+        beforeEach(async function () {
+            this.cardService = fakeCardService(deckBuilder.cards);
+            this.deckService = new DeckService(this.cardService, {});
+            await this.deckService.init();
+            this.cards = this.deckService.cards;
+            this.packs = this.deckService.packs;
+            vi.spyOn(this.cardService, 'getAllPacks').mockRejectedValueOnce(
+                new Error('connect ECONNREFUSED')
+            );
+        });
+
+        it('keeps the cards it had', async function () {
+            await expect(this.deckService.loadCardData()).rejects.toThrow('ECONNREFUSED');
+
+            expect(this.deckService.cards).toBe(this.cards);
+            expect(this.deckService.packs).toBe(this.packs);
+        });
+    });
 });

@@ -29,6 +29,7 @@ class Lobby {
         this.userService = options.userService || ServiceFactory.userService(this.configService);
         this.altArtService =
             options.altArtService || ServiceFactory.altArtService(this.configService);
+        this.nodesWaitingForCardData = new Set();
         this.router = options.router || new GameRouter();
 
         this.router.on('onGameClosed', this.onGameClosed.bind(this));
@@ -73,8 +74,13 @@ class Lobby {
 
     async init() {
         await this.deckService.init();
+        this.restrictedListData = await this.cardService.getRestrictedList();
         await this.eventService.init();
-        this.deckService.on('cardDataReloaded', () => this.onCardDataReloaded());
+        this.deckService.on('cardDataReloaded', () => this.sendCardData('allnodes'));
+        for (const nodeName of this.nodesWaitingForCardData) {
+            this.sendCardData(nodeName);
+        }
+        this.nodesWaitingForCardData.clear();
     }
 
     // External methods
@@ -1185,40 +1191,27 @@ class Lobby {
         this.clearGamesForNode(nodeName);
     }
 
+    // The router registers the node once this returns, so the card data must be sent synchronously
+    // to reach the node before any game it is sent.
     onWorkerStarted(nodeName) {
-        Promise.all([
-            this.cardService.getAllCards(),
-            this.cardService.getTitleCards(),
-            this.cardService.getAllPacks(),
-            this.cardService.getRestrictedList()
-        ]).then((results) => {
-            let [cards, titles, packs, restrictedList] = results;
-            this.nodeCardData = {
-                titleCardData: titles,
-                cardData: cards,
-                packData: packs,
-                restrictedListData: restrictedList
-            };
-            this.router.sendCommand(nodeName, 'CARDDATA', this.nodeCardData);
-        });
-    }
-
-    // Sent synchronously so it reaches the nodes before any game started with the new cards.
-    onCardDataReloaded() {
-        if (!this.nodeCardData) {
+        if (!this.deckService.hasCardData() || !this.restrictedListData) {
+            this.nodesWaitingForCardData.add(nodeName);
             return;
         }
 
+        this.sendCardData(nodeName);
+    }
+
+    sendCardData(channel) {
         const cards = this.deckService.cards;
-        this.nodeCardData = {
-            ...this.nodeCardData,
+        this.router.sendCommand(channel, 'CARDDATA', {
             titleCardData: Object.fromEntries(
                 Object.entries(cards).filter(([, card]) => card.type === 'title')
             ),
             cardData: cards,
-            packData: this.deckService.packs
-        };
-        this.router.sendCommand('allnodes', 'CARDDATA', this.nodeCardData);
+            packData: this.deckService.packs,
+            restrictedListData: this.restrictedListData
+        });
     }
 
     onNodeReconnected(nodeName, games) {
