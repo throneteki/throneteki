@@ -68,6 +68,10 @@ export const setLandInPopup = (uuid) => {
 
 const leaving = (el) => !!el.closest?.('[data-leaving]');
 
+const ownerOf = (key) => key?.replace(plotDeckPrefix, '');
+const ownerAt = (el) =>
+    ownerOf(el?.dataset?.flipFrom) ?? el?.closest?.('[data-player]')?.dataset.player;
+
 const measureCards = (root = document, clone = true) => {
     const cards = new Map();
     root.querySelectorAll('[data-flip]').forEach((el) => {
@@ -90,6 +94,7 @@ const measureCards = (root = document, clone = true) => {
             slotEl,
             holdsCards: el.querySelector('[data-flip]') !== null,
             from: el.dataset.flipFrom,
+            owner: ownerAt(el),
             parent: el.parentElement?.closest('[data-flip]')?.dataset.flip,
             source: el.dataset.flipSource,
             face: imageOf(bodyOf(el))?.getAttribute('src'),
@@ -167,8 +172,10 @@ const planMove = (uuid, was, arrived, change, config) => {
         old: { left: was.left, top: was.top },
         now: { left: now.left, top: now.top },
         fromSource: was.source,
+        fromOwner: was.owner,
         liftedFrom: was.source,
         toSource: now.source,
+        toOwner: now.owner,
         nested: now.source === 'attached',
         z: now.z,
         size: sizeBetween(was, now)
@@ -214,14 +221,15 @@ const slotShift = (uuid, was, now, config) => {
         slotOnly: true,
         old: { left: was.slot.left, top: was.slot.top },
         now: { left: now.slot.left, top: now.slot.top },
-        toSource: now.source
+        toSource: now.source,
+        toOwner: now.owner
     };
 };
 
 // A hand card that has vanished most likely went back to its owner's draw deck
 const returnedToDeck = (was, decks) => {
     const deck = was.source === 'hand' && was.from && decks.get(was.from);
-    return deck ? { ...deck, source: 'draw deck' } : null;
+    return deck ? { ...deck, source: 'draw deck', owner: ownerOf(was.from) } : null;
 };
 
 const liesSideways = (rect, rot) => {
@@ -318,11 +326,14 @@ export const planFlip = ({
             rotate: change.rotate,
             travel: change.travel,
             sequential: !from.startsWith(plotDeckPrefix),
+            fromSource: from.startsWith(plotDeckPrefix) ? 'plot deck' : 'draw deck',
+            fromOwner: ownerOf(from),
             size: sizeBetween(origin, now),
             ...turnOf(change),
             old: { left: origin.left, top: origin.top },
             now: { left: now.left, top: now.top },
             toSource: now.source,
+            toOwner: now.owner,
             ...inPile(findPile(uuid), now.source)
         });
     }
@@ -361,7 +372,13 @@ export const planFlip = ({
         const pile = found || returnedToDeck(was, decks);
         if (!pile) {
             if (was.el) {
-                plan.push({ type: 'exit', el: was.el, rect: was });
+                plan.push({
+                    type: 'exit',
+                    el: was.el,
+                    rect: was,
+                    fromSource: was.source,
+                    fromOwner: was.owner
+                });
             }
             continue;
         }
@@ -390,8 +407,10 @@ export const planFlip = ({
             old: { left: was.left, top: was.top },
             now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
             fromSource: was.source,
+            fromOwner: was.owner,
             liftedFrom: was.el ? was.source : 'carried',
             toSource: pile.source,
+            toOwner: pile.owner ?? ownerAt(pile.pileEl ?? pile.el),
             depth: pile.depth,
             returning: pile.source === 'draw deck'
         });
@@ -434,8 +453,10 @@ export const planFlip = ({
             old: { left: origin.left, top: origin.top },
             now: { left: pile.left, top: pile.top, width: pile.width, height: pile.height },
             fromSource: 'draw deck',
+            fromOwner: ownerOf(deckKey),
             liftedFrom: 'carried',
             toSource: pile.source,
+            toOwner: ownerAt(pile.pileEl),
             depth: pile.depth
         });
     }
@@ -503,26 +524,6 @@ const stackTopLast = (items) => {
     }
 };
 
-const dot = (a, b) => a.x * b.x + a.y * b.y;
-const offset = (from, to) => ({ x: to.left - from.left, y: to.top - from.top });
-
-const causesShift = (traveller, shifter) => {
-    const shift = offset(shifter.old, shifter.now);
-    if (
-        shifter.toSource != null &&
-        traveller.fromSource === shifter.toSource &&
-        dot(shift, offset(shifter.old, traveller.old)) > 0
-    ) {
-        return true;
-    }
-
-    return (
-        shifter.toSource != null &&
-        traveller.toSource === shifter.toSource &&
-        dot(shift, offset(traveller.now, shifter.now)) > 0
-    );
-};
-
 export const holdAfterReturns = (plan, config = flipConfig) =>
     plan.filter((item) => item.returning).length > 1 ? config.duration + config.shuffleGap : 0;
 
@@ -551,15 +552,70 @@ const holdPiles = (items) => {
     });
 };
 
+const changesZone = (item) => item.fromSource != null && item.fromSource !== item.toSource;
+const leavesZone = (item) => (item.type === 'exit' || item.travel) && changesZone(item);
+const arrivesIn = (item) => item.type === 'move' && item.travel && changesZone(item);
+const fromZone = (item) => `${item.fromOwner ?? ''}|${item.fromSource}`;
+const toZone = (item) => `${item.toOwner ?? ''}|${item.toSource}`;
+
+// Groups zones that wait on each other, directly or through others (Tarjan's strongly connected components)
+const cyclesIn = (zones) => {
+    const next = (key) => {
+        const { into, out } = zones.get(key);
+        return into.length ? out.filter(arrivesIn).map(toZone) : [];
+    };
+    const index = new Map();
+    const low = new Map();
+    const cycleOf = new Map();
+    const stack = [];
+    let count = 0;
+    const visit = (key) => {
+        index.set(key, count);
+        low.set(key, count);
+        count++;
+        stack.push(key);
+        for (const to of next(key)) {
+            if (!index.has(to)) {
+                visit(to);
+                low.set(key, Math.min(low.get(key), low.get(to)));
+            } else if (!cycleOf.has(to)) {
+                low.set(key, Math.min(low.get(key), index.get(to)));
+            }
+        }
+        if (low.get(key) === index.get(key)) {
+            let member;
+            do {
+                member = stack.pop();
+                cycleOf.set(member, key);
+            } while (member !== key);
+        }
+    };
+    [...zones.keys()].forEach((key) => index.has(key) || visit(key));
+    return cycleOf;
+};
+const doneAt = (item) => (item.type === 'exit' ? item.delay + item.duration : landsAt(item));
+const travelOf = (item) => doneAt(item) - item.delay;
+const slaps = (item) =>
+    ['move', 'ghost'].includes(item.type) &&
+    !item.returning &&
+    !item.nested &&
+    slapsInto(item.toSource);
+const paceOf = (item) => ({
+    duration: travelOf(item),
+    easing: slaps(item) ? slapConfig.easing : flipConfig.easing
+});
+const latest = (items) => items.reduce((last, item) => (doneAt(item) > doneAt(last) ? item : last));
+const earliest = (items) =>
+    items.reduce((first, item) => (item.delay < first.delay ? item : first));
+
 export const scheduleFlip = (plan, config = flipConfig) => {
     const hold = holdAfterReturns(plan, config);
     const travellers = plan
         .filter((item) => item.type !== 'exit' && item.travel && !item.returning)
         .sort(byOldPlace);
     stackTopLast(travellers);
-    const sequence = travellers.length > 1;
     const delays = sequenceDelays(travellers.length, config);
-    const duration = sequence ? config.sequenceDuration : config.duration;
+    const duration = travellers.length > 1 ? config.sequenceDuration : config.duration;
 
     const scheduled = plan.map((item) => {
         if (item.type === 'exit') {
@@ -575,24 +631,56 @@ export const scheduleFlip = (plan, config = flipConfig) => {
         return { ...item, delay: 0, duration: config.duration };
     });
 
-    if (!sequence) {
-        return holdPiles(scheduled);
+    const leavers = scheduled.filter(leavesZone);
+    const arrivals = scheduled.filter(arrivesIn);
+    const zones = new Map();
+    const zone = (key) => zones.get(key) ?? zones.set(key, { into: [], out: [] }).get(key);
+    arrivals.forEach((item) => zone(toZone(item)).into.push(item));
+    leavers.forEach((item) => zone(fromZone(item)).out.push(item));
+    const cycleOf = cyclesIn(zones);
+    // A card held in one zone can be the last to leave another, so waits pass along a chain. Zones that wait on
+    // each other (a swap) do not hold each other back, or each wait would push back the other.
+    const shifts = new Map();
+    const shiftOf = (key) => {
+        if (!shifts.has(key)) {
+            const { into, out } = zones.get(key);
+            const inCycle = (item) =>
+                arrivesIn(item) && cycleOf.get(toZone(item)) === cycleOf.get(key);
+            const left = out
+                .filter((item) => !inCycle(item))
+                .map((item) => doneAt(item) + (arrivesIn(item) ? shiftOf(toZone(item)) : 0));
+            const first = Math.min(...into.map((item) => item.delay));
+            shifts.set(
+                key,
+                into.length && left.length ? Math.max(0, Math.max(...left) - first) : 0
+            );
+        }
+        return shifts.get(key);
+    };
+    [...zones.keys()].forEach(shiftOf);
+    for (const [key, { into }] of zones) {
+        into.forEach((item) => (item.delay += shifts.get(key)));
+    }
+    const lastOut = new Map();
+    for (const item of leavers) {
+        const key = fromZone(item);
+        lastOut.set(key, latest([item, lastOut.get(key) ?? item]));
     }
 
-    const timed = scheduled.filter((item) => item.type !== 'exit' && item.travel);
     return holdPiles(scheduled).map((item) => {
         if (item.type !== 'move' || item.travel) {
             return item;
         }
-
-        const causes = timed.filter((traveller) => causesShift(traveller, item));
-        if (causes.length === 0) {
-            return item;
+        const left = lastOut.get(toZone(item));
+        if (left) {
+            return { ...item, delay: doneAt(left), ...paceOf(left) };
         }
-
-        const start = Math.min(...causes.map((traveller) => traveller.delay));
-        const end = Math.max(...causes.map((traveller) => traveller.delay + traveller.duration));
-        return { ...item, delay: start, duration: end - start };
+        const into = zones.get(toZone(item))?.into ?? [];
+        if (into.length > 0) {
+            const first = earliest(into);
+            return { ...item, delay: first.delay, ...paceOf(first) };
+        }
+        return { ...item, delay: 0, duration: config.duration };
     });
 };
 
@@ -652,6 +740,18 @@ export const holdFlip = (milliseconds) => {
     holdUntil = Math.max(holdUntil, performance.now() + milliseconds);
 };
 
+let settleUntil = 0;
+
+export const holdUntilSettled = (longest) => {
+    settleUntil = performance.now() + longest;
+};
+
+export const boardSettled = () => {
+    settleUntil = 0;
+};
+
+const heldUntil = () => Math.max(holdUntil, settleUntil);
+
 let paused = false;
 export const setFlipPaused = (value) => {
     paused = value;
@@ -660,11 +760,18 @@ export const setFlipPaused = (value) => {
 export const motionSettingOff = () => document.documentElement.dataset.motion === 'off';
 
 export const motionOff = () =>
-    document.hidden || paused || performance.now() < holdUntil || motionSettingOff();
+    document.hidden || paused || performance.now() < heldUntil() || motionSettingOff();
 
 let drawHoldUntil = 0;
 
-export const drawHoldRemaining = () => Math.max(0, drawHoldUntil - performance.now());
+// A pause and the opening settle can end early, so a wait for either is checked again rather than waited out
+const holdRecheck = 100;
+
+export const drawHoldRemaining = () => {
+    const now = performance.now();
+    const remaining = Math.max(0, Math.max(drawHoldUntil, heldUntil()) - now);
+    return paused ? holdRecheck : settleUntil > now ? Math.min(remaining, holdRecheck) : remaining;
+};
 
 export const wasOnBoard = (uuid) => !!pending && pending.has(uuid);
 
@@ -859,7 +966,11 @@ const builtBody = (src, like) => {
     image.alt = '';
     image.draggable = false;
     image.className = 'absolute left-0 top-0 h-full w-full pointer-events-none select-none';
-    face.append(image);
+    const loading = document.createElement('div');
+    loading.dataset.cardSkeleton = '';
+    loading.className =
+        'absolute inset-0 animate-pulse rounded-[inherit] border border-zinc-700 bg-zinc-900';
+    face.append(loading, image);
     body.append(face);
     return body;
 };
@@ -1147,14 +1258,13 @@ const animateGhost = (item) => {
         el.remove();
         showLabel();
     });
-    return el;
 };
 
 // The old top card waits in the pile's own stack, under its cards, so it moves and resizes with the pile for nothing
 const animateStay = (item) => {
     const stack = item.pileEl.querySelector('[data-pile-stack]');
     if (!stack) {
-        return null;
+        return;
     }
     const el = item.el ?? buildGhost(item.built, item.rect);
     for (const node of [el, ...el.querySelectorAll('[data-flip]')]) {
@@ -1173,7 +1283,6 @@ const animateStay = (item) => {
         fill: 'both'
     });
     whenOver(held, () => el.remove());
-    return el;
 };
 
 // A flight follows its destination as the board moves under it, a little more of the way as it goes. Places are read
@@ -1349,6 +1458,36 @@ const settledFlight = (el) =>
 const flights = new Map();
 const staleAfter = 3000;
 
+const handBack = (uuid, flight) => {
+    const card = document.querySelector(`[data-flip="${CSS.escape(uuid)}"]:not([data-flip-copy])`);
+    const from = surfaceOf(flight.copy);
+    const to = card && surfaceOf(card);
+    if (to) {
+        for (const animation of from?.getAnimations() ?? []) {
+            if (animation.playState !== 'running') {
+                continue;
+            }
+            const moved = to.animate(animation.effect.getKeyframes(), {
+                ...animation.effect.getTiming(),
+                id: 'flip-glow'
+            });
+            moved.currentTime = animation.currentTime;
+        }
+        card.style.visibility = '';
+    }
+    flight.copy.remove();
+    flights.delete(uuid);
+};
+
+const landedCopies = () => {
+    const now = performance.now();
+    for (const [uuid, flight] of flights) {
+        if (flight.copy?.isConnected && now >= flight.land) {
+            handBack(uuid, flight);
+        }
+    }
+};
+
 const inFlight = () => {
     const now = performance.now();
     for (const [uuid, flight] of flights) {
@@ -1370,6 +1509,7 @@ export const playPendingFlip = (root = document) => {
         return;
     }
 
+    landedCopies();
     const flying = inFlight();
     root.querySelectorAll('[data-flip]').forEach((el) => {
         if (flying.has(el.dataset.flip)) {
@@ -1397,37 +1537,32 @@ export const playPendingFlip = (root = document) => {
     }
 
     drawHoldUntil = Math.max(drawHoldUntil, performance.now() + holdAfterReturns(plan));
-    const faces = unloadedFaces(plan);
-    const touched = [];
-    const started = [];
     for (const item of scheduleFlip(plan)) {
         if (item.type === 'exit') {
             animateExit(item);
             continue;
         }
         if (item.type === 'ghost') {
-            touched.push(animateGhost(item));
+            animateGhost(item);
             continue;
         }
         if (item.type === 'stay') {
-            touched.push(animateStay(item));
+            animateStay(item);
             continue;
         }
         if (item.type === 'turn') {
             turnInPlace(item);
-            touched.push(item.el);
             continue;
         }
 
         const slap =
             item.type === 'move' && item.travel && !item.nested && slapsInto(item.toSource);
         const duration = slap ? slapTotal : item.duration;
-        const easing = slap ? 'linear' : flipConfig.easing;
+        const easing = slap ? 'linear' : (item.easing ?? flipConfig.easing);
         const flies = item.type === 'move' && item.travel && !item.nested;
         const { target, settle, from } = flies
             ? flyAbove(item.el)
             : { target: item.el, settle: () => null };
-        touched.push(target, item.el);
         const showLabel = flies ? holdLabel(labelOf(item.el)) : () => {};
         const motion = target.animate(slap ? slapKeyframes(item) : keyframesFor(item), {
             id: 'flip',
@@ -1470,7 +1605,6 @@ export const playPendingFlip = (root = document) => {
                 copy: target === item.el ? null : target
             };
             flights.set(item.uuid, flight);
-            started.push(flight);
             if (slap) {
                 bounceCard(target, item);
             } else {
@@ -1499,9 +1633,6 @@ export const playPendingFlip = (root = document) => {
         };
         (settle() ?? settledFlight(target)).then(landed, landed);
     }
-    if (faces.length > 0) {
-        waitForFaces(faces, touched, started);
-    }
 };
 
 // The card that a copy flies to: the same element, or the one that has replaced it since
@@ -1512,58 +1643,4 @@ const placeOf = (uuid, el) => {
               (each) => !each.closest('[data-popup]') && !leaving(each)
           );
     return card ? rectOf(card) : null;
-};
-
-const isLoaded = (src) => {
-    const probe = new Image();
-    probe.src = src;
-    return probe.complete && probe.naturalWidth > 0;
-};
-
-const unloadedFaces = (plan) => [
-    ...new Set(
-        plan
-            .map((item) => item.turnTo)
-            .filter((src) => src && !src.includes('cardback') && !isLoaded(src))
-    )
-];
-
-const faceWait = 1200;
-const isOwnAnimation = (animation) =>
-    !(typeof CSSTransition !== 'undefined' && animation instanceof CSSTransition) &&
-    !(typeof CSSAnimation !== 'undefined' && animation instanceof CSSAnimation);
-
-// Cards wait where they are for the faces they turn over to, so they never turn to an empty card
-const waitForFaces = (faces, touched, started) => {
-    const animations = [
-        ...new Set(
-            touched
-                .filter(Boolean)
-                .flatMap((el) => el.getAnimations({ subtree: true }))
-                .filter(
-                    (animation) => isOwnAnimation(animation) && animation.playState === 'running'
-                )
-        )
-    ];
-    animations.forEach((animation) => animation.pause());
-    const paused = performance.now();
-    const times = started.map(({ land, end }) => ({ land, end }));
-    for (const flight of started) {
-        flight.land = Infinity;
-        flight.end = Infinity;
-    }
-    const loaded = faces.map((src) => {
-        const image = new Image();
-        image.src = src;
-        return image.decode().catch(() => {});
-    });
-    const waited = new Promise((resolve) => setTimeout(resolve, faceWait));
-    Promise.race([Promise.all(loaded), waited]).then(() => {
-        const late = performance.now() - paused;
-        started.forEach((flight, index) => {
-            flight.land = times[index].land + late;
-            flight.end = times[index].end + late;
-        });
-        animations.forEach((animation) => animation.playState === 'paused' && animation.play());
-    });
 };

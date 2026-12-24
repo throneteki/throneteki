@@ -33,11 +33,11 @@ import { useRenderCount } from '../../perf';
 import { useHud } from '../../hudStore';
 import { MotionConfig } from 'framer-motion';
 import { useMotionEnabled } from '../../motion';
-import { holdFlip, playPendingFlip, setLandInPopup } from '../../flip';
+import { playPendingFlip, setLandInPopup } from '../../flip';
+import { useBoardSettle } from './useBoardSettle';
 import { dragStore, useDragGhost, useDragVersion } from './dragStore';
 import { playShuffles } from '../../shuffle';
 import { elevation } from '../../tableFeel';
-import { forgetBoard, showBoard } from '../../counterMemory';
 import { useLinger } from './useLinger';
 import DropZoneTracker from './DropZoneTracker';
 import { canDrop, canPlaceUnder, needsChoice } from './dropTargets';
@@ -92,7 +92,6 @@ const autoScrollOptions = { layoutShiftCompensation: false };
 const measuringOptions = { droppable: { frequency: 150 } };
 
 const dropZoneLinger = 800;
-const boardSettle = 1500;
 
 const FlipOnDragChange = () => {
     const dragVersion = useDragVersion();
@@ -385,7 +384,7 @@ const GameBoard = () => {
         [dispatch]
     );
 
-    const { players, thisPlayer, otherPlayers, userPlayer } = useMemo(() => {
+    const { thisPlayer, otherPlayers, userPlayer } = useMemo(() => {
         const players = Object.values(currentGame?.players || {});
         const thisPlayer = defaultPlayerInfo(currentGame?.players[user?.username] || players[0]);
         const others = players.filter((player) => player.name !== thisPlayer.name);
@@ -401,7 +400,7 @@ const GameBoard = () => {
         const userPlayer = players
             .concat(currentGame?.spectators)
             .find((p) => p.name === user?.username);
-        return { players, thisPlayer, otherPlayers, userPlayer };
+        return { thisPlayer, otherPlayers, userPlayer };
     }, [currentGame?.maxPlayers, currentGame?.players, currentGame?.spectators, user?.username]);
 
     const hud = useHud();
@@ -409,7 +408,6 @@ const GameBoard = () => {
     const layoutMode = useBoardLayout({
         containerRef: boardAreaRef,
         hud,
-        players,
         spectating: !!user && thisPlayer.name !== user.username,
         ready: boardStarted
     });
@@ -421,17 +419,7 @@ const GameBoard = () => {
         }
     }, [phoneLayout]);
     const motionEnabled = useMotionEnabled();
-    useLayoutEffect(() => {
-        if (!boardStarted) {
-            return;
-        }
-        holdFlip(boardSettle);
-        const timer = setTimeout(showBoard, boardSettle);
-        return () => {
-            clearTimeout(timer);
-            forgetBoard();
-        };
-    }, [boardStarted]);
+    useBoardSettle(boardStarted, boardAreaRef);
     useLayoutEffect(() => {
         if (dragStore.hasGhost()) {
             dragStore.finish();

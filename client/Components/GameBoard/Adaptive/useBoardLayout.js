@@ -8,7 +8,7 @@ import {
     interfaceScaleProperties,
     removeScaleProperties
 } from '../useHudScale';
-import { classifyLayout, rowsExtraHeight, stripExtraUnits, widestRowUnits } from './adaptiveScale';
+import { classifyLayout } from './adaptiveScale';
 
 const BoardLayoutContext = createContext('wide');
 export const BoardLayoutProvider = BoardLayoutContext.Provider;
@@ -22,14 +22,11 @@ export const isTextEntry = (element) =>
         'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable=""], [contenteditable="true"]'
     );
 
-export const useBoardLayout = ({ containerRef, hud, players, spectating, ready }) => {
+export const useBoardLayout = ({ containerRef, hud, spectating, ready }) => {
     const [mode, setMode] = useState(null);
     const modeRef = useRef(null);
-    const widestRow = widestRowUnits(players);
-    const stripExtra = stripExtraUnits(players);
-    const rowsExtra = rowsExtraHeight(players);
     const contentRef = useRef(null);
-    contentRef.current = { widestRow, stripExtra, rowsExtra, spectating };
+    contentRef.current = { spectating };
     const updateRef = useRef(null);
     // The HUD settings are read when measuring, not set up with: changing one re-measures the board rather than
     // taking it down and putting it back, which would drop the layout for a moment
@@ -147,7 +144,7 @@ export const useBoardLayout = ({ containerRef, hud, players, spectating, ready }
 
     useLayoutEffect(() => {
         updateRef.current?.();
-    }, [widestRow, stripExtra, rowsExtra, spectating, cards, interfaceSize, auto]);
+    }, [spectating, cards, interfaceSize, auto]);
 
     return mode ?? 'wide';
 };

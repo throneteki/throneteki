@@ -3,15 +3,8 @@ import {
     cardRoom,
     classifyLayout,
     computeAdaptiveScales,
-    effectiveCardsSize,
-    rowsExtraHeight,
-    stripExtraUnits,
-    widestRowUnits
+    effectiveCardsSize
 } from '../../client/Components/GameBoard/Adaptive/adaptiveScale.js';
-
-const player = (...cards) => ({ cardPiles: { cardsInPlay: cards } });
-const character = (kneeled = false) => ({ type: 'character', kneeled });
-const location = (kneeled = false) => ({ type: 'location', kneeled });
 
 describe('classifyLayout', function () {
     it('picks a mode from the board size', function () {
@@ -53,40 +46,6 @@ describe('classifyLayout', function () {
     });
 });
 
-describe('widestRowUnits', function () {
-    it('measures the widest row across every player', function () {
-        expect(
-            widestRowUnits([
-                player(character(), character(), location()),
-                player(location(), location(), location())
-            ])
-        ).toBe(3);
-    });
-
-    it('counts attachments in the character row and kneeling cards as wider', function () {
-        expect(widestRowUnits([player(character(true), { type: 'attachment' })])).toBeCloseTo(2.4);
-    });
-
-    it('is zero for an empty board', function () {
-        expect(widestRowUnits([player(), {}])).toBe(0);
-        expect(widestRowUnits(undefined)).toBe(0);
-    });
-});
-
-describe('stripExtraUnits', function () {
-    it('adds the piles a strip shows only while they hold cards, for the widest strip', function () {
-        const plain = { cardPiles: { shadows: [], outOfGamePile: [] }, agendas: [{}] };
-        const busy = {
-            cardPiles: { shadows: [{}], outOfGamePile: [{}] },
-            agendas: [{}, {}],
-            title: {}
-        };
-        expect(stripExtraUnits([plain])).toBe(0);
-        expect(stripExtraUnits([plain, busy])).toBeCloseTo(1.5 + 1.4 + 1 + 0.35);
-        expect(stripExtraUnits(undefined)).toBe(0);
-    });
-});
-
 describe('computeAdaptiveScales', function () {
     it('grows the cards to fill the room available', function () {
         const desktop = computeAdaptiveScales({ mode: 'wide', width: 1600, height: 950 });
@@ -120,29 +79,6 @@ describe('computeAdaptiveScales', function () {
         expect(4 * 5.6 * rem * card + 0.4 * 5.6 * rem * card * 1.1).toBeLessThanOrEqual(height);
     });
 
-    it('shrinks for a wide row only down to the mode minimum', function () {
-        const roomy = computeAdaptiveScales({
-            mode: 'narrow',
-            width: 430,
-            height: 1100,
-            widestRow: 3
-        });
-        const crowded = computeAdaptiveScales({
-            mode: 'narrow',
-            width: 430,
-            height: 1100,
-            widestRow: 7
-        });
-        const packed = computeAdaptiveScales({
-            mode: 'narrow',
-            width: 430,
-            height: 1100,
-            widestRow: 20
-        });
-        expect(crowded.card).toBeLessThan(roomy.card);
-        expect(packed.card).toBe(0.85);
-    });
-
     it("keeps a phone's piles readable, letting the opponent's wider strip squeeze or scroll", function () {
         const phone = computeAdaptiveScales({ mode: 'narrow', width: 390, height: 844 });
         const oneLine = 7.5 * 4 * 16 * phone.pile + 7.5 * 6;
@@ -156,13 +92,6 @@ describe('computeAdaptiveScales', function () {
         const oneLine = 7.5 * 4 * 16 * tablet.pile + 7.5 * 6;
         expect(oneLine).toBeLessThanOrEqual(820 - 16);
         expect(tablet.pile).toBeGreaterThanOrEqual(0.75);
-    });
-
-    it('makes room in the strip for piles that hold cards', function () {
-        const size = { mode: 'narrow', width: 375, height: 1000 };
-        expect(computeAdaptiveScales({ ...size, stripExtra: 3 }).pile).toBeLessThan(
-            computeAdaptiveScales(size).pile
-        );
     });
 
     it('keeps piles at the card size on a wide board, whose strips scroll rather than shrink the cards', function () {
@@ -324,30 +253,11 @@ describe('adaptiveInterfaceScale', function () {
     });
 });
 
-describe('rowsExtraHeight', function () {
-    const stacked = (attachments, dupes = 0, type = 'character') => ({
-        type,
-        attachments: Array(attachments).fill({}),
-        dupes: Array(dupes).fill({})
-    });
-
-    it('adds the tallest stack of each row, for the two fullest boards', function () {
-        const one = player(stacked(1), stacked(2), stacked(0, 1, 'location'));
-        const two = player(stacked(1));
-        expect(rowsExtraHeight([one, two, player(character())])).toBeCloseTo(0.4);
-    });
-
-    it('is zero without stacks', function () {
-        expect(rowsExtraHeight([player(character(), location()), {}])).toBe(0);
-        expect(rowsExtraHeight(undefined)).toBe(0);
-    });
-});
-
 describe('a low phone board in portrait', function () {
-    const low = { mode: 'narrow', width: 390, height: 664, interfaceScale: 0.85, rowsExtra: 0.2 };
+    const low = { mode: 'narrow', width: 390, height: 664, interfaceScale: 0.85 };
     const cardHeight = 5.6 * 16;
     const used = ({ card, pile, hand }) =>
-        174 * 0.85 + 55 + 4.2 * cardHeight * card + (2 * pile + hand) * cardHeight;
+        174 * 0.85 + 55 + 4 * 1.1 * cardHeight * card + (2 * pile + hand) * cardHeight;
 
     it('fills the height without overflowing it', function () {
         const scales = computeAdaptiveScales(low);
@@ -362,35 +272,12 @@ describe('a low phone board in portrait', function () {
         expect(computeAdaptiveScales({ mode: 'short', width: 844, height: 390 }).tight).toBe(false);
     });
 
-    it('does not change the spacing as cards come and go', function () {
-        for (let height = 560; height <= 900; height += 10) {
-            const tightWith = (rowsExtra) =>
-                computeAdaptiveScales({ ...low, height, rowsExtra }).tight;
-            expect(tightWith(1)).toBe(tightWith(0));
-        }
-    });
-
     it('never shrinks the cards as the board grows taller', function () {
         let last = 0;
         for (let height = 560; height <= 900; height++) {
             const { card } = computeAdaptiveScales({ ...low, height });
             expect(card).toBeGreaterThanOrEqual(last);
             last = card;
-        }
-    });
-
-    it('gives cards with tall stacks more room', function () {
-        expect(computeAdaptiveScales({ ...low, rowsExtra: 1 }).card).toBeLessThan(
-            computeAdaptiveScales(low).card
-        );
-    });
-
-    it('keeps the card size when the first duplicates and attachments arrive', function () {
-        for (let height = 560; height <= 900; height += 10) {
-            const cardWith = (rowsExtra) =>
-                computeAdaptiveScales({ ...low, height, rowsExtra }).card;
-            expect(cardWith(0.1)).toBe(cardWith(0));
-            expect(cardWith(0.4)).toBe(cardWith(0));
         }
     });
 

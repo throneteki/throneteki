@@ -1,9 +1,15 @@
 import React from 'react';
 import { CardBlank, CardPreview } from '@agot/card-preview';
 import { useGetCardsQuery } from '../../redux/middleware/api';
+import { Constants } from '../../constants';
 
 export const failedWatermark = { top: 'Image', middle: 'FAILED', bottom: 'to load' };
 export const slowWatermark = { top: 'Image', middle: 'LOADING', bottom: 'slowly' };
+
+const factionWatermark = ({ name }) => {
+    const [top, ...rest] = name.split(' ');
+    return { top, middle: rest.join(' '), bottom: 'Faction card' };
+};
 
 const blankCard = {
     background: 'white',
@@ -19,13 +25,23 @@ const blankCard = {
     fontSize: 14
 };
 
-const BlankFallback = ({ watermark }) => (
+// The watermark lies over a typeless card, which is only the border, in the faction's colour when it has one
+const overBorder = { ...blankCard, background: 'transparent', borderColor: 'transparent' };
+
+const BlankFallback = ({ watermark, faction }) => (
     <div className='absolute inset-0 overflow-hidden'>
-        <CardBlank styles={{ inner: blankCard }}>
-            <span>{watermark.top}</span>
-            <span style={{ fontSize: 36, lineHeight: 1 }}>{watermark.middle}</span>
-            <span>{watermark.bottom}</span>
-        </CardBlank>
+        {faction && (
+            <div className='absolute inset-0'>
+                <CardPreview card={{ faction }} rounded={false} />
+            </div>
+        )}
+        <div className='absolute inset-0'>
+            <CardBlank styles={{ inner: faction ? overBorder : blankCard }}>
+                <span>{watermark.top}</span>
+                <span style={{ fontSize: 36, lineHeight: 1 }}>{watermark.middle}</span>
+                <span>{watermark.bottom}</span>
+            </CardBlank>
+        </div>
     </div>
 );
 
@@ -33,8 +49,13 @@ const BlankFallback = ({ watermark }) => (
 // list arrives the card shows what it showed while loading, not a blank card.
 const CardFallback = ({ code, orientation = 'vertical', watermark = failedWatermark, loading }) => {
     const isBack = code?.startsWith('cardback');
-    const { data: cards, isLoading } = useGetCardsQuery({}, { skip: isBack });
+    const faction = Constants.Factions.find((each) => each.value === code);
+    const { data: cards, isLoading } = useGetCardsQuery({}, { skip: isBack || !!faction });
     const card = cards?.[code];
+
+    if (faction) {
+        return <BlankFallback watermark={factionWatermark(faction)} faction={faction.value} />;
+    }
 
     if (!card) {
         return isLoading && loading ? loading : <BlankFallback watermark={watermark} />;

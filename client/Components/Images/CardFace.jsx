@@ -4,14 +4,19 @@ import { cardImageSrc } from '../../cardImageSrc';
 import { Constants } from '../../constants';
 import CardFallback, { slowWatermark } from './CardFallback';
 import CardSkeleton, { skeletonKind } from './CardSkeleton';
+import { faceParts } from './faceParts';
 import { useShownArt } from '../AltArts/useShowAltArts';
 
 const slowImageMs = 5000;
+// Keep in step with the fallback's duration-300
+const fallbackFadeMs = 300;
 
 // Images that have loaded on this page. The browser has them, but may still check with the server (Firefox, where they
 // are sent no-cache) or decode them before a new copy is drawn, which must not bring the placeholder back.
 const loadedImages = new Set();
 const failedArts = new Set();
+// Shared, so a hover or a moved card shows the preview at once instead of waiting out the delay again
+const slowImages = new Set();
 
 const CardFace = ({
     code,
@@ -22,7 +27,8 @@ const CardFace = ({
     className,
     disableSkeleton = false,
     onLoad,
-    onError
+    onError,
+    onSlow
 }) => {
     const shownArt = useShownArt(art);
     const [, setArtFailures] = useState(0);
@@ -36,15 +42,45 @@ const CardFace = ({
     const ready = current === 'loaded';
     const failed = current === 'error';
     const [slowSrc, setSlowSrc] = useState(null);
-    const slow = !ready && !failed && slowSrc === src && !code?.startsWith('cardback');
+    const [coveredSrc, setCoveredSrc] = useState(null);
+    const turnedSlow = slowSrc === src;
+    const {
+        slow,
+        fades,
+        skeleton: showsSkeleton
+    } = faceParts({
+        ready,
+        failed,
+        turnedSlow,
+        knownSlow: slowImages.has(src),
+        covered: coveredSrc === src,
+        cardback: !!code?.startsWith('cardback')
+    });
 
     useEffect(() => {
-        if (ready || failed) {
+        if (!slow && !failed) {
             return;
         }
-        const timer = setTimeout(() => setSlowSrc(src), slowImageMs);
+        const timer = setTimeout(() => setCoveredSrc(src), fallbackFadeMs);
         return () => clearTimeout(timer);
-    }, [src, ready, failed]);
+    }, [src, slow, failed]);
+
+    useEffect(() => {
+        if (slow) {
+            onSlow?.();
+        }
+    }, [slow, src, onSlow]);
+
+    useEffect(() => {
+        if (ready || failed || slow) {
+            return;
+        }
+        const timer = setTimeout(() => {
+            slowImages.add(src);
+            setSlowSrc(src);
+        }, slowImageMs);
+        return () => clearTimeout(timer);
+    }, [src, ready, failed, slow]);
 
     // An image the browser already has is complete before its load event, so it shows at once with no placeholder
     useLayoutEffect(() => {
@@ -63,16 +99,23 @@ const CardFace = ({
 
     return (
         <div data-card-face='' className='absolute inset-0 overflow-hidden rounded-[inherit]'>
-            {failed && <CardFallback code={code} orientation={orientation} loading={skeleton} />}
-            {slow && (
-                <CardFallback
-                    code={code}
-                    orientation={orientation}
-                    watermark={slowWatermark}
-                    loading={skeleton}
-                />
+            {showsSkeleton && skeleton}
+            {(failed || slow) && (
+                <div
+                    className={classNames(
+                        'absolute inset-0',
+                        fades &&
+                            'transition-opacity duration-300 starting:opacity-0 motion-reduce:transition-none in-data-[motion=off]:transition-none'
+                    )}
+                >
+                    <CardFallback
+                        code={code}
+                        orientation={orientation}
+                        watermark={failed ? undefined : slowWatermark}
+                        loading={skeleton}
+                    />
+                </div>
             )}
-            {!ready && !failed && !slow && skeleton}
             <img
                 ref={imageRef}
                 src={src}
@@ -86,6 +129,7 @@ const CardFace = ({
                 )}
                 onLoad={(event) => {
                     loadedImages.add(src);
+                    slowImages.delete(src);
                     setStatus({ src, value: 'loaded' });
                     onLoad && onLoad(event);
                 }}

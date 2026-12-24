@@ -1401,6 +1401,28 @@ export const fixtureActions = {
         }
     },
     Animations: {
+        drawThree: {
+            label: 'Draw three cards',
+            apply: (state) => {
+                const me = state.players[fixtureUsername];
+                const { hand } = me.cardPiles;
+                me.cardPiles.hand = [...hand, ...takeFromDeck(me, 3, hand.length)];
+            }
+        },
+        manyLocations: {
+            label: 'Play twenty locations',
+            apply: (state) => {
+                const { cardPiles } = state.players[fixtureUsername];
+                const codes = ['01038', '01039', '01040', '01154', '01155', '01156'];
+                revealed++;
+                cardPiles.cardsInPlay = [
+                    ...cardPiles.cardsInPlay,
+                    ...Array.from({ length: 20 }, (_, index) =>
+                        fixtureCard(codes[index % codes.length], `location-${revealed}-${index}`)
+                    )
+                ];
+            }
+        },
         killThree: {
             label: 'Kill three characters',
             apply: (state) => {

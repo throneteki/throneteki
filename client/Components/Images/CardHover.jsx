@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import CardImage from './CardImage';
 import AltArtMark from '../AltArts/AltArtMark';
 import { useShownArt } from '../AltArts/useShowAltArts';
@@ -46,6 +46,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
 
     const [isLoading, setIsLoading] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [slow, setSlow] = useState(false);
     const [imageSize, setImageSize] = useState({});
     const [orientation, setOrientation] = useState(null);
 
@@ -83,17 +84,25 @@ const CardHover = ({ children, size = '3x-large' }) => {
         }
     }, []);
 
-    useEffect(() => {
+    // Before the face's own effects, which can report the image slow as soon as it mounts
+    useLayoutEffect(() => {
         setIsLoading(true);
         setFailed(false);
+        setSlow(false);
     }, [code, art]);
 
-    const { data: cards } = useGetCardsQuery({}, { skip: !failed });
+    const showPreview = failed || slow;
+    const { data: cards } = useGetCardsQuery({}, { skip: !showPreview });
     useEffect(() => {
-        if (failed && cards?.[code]) {
+        if (showPreview && cards?.[code]) {
             setOrientation(cards[code].type === 'plot' ? 'horizontal' : 'vertical');
         }
-    }, [failed, cards, code]);
+    }, [showPreview, cards, code]);
+
+    const onSlow = useCallback(() => {
+        setSlow(true);
+        setIsLoading(false);
+    }, []);
 
     // Update card position when any relevant values change
     useEffect(() => {
@@ -158,6 +167,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                         setFailed(true);
                                         setIsLoading(false);
                                     }}
+                                    onSlow={onSlow}
                                     disableSkeleton={true}
                                 />
                                 {shownArt && !isLoading && <AltArtMark />}
@@ -225,6 +235,7 @@ const CardHover = ({ children, size = '3x-large' }) => {
                                         setFailed(true);
                                         setIsLoading(false);
                                     }}
+                                    onSlow={onSlow}
                                     disableSkeleton={true}
                                 />
                                 {shownArt && !isLoading && <AltArtMark />}

@@ -139,7 +139,7 @@ describe('rotation and scheduling', function () {
         expect(planFlip({ before, after })[0]).toMatchObject({ rotate: 0, dy: -60 });
     });
 
-    it('closes the gap as the only card leaves, at the same moment it moves', function () {
+    it('closes the gap once the only card that left it lands', function () {
         const before = new Map([
             ['leaves', card(100, 0, { source: 'hand' })],
             ['stay', card(200, 0, { source: 'hand' })]
@@ -151,7 +151,85 @@ describe('rotation and scheduling', function () {
 
         const scheduled = scheduleFlip(planFlip({ before, after }));
 
-        expect(scheduled.map((item) => item.delay)).toEqual([0, 0]);
+        const shift = scheduled.find((item) => item.el === after.get('stay').el);
+        const leaves = scheduled.find((item) => item.el === after.get('leaves').el);
+
+        expect(leaves).toMatchObject({ delay: 0, duration: 380 });
+        expect(shift).toMatchObject({ delay: slapConfig.move, duration: slapConfig.move });
+    });
+
+    it('holds a card back until a card it waits on has itself left, along a chain of areas', function () {
+        const before = new Map([
+            ['x', card(0, 0, { source: 'discard pile' })],
+            ['z', card(100, 0, { source: 'hand' })],
+            ['y', card(200, 0, { source: 'dead pile' })]
+        ]);
+        const after = new Map([
+            ['y', card(300, 300, { source: 'play area' })],
+            ['x', card(400, 100, { source: 'dead pile' })],
+            ['z', card(500, 200, { source: 'discard pile' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+        const landed = (item) => item.delay + slapConfig.move;
+
+        expect(byEl('x').delay).toBeGreaterThanOrEqual(landed(byEl('y')));
+        expect(byEl('z').delay).toBeGreaterThanOrEqual(landed(byEl('x')));
+    });
+
+    it('does not hold back either card when two areas swap cards', function () {
+        const before = new Map([
+            ['a', card(0, 0, { source: 'hand' })],
+            ['b', card(100, 300, { source: 'play area' })]
+        ]);
+        const after = new Map([
+            ['a', card(100, 300, { source: 'play area' })],
+            ['b', card(0, 0, { source: 'hand' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('a').delay).toBe(0);
+        expect(byEl('b').delay).toBe(380);
+    });
+
+    it("does not hold a card arriving in one player's area for a card leaving another player's", function () {
+        const before = new Map([
+            ['mine', card(0, 0, { source: 'hand', owner: 'bob' })],
+            ['theirs', card(100, 0, { source: 'play area', owner: 'alice' })]
+        ]);
+        const after = new Map([
+            ['mine', card(100, 300, { source: 'play area', owner: 'bob' })],
+            ['theirs', card(400, 100, { source: 'dead pile', owner: 'alice' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('mine').delay).toBe(0);
+    });
+
+    it("shifts one player's row at its own pace when a card leaves another player's row", function () {
+        const before = new Map([
+            ['left', card(0, 0, { source: 'play area', owner: 'alice' })],
+            ['stays', card(100, 0, { source: 'play area', owner: 'alice' })],
+            ['theirs', card(0, 300, { source: 'play area', owner: 'bob' })],
+            ['shifted', card(100, 300, { source: 'play area', owner: 'bob' })]
+        ]);
+        const after = new Map([
+            ['left', card(400, 100, { source: 'dead pile', owner: 'alice' })],
+            ['stays', card(0, 0, { source: 'play area', owner: 'alice' })],
+            ['theirs', card(400, 400, { source: 'hand', owner: 'bob' })],
+            ['shifted', card(0, 300, { source: 'play area', owner: 'bob' })]
+        ]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+        const byEl = (uuid) => scheduled.find((item) => item.el === after.get(uuid).el);
+
+        expect(byEl('shifted').delay).toBe(byEl('theirs').delay + byEl('theirs').duration);
+        expect(byEl('stays').delay).toBe(byEl('left').delay + slapConfig.move);
     });
 
     it('sends several cards one at a time, whichever areas they move between', function () {
@@ -175,7 +253,7 @@ describe('rotation and scheduling', function () {
         expect(byEl('d')).toMatchObject({ delay: 380, duration: 320 });
     });
 
-    it('closes up a gap when the card ahead of it leaves, not before', function () {
+    it('closes up a gap only once every card that left the row has landed', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],
             ['b', card(100, 0, { source: 'hand' })],
@@ -192,11 +270,14 @@ describe('rotation and scheduling', function () {
         const scheduled = scheduleFlip(planFlip({ before, after }));
         const shift = scheduled.find((item) => item.el === after.get('c').el);
 
-        expect(shift).toMatchObject({ delay: 0, duration: 320 });
+        expect(shift).toMatchObject({
+            delay: 380 + slapConfig.move,
+            duration: slapConfig.move
+        });
         expect(shift.travel).toBe(false);
     });
 
-    it('spreads a shift across every card that leaves ahead of it', function () {
+    it('closes a gap as fast as the last card left it, not across every card that left', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],
             ['b', card(100, 0, { source: 'hand' })],
@@ -211,10 +292,14 @@ describe('rotation and scheduling', function () {
         const scheduled = scheduleFlip(planFlip({ before, after }));
         const shift = scheduled.find((item) => item.el === after.get('c').el);
 
-        expect(shift).toMatchObject({ delay: 0, duration: 380 + 320 });
+        expect(shift).toMatchObject({
+            delay: 380 + slapConfig.move,
+            duration: slapConfig.move,
+            easing: slapConfig.easing
+        });
     });
 
-    it('opens a slot in a row when cards arrive in it, as each one starts', function () {
+    it('opens a slot in a row quickly as the first card arriving in it sets off', function () {
         const before = new Map([
             ['x', card(0, 0, { source: 'play area' })],
             ['y', card(100, 0, { source: 'play area' })],
@@ -231,7 +316,7 @@ describe('rotation and scheduling', function () {
         const scheduled = scheduleFlip(planFlip({ before, after }));
         const shift = scheduled.find((item) => item.el === after.get('y').el);
 
-        expect(shift).toMatchObject({ delay: 0, duration: 380 + 320 });
+        expect(shift).toMatchObject({ delay: 0, duration: slapConfig.move });
     });
 
     it('draws one card at a time, each after the previous one lands', function () {
@@ -293,7 +378,7 @@ describe('cards that leave for a pile', function () {
         expect(planFlip({ before, after })[0].type).toBe('exit');
     });
 
-    it('discards several cards from a hand one at a time, closing the gap with each', function () {
+    it('discards several cards from a hand one at a time, then closes the gap', function () {
         const before = new Map([
             ['a', card(0, 0, { source: 'hand' })],
             ['b', gone(100, 0, 'hand')],
@@ -310,8 +395,45 @@ describe('cards that leave for a pile', function () {
 
         expect(ghosts.map((item) => item.delay)).toEqual([0, 380]);
         expect(scheduled.find((item) => item.el === after.get('c').el)).toMatchObject({
-            delay: 0,
-            duration: 320
+            delay: 380 + slapConfig.move,
+            duration: slapConfig.move
+        });
+    });
+
+    it('brings a new card into a row only once the cards leaving it have gone', function () {
+        const before = new Map([
+            ['a', card(0, 0, { source: 'hand' })],
+            ['b', gone(100, 0, 'hand')],
+            ['c', card(200, 0, { source: 'hand' })]
+        ]);
+        const after = new Map([
+            ['a', card(0, 0, { source: 'hand' })],
+            ['c', card(100, 0, { source: 'hand' })],
+            ['d', card(200, 0, { source: 'hand', from: 'alice' })]
+        ]);
+        const decks = new Map([['alice', { left: 700, top: 380 }]]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after, decks, findPile: () => pile }));
+        const ghost = scheduled.find((item) => item.type === 'ghost');
+        const drawn = scheduled.find((item) => item.el === after.get('d').el);
+        const shift = scheduled.find((item) => item.el === after.get('c').el);
+
+        expect(drawn.delay).toBeGreaterThanOrEqual(ghost.delay + slapConfig.move);
+        expect(shift.delay).toBe(ghost.delay + slapConfig.move);
+    });
+
+    it('closes the gap a faded card leaves once it has faded', function () {
+        const before = new Map([
+            ['a', gone(0, 0, 'hand')],
+            ['b', card(100, 0, { source: 'hand' })]
+        ]);
+        const after = new Map([['b', card(0, 0, { source: 'hand' })]]);
+
+        const scheduled = scheduleFlip(planFlip({ before, after }));
+
+        expect(scheduled.find((item) => item.el === after.get('b').el)).toMatchObject({
+            delay: flipConfig.exitDuration,
+            duration: flipConfig.exitDuration
         });
     });
 });

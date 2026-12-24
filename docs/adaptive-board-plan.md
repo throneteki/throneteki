@@ -1448,6 +1448,34 @@ From the review on 2026-11-30:
       stats, with their chess clock, and melee's corner tools lie over the sheets on phones (some were under them).
       In portrait melee a sheet keeps its cards clear of its player's stats bar, as in a joust (R212). Desktop layers
       are unchanged. Checked by probe in portrait and phone landscape, joust and melee, at several scroll positions.
+- [x] **R320 The screen sizes the cards, never the board (decided 2026-12-20)**: cards fit the device (or the
+      desktop window) and keep that size for the whole game; what is on the board never changes it. Before, a row
+      made wide by many cards shrank every card (30 locations took desktop cards from 1.2 to 0.8), attachments and
+      duplicates stacked under characters shrank phone cards (0.9 to 0.8), and an opponent's shadows grew them
+      (1 to 1.05 at 430×932).
+    - A wide row wraps or the board scrolls sideways (R1, R148).
+    - Play rows keep a fixed allowance for stacks (a tenth of a card height); taller stacks scroll.
+    - No room is kept for a row of cards in play that are neither characters nor locations (rare); on a
+      phone the board scrolls while it shows. Room kept only while it shows would let the board size the cards.
+    - Piles keep their size and a full strip scrolls sideways.
+    - Screen width may still set the size (a phone's piles and the desktop interface grow with width).
+    - Removed: `widestRowUnits`, `stripExtraUnits` and `rowsExtraHeight`, and the `players` input to
+      `useBoardLayout`.
+    - Checked by `adaptiveScale.spec.js`.
+- [x] **R321 Card animations from the review on 2026-12-17 (fixed 2026-12-20)**:
+    - Animations no longer wait for card images; a face still loading shows its skeleton.
+    - A drawn card's copy hands it back once it lands, so later draws in the same batch move it with the hand
+      instead of leaving a gap.
+    - The first setup hand is dealt from the deck. Staged draws wait while the board holds or pauses its
+      animations (the opening settle and the start overlay).
+    - The opening settle ends once the board's layout has held still for 200ms (fonts loaded), at most 1.5s, rather than
+      always 1.5s (`useBoardSettle.js`). A hand that mounts again during setup does not deal its cards again.
+    - Cards leave a zone first: those left behind close up, and new ones arrive, only once the last card to leave
+      has landed. A shift moves at the pace of the move that caused it (the same time and easing as the last
+      card to leave, or the first to arrive) instead of spreading across every flight; shifts that make room for an
+      arriving card start as it sets off.
+    - Attachments drawn over their character, then behind it: not reproduced (only character, between others,
+      already attached, kneeling, an opponent's character, slow images).
 
 - [x] `client/hud.js`: add `board: 'classic'` to `defaultHud`, and accept `'classic' | 'adaptive'` in
       `normalizeHud`.
@@ -1740,6 +1768,7 @@ Notes for later phases, found during phase 0:
       swiping.
     - **Removed by R148 and R149:** the whole board scrolls sideways as one, and melee keeps the table.
 - [x] Scale fitting uses the widest row across all players (`widestRowUnits`).
+    - **Replaced by R320:** the screen sizes the cards, never the board.
 - [x] Scale fitting for all three variables in every mode, checked at every reference size:
     - The pile scale is fitted on its own to its strip on `narrow` and `short`, so a wide strip no
       longer shrinks the play areas. On `wide` the piles are drawn at card size (`pilesAtCardSize`), so
@@ -1748,7 +1777,8 @@ Notes for later phases, found during phase 0:
     - `narrow`'s baseline is 1.6, so cards grow until the height stops them (about 1.15 on a 390×844
       phone).
     - Minimum scales before rows overlap: narrow 0.85, short 0.7, wide 0.8. They were 0.55, 0.45 and
-      0.5, which made crowded landscape cards unreadable.
+      0.5, which made crowded landscape cards unreadable. **Replaced by R320:** a wide row no longer
+      shrinks the cards; the minimums now only set the tight spacing.
 - [x] Chat in `short` and `narrow`: the phone chat rules are a `chat-phone` mixin in `index.css`, used
       by the small-screen media query and by `html[data-board-layout='narrow'|'short']`. `GameBoard`
       closes the chat whenever the layout becomes a phone layout.
