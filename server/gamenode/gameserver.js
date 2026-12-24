@@ -18,6 +18,7 @@ import HealthServer from './healthserver.js';
 import { checkSecrets } from '../configCheck.js';
 import { appendDelta, diffGameState, snapshotGameState } from '../../shared/gameStateDiff.js';
 import { sentryDataCollection } from '../../shared/sentryDataCollection.js';
+import { UnauthorizedError } from '../../shared/socketErrors.js';
 
 if (config.sentryDsn) {
     Sentry.init({
@@ -25,6 +26,31 @@ if (config.sentryDsn) {
         release: process.env.VERSION || 'Local build',
         dataCollection: sentryDataCollection
     });
+}
+
+function describePlayers(game) {
+    return game
+        .getAllPlayers()
+        .map((player) => {
+            const states = [];
+            if (player.eliminated) {
+                states.push(`eliminated (${player.eliminatedReason})`);
+            }
+            if (player.left) {
+                states.push('left');
+            }
+            const disconnectedFor = game.disconnectHandler.disconnectedFor(player);
+            if (disconnectedFor > 0) {
+                states.push(`disconnected for ${Math.round(disconnectedFor / 1000)}s`);
+            }
+            const waitedFor = game.inactivityHandler.waitedFor(player);
+            if (waitedFor > 0) {
+                states.push(`waited on alone for ${Math.round(waitedFor / 1000)}s`);
+            }
+
+            return `${player.name} ${states.length > 0 ? states.join(', ') : 'playing'}`;
+        })
+        .join('; ');
 }
 
 class GameServer {
@@ -81,8 +107,12 @@ class GameServer {
             );
         });
 
+        // Heartbeats every 10s find a dead connection within 30s, while a client may miss them for 20s on
+        // a lossy link before it is dropped
         var options = {
-            perMessageDeflate: false
+            perMessageDeflate: false,
+            pingInterval: 10000,
+            pingTimeout: 20000
         };
 
         // Always set path based on node identity for routing
@@ -172,12 +202,37 @@ class GameServer {
         }
     }
 
-    removeGame(game) {
+    removeGame(game, reason) {
         game.stopClocks();
         delete this.games[game.id];
+
+        if (game.started && !game.finishedAt) {
+            logger.info(
+                'game %s closed unfinished (%s): %s',
+                game.id,
+                reason,
+                describePlayers(game)
+            );
+            game.inactivityHandler.finishAll('game closed');
+        }
+
+        this.logInactivity(game);
     }
 
-    closeGame(game) {
+    logInactivity(game) {
+        for (const report of game.inactivityHandler.takeReports()) {
+            logger.info(
+                "game %s waited on '%s' alone for %ds, ended: %s, disconnected for %ds",
+                game.id,
+                report.player,
+                Math.round(report.waited / 1000),
+                report.ended,
+                Math.round(report.disconnectedFor / 1000)
+            );
+        }
+    }
+
+    closeGame(game, reason) {
         for (let player of Object.values(game.getPlayersAndSpectators())) {
             if (player.socket) {
                 player.socket.tIsClosing = true;
@@ -186,7 +241,7 @@ class GameServer {
             }
         }
 
-        this.removeGame(game);
+        this.removeGame(game, reason);
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -203,8 +258,8 @@ class GameServer {
                     game.addAlert('warning', 'Game has closed');
                     logger.info('closed finished game %s due to inactivity', game.id);
                     this.sendGameState(game);
-                    this.closeGame(game);
-                    return;
+                    this.closeGame(game, 'finished');
+                    continue;
                 }
                 // Sends a warning to game before closing due to timeout
                 if (timeElapsed > timeout - warning) {
@@ -215,13 +270,14 @@ class GameServer {
                         TextHelper.duration(timeRemaining / 1000)
                     );
                     this.sendGameState(game);
-                    return;
+                    continue;
                 }
             }
 
-            if (game.isEmpty()) {
-                logger.info('closed empty game %s', game.id);
-                this.closeGame(game);
+            this.logInactivity(game);
+
+            if (game.isAbandoned()) {
+                this.closeGame(game, 'abandoned');
             }
         }
     }
@@ -311,21 +367,28 @@ class GameServer {
         }
     }
 
+    // Refused rather than connected and then dropped, as the client only retries a refused connection
     handshake(socket, next) {
-        if (socket.handshake.auth.token && socket.handshake.auth.token !== 'undefined') {
-            jwt.verify(socket.handshake.auth.token, config.secret, function (err, user) {
-                if (err) {
-                    return;
-                }
-
-                socket.request.user = user;
-            });
+        try {
+            socket.request.user = jwt.verify(socket.handshake.auth.token, config.secret);
+        } catch (err) {
+            logger.info('refused game connection: %s', err.message);
+            next(new Error(UnauthorizedError));
+            return;
         }
 
         next();
     }
 
     gameOver(game) {
+        logger.info(
+            'game %s over, winner: %s, reason: %s: %s',
+            game.id,
+            game.results?.winner ?? 'nobody',
+            game.results?.winReason,
+            describePlayers(game)
+        );
+
         this.gameSocket.send('GAMEOVER', {
             game: game.getSaveState()
         });
@@ -344,7 +407,7 @@ class GameServer {
             player.left = true; // So they don't get game state sent after the /rematch command is issued
         }
 
-        this.removeGame(game);
+        this.removeGame(game, 'rematch');
     }
 
     onStartGame(pendingGame) {
@@ -405,7 +468,7 @@ class GameServer {
         game.failedConnect(username);
 
         if (game.isEmpty()) {
-            this.removeGame(game);
+            this.removeGame(game, 'connection failed');
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }
@@ -428,7 +491,7 @@ class GameServer {
             player.socket.leaveChannel(game.id);
         }
 
-        this.removeGame(game);
+        this.removeGame(game, 'closed by lobby');
         this.gameSocket.send('GAMECLOSED', { game: game.id });
     }
 
@@ -470,7 +533,11 @@ class GameServer {
         player.connectionSucceeded = true;
         if (!player.isSpectator()) {
             if (game.isDisconnected(player)) {
-                logger.info("user '%s' reconnected to game", socket.user.username);
+                logger.info(
+                    "user '%s' reconnected to game after %ds",
+                    socket.user.username,
+                    Math.round(game.disconnectHandler.disconnectedFor(player) / 1000)
+                );
                 game.reconnect(socket, player.name);
             } else {
                 game.addAlert('info', '{0} has connected to the game server', player);
@@ -528,7 +595,7 @@ class GameServer {
 
         if (!socket.tIsClosing) {
             if (game.isEmpty()) {
-                this.removeGame(game);
+                this.removeGame(game, 'everyone disconnected');
 
                 this.gameSocket.send('GAMECLOSED', { game: game.id });
             } else if (isSpectator) {
@@ -555,6 +622,15 @@ class GameServer {
 
         game.leave(socket.user.username);
 
+        if (!isSpectator) {
+            logger.info(
+                "user '%s' left game %s: %s",
+                socket.user.username,
+                game.id,
+                describePlayers(game)
+            );
+        }
+
         this.gameSocket.send('PLAYERLEFT', {
             gameId: game.id,
             game: game.getSaveState(),
@@ -566,7 +642,7 @@ class GameServer {
         socket.leaveChannel(game.id);
 
         if (game.isEmpty()) {
-            this.removeGame(game);
+            this.removeGame(game, 'everyone left');
 
             this.gameSocket.send('GAMECLOSED', { game: game.id });
         }
