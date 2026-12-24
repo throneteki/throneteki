@@ -3,6 +3,8 @@ import defaultDb from '../db/index.js';
 import logger from '../log.js';
 import { idColumn } from '../db/ids.js';
 
+const ReportContextMessages = 20;
+
 class MessageService extends EventEmitter {
     constructor(db = defaultDb) {
         super();
@@ -46,6 +48,33 @@ class MessageService extends EventEmitter {
                 deletedBy: isModerator ? message.deletedBy : undefined
             };
         });
+    }
+
+    async getReportSnapshot(messageId, reporterName) {
+        const rows = await this.db.query(
+            `SELECT m.id, m.message, m.posted_at, m.deleted, m.user_id, u.username FROM messages m
+            JOIN users u ON u.id = m.user_id
+            WHERE (m.posted_at, m.id) <= (SELECT posted_at, id FROM messages WHERE id = $1)
+            ORDER BY m.posted_at DESC, m.id DESC LIMIT $2`,
+            [messageId, ReportContextMessages + 1]
+        );
+        const reported = rows.find((row) => row.id === messageId);
+        if (!reported || reported.username === reporterName) {
+            return undefined;
+        }
+
+        return {
+            from: reported.username,
+            fromId: reported.user_id,
+            messages: rows.reverse().map((row) => ({
+                id: row.id,
+                from: row.username,
+                text: row.message,
+                time: row.posted_at,
+                deleted: row.deleted,
+                reported: row === reported
+            }))
+        };
     }
 
     removeMessage(messageId, deletedBy) {

@@ -23,7 +23,8 @@ const TagTypes = {
     AltArtGrant: 'AltArtGrant',
     AltArtCollection: 'AltArtCollection',
     ThronesDbStatus: 'ThronesDbStatus',
-    ThronesDbDecks: 'ThronesDbDecks'
+    ThronesDbDecks: 'ThronesDbDecks',
+    Report: 'Report'
 };
 
 const refreshThronesDbStatusOnError = async (_arg, { dispatch, queryFulfilled }) => {
@@ -622,6 +623,37 @@ export const apiSlice = createApi({
             }),
             invalidatesTags: [TagTypes.BanList]
         }),
+        acceptTerms: builder.mutation({
+            query: () => ({ url: '/account/terms', method: 'POST' })
+        }),
+        getReports: builder.query({
+            query: ({ status, page }) => ({ url: '/reports', params: { status, page } }),
+            providesTags: [TagTypes.Report]
+        }),
+        resolveReport: builder.mutation({
+            query: ({ id, status, note, deleteMessage }) => ({
+                url: `/reports/${id}`,
+                method: 'PATCH',
+                body: { status, note, deleteMessage }
+            }),
+            invalidatesTags: [TagTypes.Report]
+        }),
+        setChatBanned: builder.mutation({
+            query: ({ username, chatBanned }) => ({
+                url: `/reports/users/${encodeURIComponent(username)}/chatban`,
+                method: 'PUT',
+                body: { chatBanned }
+            }),
+            invalidatesTags: [TagTypes.Report]
+        }),
+        forceRename: builder.mutation({
+            query: ({ username, newUsername }) => ({
+                url: `/reports/users/${encodeURIComponent(username)}/rename`,
+                method: 'PUT',
+                body: { username: newUsername }
+            }),
+            invalidatesTags: [TagTypes.Report]
+        }),
         getProblemReports: builder.query({
             query: (loadOptions) => ({
                 url: '/problem-reports',
@@ -837,6 +869,11 @@ export const {
     useGetBlockListQuery,
     useAddBlockListEntryMutation,
     useRemoveBlockListEntryMutation,
+    useAcceptTermsMutation,
+    useGetReportsQuery,
+    useResolveReportMutation,
+    useSetChatBannedMutation,
+    useForceRenameMutation,
     useLogoutAccountMutation,
     useGetUserQuery,
     useGetUserAbuseProfileQuery,

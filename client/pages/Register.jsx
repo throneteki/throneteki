@@ -124,7 +124,9 @@ const Register = () => {
                 title='Register an account'
                 description={
                     <>
-                        The <NavigationLink href='/privacy'>privacy policy</NavigationLink> explains
+                        By registering you agree to the{' '}
+                        <NavigationLink href='/terms'>terms of use</NavigationLink>. The{' '}
+                        <NavigationLink href='/privacy'>privacy policy</NavigationLink> explains
                         what we keep about you and why, including how avatars work.
                     </>
                 }

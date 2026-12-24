@@ -6,8 +6,17 @@ import DeckStatus from '../Decks/DeckStatus';
 import { Constants } from '../../constants';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLock } from '@fortawesome/free-solid-svg-icons';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
+import { Button } from '@heroui/react';
 
-const PendingGamePlayers = ({ currentGame, user, isChoosingDeck, isDisabled, onSelectDeck }) => {
+const PendingGamePlayers = ({
+    currentGame,
+    user,
+    isChoosingDeck,
+    isDisabled,
+    onSelectDeck,
+    onReportPlayer
+}) => {
     const players = Object.values(currentGame.players).sort((a, b) => a.seatNo - b.seatNo);
     const openSeats = Math.max(0, (currentGame.maxPlayers ?? 2) - players.length);
     const me = players.find((player) => player.name === user?.username);
@@ -37,6 +46,18 @@ const PendingGamePlayers = ({ currentGame, user, isChoosingDeck, isDisabled, onS
                             </span>
                             {player.name === currentGame.owner && (
                                 <span className='text-xs text-ink-faint'>Host</span>
+                            )}
+                            {onReportPlayer && user && !playerIsMe && (
+                                <Button
+                                    isIconOnly
+                                    size='sm'
+                                    variant='ghost'
+                                    aria-label={`Report ${player.name}`}
+                                    className='h-6 w-6 min-w-6 text-ink-faint'
+                                    onPress={() => onReportPlayer(player.name)}
+                                >
+                                    <FontAwesomeIcon icon={faFlag} />
+                                </Button>
                             )}
                         </span>
                         {playerIsMe ? (

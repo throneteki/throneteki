@@ -8,7 +8,7 @@ import ContextMenu from './ContextMenu';
 import ServerStatus from './ServerStatus';
 import SmallHeaderIcon from '../../assets/img/header_icon.png';
 import HeaderIcon from '../../assets/img/main_header_logo.png';
-import { LeftMenu, ProfileMenu, RightMenu, hasPermission } from '../../menus';
+import { LeftMenu, ProfileMenu, ReportsPath, RightMenu, hasPermission } from '../../menus';
 import ProfileDropdown from './ProfileDropdown';
 import NavigationLink from '../Site/NavigationLink';
 import ConfirmDialog from '../Site/ConfirmDialog';
@@ -27,6 +27,7 @@ const NavBar = ({ overBoard = false }) => {
         connecting: lobbySocketConnecting,
         currentGame,
         games,
+        reportCount,
         responseTime: lobbyResponse
     } = useSelector((state) => state.lobby);
     const {
@@ -57,6 +58,10 @@ const NavBar = ({ overBoard = false }) => {
         [user]
     );
 
+    const countOf = (menuItem) =>
+        menuItem.path === ReportsPath && user?.permissions?.canModerateChat ? reportCount : 0;
+    const withCount = (title, count) => (count > 0 ? `${title} (${count})` : title);
+
     const renderMenuItems = (menuItems) =>
         filterMenuItems(menuItems).map((menuItem, index) => {
             const children = menuItem.childItems && filterMenuItems(menuItem.childItems);
@@ -65,8 +70,16 @@ const NavBar = ({ overBoard = false }) => {
                 return (
                     <NavDropdown
                         key={menuItem.title || index}
-                        title={menuItem.title}
-                        items={children.filter((child) => child.path)}
+                        title={withCount(
+                            menuItem.title,
+                            children.reduce((sum, child) => sum + countOf(child), 0)
+                        )}
+                        items={children
+                            .filter((child) => child.path)
+                            .map((child) => ({
+                                ...child,
+                                title: withCount(child.title, countOf(child))
+                            }))}
                         onNavigate={() => setIsMenuOpen(false)}
                     />
                 );

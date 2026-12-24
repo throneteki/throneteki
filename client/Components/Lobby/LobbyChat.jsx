@@ -3,6 +3,7 @@ import moment from 'moment';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes } from '@fortawesome/free-solid-svg-icons';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
 import { Button } from '@heroui/react';
 import classNames from 'classnames';
 import UserAvatar from '../Site/UserAvatar';
@@ -26,7 +27,14 @@ const RoleLabels = {
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const LobbyChat = ({ isLoggedIn, username, messages, isModerator, lobbyError }) => {
+const LobbyChat = ({
+    isLoggedIn,
+    username,
+    messages,
+    isModerator,
+    lobbyError,
+    onReportMessageClick
+}) => {
     const dispatch = useDispatch();
     const [removeMessage] = useRemoveMessageMutation();
 
@@ -139,6 +147,25 @@ const LobbyChat = ({ isLoggedIn, username, messages, isModerator, lobbyError }) 
                         </time>
                     )}
                     <span className='min-w-0 wrap-anywhere'>{messageText}</span>
+                    {onReportMessageClick &&
+                        isLoggedIn &&
+                        message._id &&
+                        !message.deleted &&
+                        message.user.username !== username && (
+                            <Button
+                                isIconOnly
+                                size='sm'
+                                variant='ghost'
+                                aria-label='Report message'
+                                className={classNames(
+                                    'h-6 w-6 min-w-6 shrink-0 text-ink-faint [@media(hover:hover)]:opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100',
+                                    !isModerator && 'ms-auto'
+                                )}
+                                onPress={() => onReportMessageClick(message)}
+                            >
+                                <FontAwesomeIcon icon={faFlag} />
+                            </Button>
+                        )}
                     {isModerator && !message.deleted && (
                         <Button
                             isIconOnly
@@ -206,7 +233,7 @@ const LobbyChat = ({ isLoggedIn, username, messages, isModerator, lobbyError }) 
                 </React.Fragment>
             );
         });
-    }, [messages, username, isModerator, onRemoveMessageClick]);
+    }, [messages, username, isModerator, isLoggedIn, onRemoveMessageClick, onReportMessageClick]);
 
     const noMessagesLabel = (
         <p className='py-6 text-center text-sm text-ink-dim'>No messages yet. Say hello.</p>

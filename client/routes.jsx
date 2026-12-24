@@ -25,6 +25,8 @@ import AltArtAdmin from './pages/AltArtAdmin';
 import ArtEditor from './pages/AltArtAdmin/ArtEditor';
 import AltArts from './pages/AltArts';
 import ProblemReportsAdmin from './pages/ProblemReportsAdmin';
+import ReportsAdmin from './pages/ReportsAdmin';
+import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import Patreon from './pages/Patreon';
 import ThronesDb from './pages/ThronesDb';
@@ -111,14 +113,26 @@ const routes = [
         path: '/white-book/:year(\\d{4})',
         action: (context) => <Wrapped key='wrapped' year={context.params.year} />
     },
-    { path: '/users', action: () => <UserAdmin key='useradmin' />, permission: 'canManageUsers' },
+    {
+        path: '/users',
+        action: (context) => (
+            <UserAdmin key='useradmin' initialUsername={context.params.username} />
+        ),
+        permission: 'canManageUsers'
+    },
     { path: '/nodes', action: () => <NodesAdmin key='nodesadmin' />, permission: 'canManageNodes' },
+    {
+        path: '/admin/reports',
+        action: () => <ReportsAdmin key='reportsadmin' />,
+        permission: 'canModerateChat'
+    },
     {
         path: '/admin/problem-reports',
         action: () => <ProblemReportsAdmin key='problemreports' />,
         permission: 'canManageProblemReports'
     },
     { path: '/privacy', action: () => <Privacy key='privacy' /> },
+    { path: '/terms', action: () => <Terms key='terms' /> },
     {
         path: '/admin/motd',
         action: () => <MotdAdmin key='motdadmin' />,

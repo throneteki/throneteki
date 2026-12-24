@@ -60,7 +60,10 @@ export const UserFields = [
     { property: 'restrictedUntil', column: 'restricted_until' },
     { property: 'evasionReviewRequired', column: 'evasion_review_required' },
     { property: 'banReason', column: 'ban_reason' },
-    { property: 'modNotes', column: 'mod_notes' }
+    { property: 'modNotes', column: 'mod_notes' },
+    { property: 'chatBanned', column: 'chat_banned' },
+    { property: 'termsVersion', column: 'terms_version' },
+    { property: 'termsAcceptedAt', column: 'terms_accepted_at' }
 ];
 
 const FieldsByProperty = new Map(UserFields.map((field) => [field.property, field]));
@@ -75,7 +78,8 @@ const NotNullDefaults = {
     disabled: false,
     enableGravatar: false,
     emailUpdates: true,
-    evasionReviewRequired: false
+    evasionReviewRequired: false,
+    chatBanned: false
 };
 
 function selectExpression(field) {
@@ -385,6 +389,81 @@ class UserService extends EventEmitter {
 
                 throw new Error('Error setting user details');
             });
+    }
+
+    async forceRename(username, newUsername) {
+        const result = await this.db.transaction(async (tx) => {
+            const users = await tx.query(
+                'SELECT id, username FROM users WHERE lower(username) = ANY($1)',
+                [[username.toLowerCase(), newUsername.toLowerCase()]]
+            );
+            const user = users.find((row) => row.username.toLowerCase() === username.toLowerCase());
+            if (!user) {
+                return { error: 'User not found' };
+            }
+
+            if (users.some((row) => row.id !== user.id)) {
+                return { error: 'An account with that name already exists, please choose another' };
+            }
+
+            if (user.username === newUsername) {
+                return { error: 'That is already their username' };
+            }
+
+            await tx.query('UPDATE users SET username = $2 WHERE id = $1', [user.id, newUsername]);
+            // Blocks are stored by name, so they have to follow the player to their new one
+            await tx.query(
+                `DELETE FROM user_blocks b WHERE b.blocked_username = lower($1) AND EXISTS (
+                    SELECT 1 FROM user_blocks o WHERE o.user_id = b.user_id AND o.blocked_username = lower($2))`,
+                [user.username, newUsername]
+            );
+            await tx.query(
+                'UPDATE user_blocks SET blocked_username = lower($2) WHERE blocked_username = lower($1)',
+                [user.username, newUsername]
+            );
+            await tx.query('DELETE FROM refresh_tokens WHERE user_id = $1', [user.id]);
+
+            return { oldUsername: user.username, username: newUsername };
+        });
+
+        if (result.username) {
+            this.emit('onUserRenamed', {
+                oldUsername: result.oldUsername,
+                newUsername: result.username
+            });
+        }
+
+        return result;
+    }
+
+    async acceptTerms(username, termsVersion, now = new Date()) {
+        await this.updateUserFields(
+            { username },
+            { termsVersion: termsVersion, termsAcceptedAt: now }
+        );
+    }
+
+    async getChatBans(userIds) {
+        const rows = await this.db.query(
+            'SELECT id, chat_banned FROM users WHERE id = ANY($1::bigint[])',
+            [userIds]
+        );
+
+        return new Map(rows.map((row) => [String(row.id), row.chat_banned]));
+    }
+
+    async setChatBanned(username, chatBanned) {
+        const rows = await this.db.query(
+            'UPDATE users SET chat_banned = $2 WHERE lower(username) = lower($1) RETURNING username',
+            [username, chatBanned]
+        );
+        if (rows.length === 0) {
+            return false;
+        }
+
+        this.emit('onChatBanChanged', { username: rows[0].username, chatBanned });
+
+        return true;
     }
 
     async setCustomBackground(username, { contentType, image }) {

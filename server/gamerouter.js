@@ -177,6 +177,22 @@ class GameRouter extends EventEmitter {
         this.sendCommand(game.node.identity, 'CLOSEGAME', { gameId: game.id });
     }
 
+    removeSpectator(game, username) {
+        if (!game.node) {
+            return;
+        }
+
+        this.sendCommand(game.node.identity, 'REMOVESPECTATOR', { gameId: game.id, username });
+    }
+
+    setChatBanned(username, chatBanned, nodeName = 'allnodes') {
+        this.sendCommand(nodeName, 'CHATBAN', { username, chatBanned });
+    }
+
+    sendReportResult(nodeName, requestId, result) {
+        this.sendCommand(nodeName, 'REPORTRESULT', { requestId, ...result });
+    }
+
     // Events
     onMessage(channel, msg) {
         channel = channel.replace(`${this.keyPrefix}:`, '');
@@ -282,6 +298,14 @@ class GameRouter extends EventEmitter {
                 }
 
                 this.saveProblemReport(identity, message.arg);
+                break;
+            case 'REPORT':
+                if (!worker || typeof message.arg?.requestId !== 'string') {
+                    logger.warn('Invalid report received from worker %s', identity);
+                    break;
+                }
+
+                this.emit('onReport', identity, message.arg);
                 break;
         }
 

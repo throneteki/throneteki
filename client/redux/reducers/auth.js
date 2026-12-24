@@ -5,7 +5,8 @@ const initialState = {
     refreshToken: undefined,
     user: undefined,
     username: undefined,
-    avatarVersion: 0
+    avatarVersion: 0,
+    renamedTo: undefined
 };
 
 const authSlice = createSlice({
@@ -59,6 +60,22 @@ const authSlice = createSlice({
                 state.refreshToken = action.payload.refreshToken;
             }
         ),
+        renamedByModerator(state, action) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('refreshToken');
+            state.token = undefined;
+            state.refreshToken = undefined;
+            state.user = undefined;
+            state.renamedTo = action.payload;
+        },
+        renameNoticed(state) {
+            state.renamedTo = undefined;
+        },
+        termsAccepted(state) {
+            if (state.user) {
+                state.user.mustAcceptTerms = false;
+            }
+        },
         avatarUpdated(state) {
             state.avatarVersion += 1;
         },
@@ -96,7 +113,10 @@ export const {
     accountLoggedOut,
     setAuthTokens,
     setUser,
-    avatarUpdated
+    avatarUpdated,
+    renamedByModerator,
+    renameNoticed,
+    termsAccepted
 } = authSlice.actions;
 
 export default authSlice.reducer;

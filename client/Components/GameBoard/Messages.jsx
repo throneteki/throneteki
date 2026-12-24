@@ -1,7 +1,8 @@
 import React, { memo, useState } from 'react';
 import classNames from 'classnames';
 import { useSelector } from 'react-redux';
-import { Link } from '@heroui/react';
+import { Button, Link } from '@heroui/react';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faBell,
@@ -243,7 +244,7 @@ const LogTime = ({ time }) => (
     </time>
 );
 
-const Message = memo(function Message({ message, username, compact, showTimes, arrive }) {
+const Message = memo(function Message({ message, username, compact, showTimes, arrive, onReport }) {
     // Decided once, when it first shows, so a re-render part way through never cuts the fade short
     const [arriving] = useState(arrive);
     const fragments = Object.values(message.message || {});
@@ -262,12 +263,14 @@ const Message = memo(function Message({ message, username, compact, showTimes, a
 
     if (sender) {
         const text = fragments.slice(fragments.indexOf(sender) + 1);
+        const canReport =
+            onReport && username && message.id && !message.pending && sender.name !== username;
 
         return (
             <div
                 {...row}
                 data-log-sender=''
-                className={classNames('flex gap-2 py-1 leading-[--spacing(4.8)]', {
+                className={classNames('group/line flex gap-2 py-1 leading-[--spacing(4.8)]', {
                     '-mx-2 bg-white/[0.035] px-2': sender.name === username,
                     'opacity-60': message.pending,
                     'chat-arrive': arriving
@@ -286,6 +289,30 @@ const Message = memo(function Message({ message, username, compact, showTimes, a
                     </span>
                     <span className='text-ink'>{formatMessageText(text)}</span>
                 </div>
+                {canReport && (
+                    <Button
+                        isIconOnly
+                        size='sm'
+                        variant='ghost'
+                        aria-label='Report message'
+                        className='h-6 w-6 min-w-6 shrink-0 text-ink-faint focus-visible:opacity-100 group-hover/line:opacity-100 [@media(hover:hover)]:opacity-0'
+                        onPress={() =>
+                            onReport({
+                                messageId: message.id,
+                                username: sender.name,
+                                text: text
+                                    .map((fragment) =>
+                                        typeof fragment === 'string'
+                                            ? fragment
+                                            : (fragment?.name ?? fragment?.label ?? '')
+                                    )
+                                    .join('')
+                            })
+                        }
+                    >
+                        <FontAwesomeIcon icon={faFlag} />
+                    </Button>
+                )}
             </div>
         );
     }
@@ -313,7 +340,13 @@ const Message = memo(function Message({ message, username, compact, showTimes, a
     );
 });
 
-const Messages = ({ messages, compact = false, showTimes = false, arriveFrom = Infinity }) => {
+const Messages = ({
+    messages,
+    compact = false,
+    showTimes = false,
+    arriveFrom = Infinity,
+    onReport
+}) => {
     const username = useSelector((state) => state.auth.user?.username);
 
     return (
@@ -326,6 +359,7 @@ const Messages = ({ messages, compact = false, showTimes = false, arriveFrom = I
                     compact={compact}
                     showTimes={showTimes}
                     arrive={index >= arriveFrom}
+                    onReport={onReport}
                 />
             ))}{' '}
         </>

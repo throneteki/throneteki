@@ -25,6 +25,8 @@ import ConfirmDialog from '../../Site/ConfirmDialog';
 import { connectionIconOf, pingLevelOf, pingTextOf } from '../../Navigation/ServerStatus';
 import { SpectatorList, SpectatorSheet, spectatorPreview } from './SpectatorList';
 import ReportProblemModal from '../ReportProblemModal';
+import ReportDialog from '../../Reports/ReportDialog';
+import { faFlag as faFlagOutline } from '@fortawesome/free-regular-svg-icons';
 import {
     sendCancelProblemReportMessage,
     sendConcedeMessage,
@@ -88,6 +90,7 @@ const GameMenu = ({
     const [confirmingLeave, setConfirmingLeave] = useState(false);
     const [reporting, setReporting] = useState(false);
     const [watching, setWatching] = useState(false);
+    const [reportTarget, setReportTarget] = useState();
     const belowNavbar = hidesNavbar(useAdaptiveLayoutMode());
     const [navbarBounds, setNavbarBounds] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -122,6 +125,10 @@ const GameMenu = ({
     };
 
     const spectatorNames = spectatorPreview(spectators);
+    const reportUser = (username) => setReportTarget({ source: 'user', username, inGame: true });
+    const opponent = Object.values(currentGame?.players ?? {}).find(
+        (player) => player.name !== user?.username
+    )?.name;
 
     const items = [
         canReplay && {
@@ -191,6 +198,16 @@ const GameMenu = ({
                 setReporting(true);
             }
         },
+        isPlaying &&
+            opponent && {
+                key: 'report-player',
+                group: 'tools',
+                label: `Report ${opponent}`,
+                glyph: faFlagOutline,
+                description: 'Tell the moderators about their behaviour',
+                run: () => reportUser(opponent),
+                menuOnly: true
+            },
         isPlaying && {
             key: 'concede',
             group: 'out',
@@ -257,16 +274,17 @@ const GameMenu = ({
         return () => observer.disconnect();
     }, [itemsKey, measuring]);
     const widthOf = (item) => widths[item.key] ?? Infinity;
-    const pinnedItems = items.filter((item) => pinned.includes(item.key));
+    const barCandidates = items.filter((item) => !item.menuOnly);
+    const pinnedItems = barCandidates.filter((item) => pinned.includes(item.key));
     let inBar = new Set(pinnedItems.map((item) => item.key));
     if (measuring) {
-        const groups = new Set(items.map((item) => item.group)).size;
-        const total = items.reduce(
+        const groups = new Set(barCandidates.map((item) => item.group)).size;
+        const total = barCandidates.reduce(
             (sum, item) => sum + widthOf(item),
             (groups - 1) * groupGapWidth
         );
         if (total <= room) {
-            inBar = new Set(items.map((item) => item.key));
+            inBar = new Set(barCandidates.map((item) => item.key));
         } else {
             let used = pinnedItems.reduce(
                 (sum, item) => sum + widthOf(item),
@@ -337,7 +355,7 @@ const GameMenu = ({
                 >
                     {/* Zoomed inside, as the popover is placed in screen pixels */}
                     <Popover.Dialog aria-label='Spectators' className='hud-zoom p-6'>
-                        <SpectatorList spectators={spectators} />
+                        <SpectatorList spectators={spectators} onReport={reportUser} />
                     </Popover.Dialog>
                 </Popover.Content>
             </Popover>
@@ -378,7 +396,7 @@ const GameMenu = ({
                     aria-hidden
                     className='pointer-events-none invisible absolute right-0 top-0 flex h-full'
                 >
-                    {items.map((item) => barButton(item, true))}
+                    {barCandidates.map((item) => barButton(item, true))}
                 </div>
             )}
             {barGroups(bar).map(({ group, items: grouped }, index) => (
@@ -493,6 +511,7 @@ const GameMenu = ({
                 onOpenChange={setWatching}
                 spectators={spectators}
                 muted={muted}
+                onReport={reportUser}
                 onToggleMute={
                     isPlaying ? () => dispatch(sendToggleMuteSpectatorsMessage()) : undefined
                 }
@@ -518,6 +537,9 @@ const GameMenu = ({
                         setReporting(false);
                     }}
                 />
+            )}
+            {reportTarget && (
+                <ReportDialog target={reportTarget} onClose={() => setReportTarget(undefined)} />
             )}
         </div>
     );

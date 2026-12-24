@@ -17,6 +17,8 @@ import {
     refreshIpLimiter,
     registerLimiter
 } from '../rateLimits.js';
+import { validateUserName } from '../usernames.js';
+import { CurrentTermsVersion } from '../terms.js';
 const configService = ServiceFactory.configService();
 const appName = configService.getValue('appName');
 // Links in emails must use the configured origin, never the request's Host header
@@ -181,22 +183,6 @@ function tokensMatch(left, right) {
 function shouldExposeActivationToken() {
     // Only ever hand activation tokens back over the API in local development
     return configService.getValue('env') === 'development';
-}
-
-function validateUserName(username) {
-    if (!username) {
-        return 'You must specify a username';
-    }
-
-    if (username.length < 3 || username.length > 15) {
-        return 'Username must be at least 3 characters and no more than 15 characters long';
-    }
-
-    if (!username.match(/^[A-Za-z0-9_-]+$/)) {
-        return 'Usernames must only use the characters a-z, 0-9, _ and -';
-    }
-
-    return undefined;
 }
 
 function validateEmail(email) {
@@ -665,9 +651,12 @@ export const init = function (server) {
             }
 
             let activationTokenValue;
+            const registered = new Date();
             let newUser = {
                 password: passwordHash,
-                registered: new Date(),
+                registered,
+                termsVersion: CurrentTermsVersion,
+                termsAcceptedAt: registered,
                 username: req.body.username,
                 email: req.body.email,
                 emailDomain: assessment.emailDomain,
@@ -872,6 +861,16 @@ export const init = function (server) {
             }
 
             await userService.removeRefreshToken(req.user.username, req.body.tokenId);
+
+            res.send({ success: true });
+        })
+    );
+
+    server.post(
+        '/api/account/terms',
+        passport.authenticate('jwt', { session: false }),
+        wrapAsync(async (req, res) => {
+            await userService.acceptTerms(req.user.username, CurrentTermsVersion);
 
             res.send({ success: true });
         })

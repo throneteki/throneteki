@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useState } from 'react';
+import React, { forwardRef, useCallback, useMemo, useState } from 'react';
 import Frame from '../Site/Frame';
 import Group from '../Site/Group';
 import Notice from '../Site/Notice';
@@ -24,6 +24,10 @@ import { GameFormats, GameTypes } from '../../constants';
 import ChatArea from '../Site/ChatArea';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCopy } from '@fortawesome/free-solid-svg-icons';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
+import ReportDialog from '../Reports/ReportDialog';
+import { useBlockedNames } from '../Reports/useBlockedNames';
+import { isFromBlockedUser } from '../GameBoard/chatMessages';
 import { toast } from 'react-toastify';
 
 const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
@@ -39,6 +43,15 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
     const pendingKind = lobby.pendingAction?.kind;
     const waiting = pendingKind === 'Start';
     const user = useSelector((state) => state.auth.user);
+    const [reportTarget, setReportTarget] = useState();
+    const blockedNames = useBlockedNames();
+    const messages = useMemo(
+        () =>
+            (currentGame?.messages || []).filter(
+                (message) => !isFromBlockedUser(message, blockedNames)
+            ),
+        [blockedNames, currentGame?.messages]
+    );
 
     const getGameStatus = useCallback(() => {
         if (gameError) {
@@ -171,13 +184,39 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                             isChoosingDeck={pendingKind === 'Deck'}
                             isDisabled={!lobby.connected}
                             onSelectDeck={() => setShowDecksModal(true)}
+                            onReportPlayer={(username) =>
+                                setReportTarget({ source: 'user', username })
+                            }
                         />
                         {currentGame.spectators.length > 0 && (
                             <p className='mt-3 text-sm text-ink-faint'>
                                 Watching:{' '}
-                                <span className='text-ink-dim'>
-                                    {currentGame.spectators.map((s) => s.name).join(', ')}
-                                </span>
+                                {currentGame.spectators.map((spectator, index) => (
+                                    <span
+                                        key={spectator.name}
+                                        className='inline-flex items-center text-ink-dim'
+                                    >
+                                        {spectator.name}
+                                        {user && spectator.name !== user.username && (
+                                            <Button
+                                                isIconOnly
+                                                size='sm'
+                                                variant='ghost'
+                                                aria-label={`Report ${spectator.name}`}
+                                                className='h-6 w-6 min-w-6 text-ink-faint'
+                                                onPress={() =>
+                                                    setReportTarget({
+                                                        source: 'user',
+                                                        username: spectator.name
+                                                    })
+                                                }
+                                            >
+                                                <FontAwesomeIcon icon={faFlag} />
+                                            </Button>
+                                        )}
+                                        {index < currentGame.spectators.length - 1 && ','}
+                                    </span>
+                                ))}
                             </p>
                         )}
                     </Group>
@@ -213,11 +252,19 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                             wrapper: 'h-72 border border-gold-hair bg-well overflow-hidden',
                             messages: 'flex flex-col gap-1.5 p-3 text-sm'
                         }}
-                        messageCount={currentGame.messages.length}
+                        messageCount={messages.length}
                         onSendMessage={(message) => dispatch(sendChatMessage(message))}
                         placeholder='Send a message'
                     >
-                        <Messages messages={currentGame.messages} />
+                        <Messages
+                            messages={messages}
+                            onReport={
+                                mockGame
+                                    ? undefined
+                                    : (message) =>
+                                          setReportTarget({ ...message, source: 'pendinggame' })
+                            }
+                        />
                     </ChatArea>
                 </Group>
             </div>
@@ -268,6 +315,9 @@ const PendingGame = forwardRef(function PendingGame({ mockGame }, ref) {
                     </p>
                 </div>
             </Dialog>
+            {reportTarget && (
+                <ReportDialog target={reportTarget} onClose={() => setReportTarget(undefined)} />
+            )}
         </Frame>
     );
 });

@@ -1,5 +1,6 @@
 import Settings from '../settings.js';
 import { DefaultBackground } from '../../shared/backgrounds.js';
+import { mustAcceptTerms } from '../terms.js';
 
 class User {
     constructor(userData) {
@@ -12,6 +13,18 @@ class User {
 
     get disabled() {
         return this.userData.disabled;
+    }
+
+    get chatBanned() {
+        return !!this.userData.chatBanned;
+    }
+
+    set chatBanned(value) {
+        this.userData.chatBanned = value;
+    }
+
+    get mustAcceptTerms() {
+        return mustAcceptTerms(this.userData.termsVersion);
     }
 
     get username() {
@@ -186,7 +199,8 @@ class User {
             verified: this.userData.verified,
             enableGravatar: this.userData.enableGravatar,
             emailUpdates: this.userData.emailUpdates !== false,
-            customBackground: this.userData.customBackground || null
+            customBackground: this.userData.customBackground || null,
+            mustAcceptTerms: this.mustAcceptTerms
         };
 
         user = Settings.getUserWithDefaultsSet(user);
@@ -218,7 +232,8 @@ class User {
             settings: this.userData.settings,
             promptedActionWindows: this.userData.promptedActionWindows,
             permissions: this.userData.permissions,
-            blockList: this.userData.blockList
+            blockList: this.userData.blockList,
+            chatBanned: this.chatBanned
         });
 
         user.role = this.role;

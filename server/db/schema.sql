@@ -560,6 +560,43 @@ ALTER TABLE public.refresh_tokens ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTI
 );
 
 --
+-- Name: reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reports (
+    id bigint NOT NULL,
+    reporter_id bigint NOT NULL,
+    reported_user_id bigint NOT NULL,
+    source text NOT NULL,
+    reference text NOT NULL,
+    game_id text,
+    reason text NOT NULL,
+    details text,
+    snapshot jsonb NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    handled_by bigint,
+    handled_at timestamp with time zone,
+    moderator_note text,
+    CONSTRAINT reports_reason_check CHECK ((reason = ANY (ARRAY['harassment'::text, 'hate'::text, 'sexual'::text, 'threats'::text, 'self-harm'::text, 'spam'::text, 'username'::text, 'other'::text]))),
+    CONSTRAINT reports_source_check CHECK ((source = ANY (ARRAY['lobby'::text, 'pendinggame'::text, 'game'::text, 'user'::text]))),
+    CONSTRAINT reports_status_check CHECK ((status = ANY (ARRAY['open'::text, 'actioned'::text, 'dismissed'::text])))
+);
+
+--
+-- Name: reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reports ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.reports_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: tags; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -681,6 +718,9 @@ CREATE TABLE public.users (
     legacy jsonb,
     email_updates boolean DEFAULT true NOT NULL,
     thronesdb jsonb,
+    chat_banned boolean DEFAULT false NOT NULL,
+    terms_version integer,
+    terms_accepted_at timestamp with time zone,
     CONSTRAINT users_email_check CHECK ((email <> ''::text)),
     CONSTRAINT users_trust_state_check CHECK ((trust_state = ANY (ARRAY['trusted'::text, 'new'::text, 'restricted'::text, 'banned_evasion_review'::text]))),
     CONSTRAINT users_username_check CHECK ((username <> ''::text))
@@ -972,6 +1012,13 @@ ALTER TABLE ONLY public.refresh_tokens
     ADD CONSTRAINT refresh_tokens_token_id_key UNIQUE (token_id);
 
 --
+-- Name: reports reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_pkey PRIMARY KEY (id);
+
+--
 -- Name: tags tags_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1185,6 +1232,24 @@ CREATE INDEX refresh_tokens_ip_idx ON public.refresh_tokens USING btree (ip);
 CREATE INDEX refresh_tokens_user_id_idx ON public.refresh_tokens USING btree (user_id);
 
 --
+-- Name: reports_open_reference_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX reports_open_reference_idx ON public.reports USING btree (reporter_id, source, reference) WHERE (status = 'open'::text);
+
+--
+-- Name: reports_reporter_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_reporter_created_idx ON public.reports USING btree (reporter_id, created_at);
+
+--
+-- Name: reports_status_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_status_created_idx ON public.reports USING btree (status, created_at);
+
+--
 -- Name: tags_user_id_name_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1396,6 +1461,27 @@ ALTER TABLE ONLY public.messages
 
 ALTER TABLE ONLY public.refresh_tokens
     ADD CONSTRAINT refresh_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: reports reports_handled_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_handled_by_fkey FOREIGN KEY (handled_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+--
+-- Name: reports reports_reported_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_reported_user_id_fkey FOREIGN KEY (reported_user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+--
+-- Name: reports reports_reporter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 --
 -- Name: tags tags_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

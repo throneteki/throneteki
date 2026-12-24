@@ -11,6 +11,7 @@ import SettingSwitch from '../Components/Site/SettingSwitch';
 import SaveBar from '../Components/Site/SaveBar';
 import ConfirmDialog from '../Components/Site/ConfirmDialog';
 import UserAvatar from '../Components/Site/UserAvatar';
+import RenameDialog from '../Components/Admin/RenameDialog';
 import {
     useAddAbuseBlockMutation,
     useBlockUserClusterMutation,
@@ -77,11 +78,12 @@ const Tag = ({ tone = 'quiet', children }) => (
 
 const switchRow = 'flex w-full items-stretch border-b border-gold-hair';
 
-const UserAdmin = () => {
+const UserAdmin = ({ initialUsername }) => {
     const dispatch = useDispatch();
     const user = useSelector((state) => state.auth.user);
-    const [searchText, setSearchText] = useState('');
-    const [searchUsername, setSearchUsername] = useState();
+    const [searchText, setSearchText] = useState(initialUsername || '');
+    const [searchUsername, setSearchUsername] = useState(initialUsername || undefined);
+    const [isRenaming, setIsRenaming] = useState(false);
     const [permissions, setPermissions] = useState(defaultPermissions);
     const [disabled, setDisabled] = useState(false);
     const [verified, setVerified] = useState(false);
@@ -280,7 +282,14 @@ const UserAdmin = () => {
                         </div>
                     </section>
 
-                    <Group title='Account'>
+                    <Group
+                        title='Account'
+                        badge={
+                            <Button size='sm' variant='ghost' onPress={() => setIsRenaming(true)}>
+                                Rename
+                            </Button>
+                        }
+                    >
                         <div className='grid grid-cols-1 gap-x-8 border-t border-gold-hair md:grid-cols-2'>
                             <SettingSwitch
                                 label='Verified'
@@ -533,6 +542,16 @@ const UserAdmin = () => {
                 </form>
             )}
 
+            {isRenaming && currentUser && (
+                <RenameDialog
+                    username={currentUser.username}
+                    onClose={() => setIsRenaming(false)}
+                    onRenamed={(username) => {
+                        setSearchText(username);
+                        setSearchUsername(username);
+                    }}
+                />
+            )}
             <ConfirmDialog
                 isOpen={confirming === 'restrict'}
                 title={currentUser && `Restrict ${currentUser.username} for 7 days?`}

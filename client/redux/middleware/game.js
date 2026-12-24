@@ -32,12 +32,14 @@ import {
     startGameConnecting
 } from '../reducers/game';
 import {
+    receiveChatBanned,
     receiveClearGameState,
     receiveGames,
     receiveGameState,
     receiveRemoveGame
 } from '../reducers/lobby';
 import { createSocketAuth } from '../refreshAuthToken';
+import { setReportSocket } from '../reportSockets';
 import { patchGameState } from '../../../shared/gameStateDiff';
 import { addClockSample, dropClockSamples, resetClockSync } from '../../clockSync';
 import { serverWait } from '../../Components/GameBoard/serverWait';
@@ -81,7 +83,8 @@ const GameMessage = Object.freeze({
     Concede: 'concede',
     ClearGameState: 'cleargamestate',
     Ping: 'ping',
-    Typing: 'typing'
+    Typing: 'typing',
+    ChatBanned: 'chatbanned'
 });
 
 // Development only: localStorage.simulatedLag = <ms> delays the game socket by that round trip
@@ -226,6 +229,7 @@ const gameMiddleware = (store) => {
                     version: import.meta.env.VITE_VERSION || 'Local build'
                 }
             });
+            setReportSocket('game', socket);
 
             // socket.io picks each retry's delay from its backoff without saying what it is, so it is caught here
             // to count down to the next try
@@ -288,6 +292,10 @@ const gameMiddleware = (store) => {
                     dispatch(receiveClearGameState());
                 })
             );
+
+            socket.on(GameMessage.ChatBanned, () => {
+                dispatch(receiveChatBanned());
+            });
 
             socket.on(
                 GameMessage.Typing,

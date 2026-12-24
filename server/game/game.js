@@ -1022,6 +1022,11 @@ class Game extends EventEmitter {
             }
         }
 
+        if (player.user?.chatBanned) {
+            player.socket?.send('chatbanned');
+            return;
+        }
+
         if (!player.isSpectator() || !this.muteSpectators) {
             this.gameChat.addChatMessage('{0} {1}', player, message);
         }
