@@ -45,6 +45,14 @@
     --color-role-contributor: var(--role-contributor);
     --color-role-supporter: var(--role-supporter);
     --color-role-winner: var(--role-winner);
+    --color-tag-red: var(--tag-red);
+    --color-tag-orange: var(--tag-orange);
+    --color-tag-yellow: var(--tag-yellow);
+    --color-tag-green: var(--tag-green);
+    --color-tag-teal: var(--tag-teal);
+    --color-tag-blue: var(--tag-blue);
+    --color-tag-purple: var(--tag-purple);
+    --color-tag-pink: var(--tag-pink);
     --color-first-player: var(--first-player);
     --color-first-player-fg: var(--first-player-fg);
 }

@@ -6,8 +6,8 @@ import { useGetDecksQuery, useGetStandaloneDecksQuery } from '../../redux/middle
 
 const SelectDeckModal = ({ isOpen, onClose, onDeckSelected, game }) => {
     const deckTabs = [
-        { title: 'My Decks', dataQuery: useGetDecksQuery },
-        { title: 'Standalone Decks', dataQuery: useGetStandaloneDecksQuery }
+        { title: 'My Decks', dataQuery: useGetDecksQuery, showTags: true },
+        { title: 'Standalone Decks', dataQuery: useGetStandaloneDecksQuery, showTags: false }
     ];
     return (
         <Dialog
@@ -43,6 +43,7 @@ const SelectDeckModal = ({ isOpen, onClose, onDeckSelected, game }) => {
                             deckLoadFn={item.dataQuery}
                             onDeckSelected={onDeckSelected}
                             readOnly={true}
+                            showTags={item.showTags}
                             format={game.gameFormat}
                             variant={game.gameVariant}
                             legality={game.restrictedList?._id}

@@ -7,6 +7,7 @@ const TagTypes = {
     Card: 'Card',
     News: 'News',
     Deck: 'Deck',
+    DeckTags: 'DeckTags',
     Event: 'Event',
     RestrictedList: 'RestrictedList',
     Pack: 'Pack',
@@ -180,7 +181,13 @@ export const apiSlice = createApi({
                         pageSize: loadOptions.pageSize,
                         pageNumber: loadOptions.pageIndex,
                         sorting: loadOptions.sorting,
-                        filters: loadOptions.columnFilters,
+                        filters:
+                            loadOptions.tags?.length > 0
+                                ? [
+                                      ...loadOptions.columnFilters,
+                                      { id: 'tags', value: loadOptions.tags }
+                                  ]
+                                : loadOptions.columnFilters,
                         format: loadOptions.format,
                         variant: loadOptions.variant,
                         legality: loadOptions.legality,
@@ -234,7 +241,7 @@ export const apiSlice = createApi({
                 url: `/decks/${deckId}`,
                 method: 'DELETE'
             }),
-            invalidatesTags: [TagTypes.Deck]
+            invalidatesTags: [TagTypes.Deck, TagTypes.DeckTags]
         }),
         deleteDecks: builder.mutation({
             query: (deckIds) => ({
@@ -244,7 +251,7 @@ export const apiSlice = createApi({
                     deckIds: deckIds
                 }
             }),
-            invalidatesTags: [TagTypes.Deck]
+            invalidatesTags: [TagTypes.Deck, TagTypes.DeckTags]
         }),
         getDeck: builder.query({
             query: (loadOptions) => {
@@ -274,6 +281,33 @@ export const apiSlice = createApi({
                 method: 'POST'
             }),
             invalidatesTags: (result, error, arg) => [{ type: TagTypes.Deck, _id: arg._id }]
+        }),
+        getDeckTags: builder.query({
+            query: () => '/tags',
+            providesTags: [TagTypes.DeckTags]
+        }),
+        addDeckTag: builder.mutation({
+            query: ({ deckId, name }) => ({
+                url: `/decks/${deckId}/tags`,
+                method: 'POST',
+                body: { name }
+            }),
+            invalidatesTags: [TagTypes.DeckTags, TagTypes.Deck]
+        }),
+        removeDeckTag: builder.mutation({
+            query: ({ deckId, tagId }) => ({
+                url: `/decks/${deckId}/tags/${tagId}`,
+                method: 'DELETE'
+            }),
+            invalidatesTags: [TagTypes.DeckTags, TagTypes.Deck]
+        }),
+        setDeckTagColour: builder.mutation({
+            query: ({ tagId, colour }) => ({
+                url: `/tags/${tagId}`,
+                method: 'PUT',
+                body: { colour }
+            }),
+            invalidatesTags: [TagTypes.DeckTags, TagTypes.Deck]
         }),
         saveProfile: builder.mutation({
             query: ({ username, profile }) => ({
@@ -729,12 +763,12 @@ export const apiSlice = createApi({
                 method: 'POST',
                 body: { deckIds }
             }),
-            invalidatesTags: [TagTypes.ThronesDbDecks, TagTypes.Deck],
+            invalidatesTags: [TagTypes.ThronesDbDecks, TagTypes.Deck, TagTypes.DeckTags],
             onQueryStarted: refreshThronesDbStatusOnError
         }),
         syncThronesDbDecks: builder.mutation({
             query: () => ({ url: '/thronesdb/sync', method: 'POST' }),
-            invalidatesTags: [TagTypes.ThronesDbDecks, TagTypes.Deck],
+            invalidatesTags: [TagTypes.ThronesDbDecks, TagTypes.Deck, TagTypes.DeckTags],
             onQueryStarted: refreshThronesDbStatusOnError
         }),
         getMonthlyStats: builder.query({
@@ -782,6 +816,10 @@ export const {
     useGetDeckQuery,
     useSaveDeckMutation,
     useToggleDeckFavouriteMutation,
+    useGetDeckTagsQuery,
+    useAddDeckTagMutation,
+    useRemoveDeckTagMutation,
+    useSetDeckTagColourMutation,
     useSaveProfileMutation,
     useUpdateAvatarMutation,
     useUploadBackgroundMutation,

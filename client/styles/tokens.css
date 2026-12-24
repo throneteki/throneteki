@@ -33,6 +33,15 @@
         --role-supporter: #22c55e;
         --role-winner: #fef08a;
 
+        --tag-red: #ef4444;
+        --tag-orange: #f97316;
+        --tag-yellow: #facc15;
+        --tag-green: #22c55e;
+        --tag-teal: #14b8a6;
+        --tag-blue: #0ea5e9;
+        --tag-purple: #8b5cf6;
+        --tag-pink: #ec4899;
+
         /* The first player's ring and badge, and the badge's text (8.45:1) */
         --first-player: #e0a526;
         --first-player-fg: #17130a;
@@ -119,6 +128,15 @@
         --role-contributor: #1d4ed8;
         --role-supporter: #15803d;
         --role-winner: #9a6a00;
+
+        --tag-red: #b91c1c;
+        --tag-orange: #c2410c;
+        --tag-yellow: #a16207;
+        --tag-green: #15803d;
+        --tag-teal: #0f766e;
+        --tag-blue: #0369a1;
+        --tag-purple: #6d28d9;
+        --tag-pink: #be185d;
 
         /* Deep enough to stand out from parchment and carry light text (7.17:1) */
         --first-player: #6b4806;
