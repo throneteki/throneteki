@@ -16,6 +16,7 @@ import RemoveFromGameCost from './RemoveFromGameCost.js';
 import ReturnToHandCost from './ReturnToHandCost.js';
 import RevealCost from './RevealCost.js';
 import SacrificeCost from './SacrificeCost.js';
+import StandAndRemoveFromChallengeCost from './StandAndRemoveFromChallengeCost.js';
 import StandCost from './StandCost.js';
 import ShuffleCardIntoDeckCost from './ShuffleCardIntoDeckCost.js';
 
@@ -98,6 +99,10 @@ const CostBuilders = {
     stand: new CostBuilder(new StandCost(), {
         select: 'Select card to stand',
         selectMultiple: (number) => `Select ${number} cards to stand`
+    }),
+    standAndRemoveFromChallenge: new CostBuilder(new StandAndRemoveFromChallengeCost(), {
+        select: 'Select card to stand and remove from challenge',
+        selectMultiple: (number) => `Select ${number} cards to stand and remove from challenge`
     }),
     shuffleCardIntoDeck: new CostBuilder(new ShuffleCardIntoDeckCost(), {
         select: 'Select a card to shuffle back into the deck',

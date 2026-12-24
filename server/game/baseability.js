@@ -26,7 +26,8 @@ const CostVerbs = {
     returnToHand: 'returns {cards} to their hand',
     reveal: 'reveals {cards}',
     sacrifice: 'sacrifices {cards}',
-    stand: 'stands {cards}'
+    stand: 'stands {cards}',
+    standAndRemoveFromChallenge: 'stands and removes {cards} from the challenge'
 };
 
 /**

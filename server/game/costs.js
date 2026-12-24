@@ -168,9 +168,11 @@ const Costs = {
      */
     removeParentFromChallenge: () => CostBuilders.removeFromChallenge.parent(),
     /**
-     * Cost that will remove a card that matches the passed condition predicate function from the challenge.
+     * Cost that will stand a card that matches the passed condition predicate function and
+     * remove that same card from the challenge.
      */
-    removeFromChallenge: (condition) => CostBuilders.removeFromChallenge.select(condition),
+    standAndRemoveFromChallenge: (condition) =>
+        CostBuilders.standAndRemoveFromChallenge.select(condition),
     /**
      * Cost that will place the played event card in the player's discard pile.
      */
