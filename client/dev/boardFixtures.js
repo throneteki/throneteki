@@ -1023,34 +1023,95 @@ const replacePlot = (player, index = 0) => {
     );
 };
 
-const revealPlots = (state, tie) => {
-    const players = playing(state);
-    players.forEach((each, index) => {
-        each.phase = 'plot';
-        replacePlot(each, index);
+const interruptTime = 5000;
+const interruptPrompt = () =>
+    promptState({
+        isActivePrompt: true,
+        selectCard: true,
+        menuTitle: 'Any interrupts to initiative being compared?',
+        controls: [
+            {
+                type: 'response-delay',
+                duration: interruptTime,
+                abilityWord: 'interrupt',
+                promptId: 'p1'
+            }
+        ],
+        buttons: [
+            { text: 'Pass', arg: 'done', promptId: 'p1' },
+            { text: 'Wait', arg: 'wait', promptId: 'p1', pausesTimer: true },
+            { text: "Don't ask again this phase", arg: 'passAndPauseForPhase', promptId: 'p1' }
+        ]
     });
-    const values = players.map((each, index) => ({
+
+const ask = (state, asked) => {
+    for (const each of playing(state)) {
+        hideChoices(each);
+        Object.assign(
+            each,
+            each === asked ? interruptPrompt() : promptState({ selectCard: false })
+        );
+    }
+};
+
+const rivalOf = (state) => playing(state).find((each) => each.name !== fixtureUsername);
+
+const turnPlots = (state, tied = true) => {
+    delete state.initiativeTie;
+    playing(state).forEach((each, index) => {
+        each.phase = 'plot';
+        each.firstPlayer = false;
+        replacePlot(each, index);
+        each.stats = { ...each.stats, initiative: tied ? 4 : 2 + index };
+    });
+};
+
+const turnAndAskRival = (state) => {
+    turnPlots(state);
+    ask(state, rivalOf(state));
+};
+
+const initiativeValues = (state, tie) =>
+    playing(state).map((each, index) => ({
         name: each.name,
-        initiative: tie ? 4 : 2 + ((revealed + index) % 4),
+        initiative: each.stats.initiative,
         power: tie === 'power' ? 3 + index * 2 : 5
     }));
+
+const chooseWinner = (state, chooser) => {
+    ask(state, null);
+    Object.assign(
+        chooser,
+        promptState({
+            isActivePrompt: true,
+            menuTitle: 'Choose player to win initiative',
+            buttons: playing(state).map(({ name }) => ({ text: name, arg: name, promptId: 'tie' }))
+        })
+    );
+    state.initiativeTie = { chooser: chooser.name, values: initiativeValues(state) };
+};
+
+const compareInitiative = (state, tie = 'coin', chosen) => {
+    ask(state, null);
+    delete state.initiativeTie;
+    const values = initiativeValues(state, tie);
     const top = Math.max(...values.map((value) => value.initiative));
     const leaders = values.filter((value) => value.initiative === top);
-    if (!tie) {
-        leaders.splice(1).forEach((value) => value.initiative--);
-    }
     const lowest = Math.min(...leaders.map((value) => value.power));
     const lowestLeaders = leaders.filter((value) => value.power === lowest);
     state.initiative = {
         round: revealed,
-        winner: lowestLeaders[revealed % lowestLeaders.length].name,
+        winner: chosen?.winner ?? lowestLeaders[revealed % lowestLeaders.length].name,
+        chosenBy: chosen?.by,
         values,
         initiativeTied: leaders.length > 1,
         powerTied: lowestLeaders.length > 1
     };
-    players.forEach((each, index) => {
-        each.stats = { ...each.stats, initiative: values[index].initiative };
-    });
+};
+
+const revealPlots = (state, tie) => {
+    turnPlots(state, !!tie);
+    compareInitiative(state, tie);
 };
 
 const timeLimitMinutes = 55;
@@ -1323,11 +1384,85 @@ export const fixtureActions = {
         }
     },
     'Reveal plots': {
-        plots: { label: 'No tie', apply: (state) => revealPlots(state) },
-        plotsPower: { label: 'Power decides', apply: (state) => revealPlots(state, 'power') },
-        plotsCoin: { label: 'Coin decides', apply: (state) => revealPlots(state, 'coin') },
+        plots: { label: 'No wait: no tie', apply: (state) => revealPlots(state) },
+        plotsPower: {
+            label: 'No wait: lowest power',
+            apply: (state) => revealPlots(state, 'power')
+        },
+        plotsCoin: { label: 'No wait: coin toss', apply: (state) => revealPlots(state, 'coin') },
+        plotsWaiting: {
+            label: 'Wait: rival passes',
+            apply: turnAndAskRival,
+            then: [{ after: interruptTime, apply: (state) => compareInitiative(state) }]
+        },
+        plotsRaised: {
+            label: 'Wait: rival gets +3',
+            apply: turnAndAskRival,
+            then: [
+                {
+                    after: 4000,
+                    apply: (state) => {
+                        const rival = rivalOf(state);
+                        rival.stats = {
+                            ...rival.stats,
+                            initiative: rival.stats.initiative + 3
+                        };
+                    }
+                },
+                { after: 2000, apply: (state) => compareInitiative(state) }
+            ]
+        },
+        plotsAsked: {
+            label: 'Wait: you are asked',
+            apply: (state) => {
+                turnPlots(state);
+                ask(state, state.players[fixtureUsername]);
+            },
+            then: [
+                {
+                    after: interruptTime,
+                    answered: true,
+                    onWait: (state) => {
+                        const me = state.players[fixtureUsername];
+                        me.controls = me.controls.map((control) => ({ ...control, paused: true }));
+                        me.buttons = me.buttons.filter((button) => button.arg !== 'wait');
+                    },
+                    apply: (state) => ask(state, rivalOf(state))
+                },
+                { after: 4000, apply: (state) => compareInitiative(state) }
+            ]
+        },
+        plotsRivalChooses: {
+            label: 'Tie: rival chooses',
+            apply: turnAndAskRival,
+            then: [
+                { after: 3500, apply: (state) => chooseWinner(state, rivalOf(state)) },
+                {
+                    after: 5000,
+                    apply: (state) =>
+                        compareInitiative(state, 'coin', {
+                            by: rivalOf(state).name,
+                            winner: fixtureUsername
+                        })
+                }
+            ]
+        },
+        plotsYouChoose: {
+            label: 'Tie: you choose',
+            apply: (state) => {
+                turnPlots(state);
+                chooseWinner(state, state.players[fixtureUsername]);
+            },
+            then: [
+                {
+                    answered: true,
+                    apply: (state, winner) =>
+                        compareInitiative(state, 'coin', { by: fixtureUsername, winner })
+                }
+            ]
+        },
         scheme: {
-            label: 'Only yours',
+            label: 'Only your plot',
             apply: (state) => replacePlot(state.players[fixtureUsername])
         }
     },

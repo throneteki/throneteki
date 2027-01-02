@@ -2,6 +2,7 @@ import sample from 'lodash.sample';
 import BaseStep from './basestep.js';
 import FirstPlayerPrompt from './plot/firstplayerprompt.js';
 import ChoosePlayerPrompt from './ChoosePlayerPrompt.js';
+import SimpleStep from './simplestep.js';
 import Event from '../event.js';
 import RevealPlot from '../GameActions/RevealPlot.js';
 
@@ -112,12 +113,17 @@ class RevealPlots extends BaseStep {
         result.initiativeTied = result.potentialWinners.length > 1;
 
         if (result.initiativeTied) {
+            this.game.initiativeTie = { chooser: undefined, values: result.values };
             this.game.chooseTieWinnerController('initiative', (choosingPlayer) => {
                 if (!choosingPlayer) {
                     this.determineTieWinner(result);
                     return;
                 }
 
+                this.game.initiativeTie = {
+                    chooser: choosingPlayer.name,
+                    values: result.values
+                };
                 let prompt = new ChoosePlayerPrompt(this.game, choosingPlayer, {
                     condition: (player) =>
                         result.potentialWinners.map((pw) => pw.player).includes(player),
@@ -139,6 +145,14 @@ class RevealPlots extends BaseStep {
 
                 this.game.queueStep(prompt);
             });
+            // Still tied only if the player choosing left before they chose
+            this.game.queueStep(
+                new SimpleStep(this.game, () => {
+                    if (this.game.initiativeTie) {
+                        this.determineInitiative();
+                    }
+                })
+            );
         } else {
             this.determineWinner(result);
         }
@@ -153,6 +167,7 @@ class RevealPlots extends BaseStep {
     }
 
     determineWinner(result) {
+        this.game.initiativeTie = undefined;
         result.powerTied = result.potentialWinners.length > 1;
 
         if (!result.player && result.potentialWinners.length > 0) {

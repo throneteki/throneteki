@@ -12,6 +12,7 @@ import game, {
     gameReconnecting,
     gameRetryScheduled,
     reconnectGameNow,
+    sendButtonClickedMessage,
     sendCardClickedMessage
 } from '../redux/reducers/game.js';
 import navigation from '../redux/reducers/navigation.js';
@@ -42,6 +43,7 @@ import {
 let devLag = 0;
 let devTruth;
 let devRetry;
+let devAnswer;
 const loseConnection = (dispatch) => {
     clearTimeout(devRetry);
     dispatch(gameConnectionLost('transport close'));
@@ -98,6 +100,9 @@ const lagMiddleware = (store) => (next) => (action) => {
                     devTruth = applyPredictions(devTruth, [prediction], user?.username, true);
                 }
                 store.dispatch(receiveGameState(devTruth, user?.username));
+            }
+            if (sendButtonClickedMessage.match(action)) {
+                devAnswer?.(action.payload.arg);
             }
         }, devLag);
     }
@@ -215,7 +220,10 @@ const ControlsPanel = ({ children }) => {
     const [open, setOpen] = useState(readOpen);
     const { panelRef, handleRef, keepInView } = useDragMove({
         storageKey: 'mock-controls-position',
-        getDefaultPosition: (panel) => ({ x: 4, y: window.innerHeight - panel.offsetHeight - 4 })
+        getDefaultPosition: (panel) => ({
+            x: window.innerWidth - panel.offsetWidth - 4,
+            y: 88
+        })
     });
 
     useEffect(() => {
@@ -414,7 +422,39 @@ const MockBoard = () => {
         setQuery({ lag: lag === '0' ? undefined : lag });
     }, [lag]);
 
+    const nextStep = useRef(null);
+    const stopSteps = () => {
+        clearTimeout(nextStep.current);
+        devAnswer = null;
+    };
+    useEffect(() => stopSteps, []);
+    const playSteps = ([step, ...rest] = []) => {
+        stopSteps();
+        if (!step) {
+            return;
+        }
+        const go = (arg) => {
+            clearTimeout(nextStep.current);
+            update({ apply: (state) => step.apply(state, arg) });
+            playSteps(rest);
+        };
+        if (step.after !== undefined) {
+            nextStep.current = setTimeout(go, step.after);
+        }
+        devAnswer =
+            step.answered &&
+            ((arg) => {
+                if (arg === 'wait') {
+                    clearTimeout(nextStep.current);
+                    update({ apply: step.onWait });
+                } else {
+                    go(arg);
+                }
+            });
+    };
+
     const open = (next, spectate) => {
+        stopSteps();
         forgetOverlays();
         predictions.reset();
         state.current = next;
@@ -428,7 +468,7 @@ const MockBoard = () => {
         setQuery(next);
         open(buildFixture(next), next.spectate);
     };
-    const act = ({ apply, reopen }) => {
+    const update = ({ apply, reopen }) => {
         // Like the game's own updates, cards that do not change keep their objects
         const next = createNextState(state.current, (draft) => {
             apply(draft);
@@ -440,6 +480,10 @@ const MockBoard = () => {
         }
         state.current = next;
         store.dispatch(receiveGameState(next, viewerOf(options.spectate)));
+    };
+    const act = (action) => {
+        update(action);
+        playSteps(action.then);
     };
     const actRef = useRef(act);
     actRef.current = act;

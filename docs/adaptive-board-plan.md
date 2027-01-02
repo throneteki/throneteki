@@ -1221,13 +1221,21 @@ From the review on 2026-11-20 (second batch):
 - [x] **R291 Who won initiative, in the plot overlay**: once the plots have turned, everyone's total initiative pops in
       under their name at once (the total the game compared, not the plot's printed value). With no
       tie the winner's turns green and the rest fade. On a tie each step lights all its values at once, kept as quick as
-      it can be: the tied totals are ringed gold with "Tied · lowest power wins" (or who chooses, where a card says), then
+      it can be: the tied totals are ringed gold with "Initiative Tied · lowest power wins", then
       the tied players' power shows. Where power ties too the lowest are ringed gold, the tie line is struck through in
-      red with "Still tied · winner chosen at random" under it, and a coin is tossed: it spins showing "?", slams down and
+      red with "Power Tied · winner chosen at random" under it, and a coin is tossed: it spins showing "?", slams down and
       shows only the winner's avatar, so a melee tie of any size shows one face. Then the winner's values and rings turn
       green, the rest fade, and a line names the winner. From the plots turning: about 0.7s with no tie, 1.3s for a power
-      tie, 2.5s for a coin. The server sends the result (`initiative` in the game state); where a card has a player
-      choose the winner, the overlay opens before they have chosen and shows the result as soon as it arrives.
+      tie, 2.5s for a coin. The server sends the result (`initiative` in the game state). Where a
+      card has a player choose the winner (The Moon Door), power is never compared: the tie line is struck through, "X is
+      choosing who wins initiative…" shows under it (`initiativeTie` in the game state), then who chose and who won. The
+      player choosing has the overlay close so they can answer, and it comes back with the winner.
+      The result can also come seconds after the plots, while the server waits for interrupts to the reveal. If the plots'
+      overlay has closed by then, it comes back with the plots already face up and shows the result there.
+      While it waits, the plots' overlay stays open with everyone's current initiative pulsing gold over "Waiting for
+      interrupts…", and a number that changes ticks over in place. A player who is asked for an interrupt (really or as a
+      bluff, which look the same) has the overlay close shortly after the plots turn, so they can reach their hand, and
+      the initiative on the stats bars pulses meanwhile. Once they have answered, the overlay comes back.
 - [x] **R293 The board is still and closed off while an overlay shows**: it plays none of its own moves (`setFlipPaused`
       in flip.js), so a plot the overlay reveals is not also turned over on the board, even where the reveal reaches the
       board in more than one update; with overlays off the board shows the reveal itself. Every overlay's backdrop takes

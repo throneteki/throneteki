@@ -284,7 +284,10 @@ Text without a trigger has its own constructs:
 - Round 1 still chooses a first player: the plot phase clears the setup choice.
 - The game state carries the latest initiative comparison as `initiative` (`RevealPlots.determineWinner`): its round,
   the winner, each player's total initiative and power as compared, whether initiative and power tied, and who chose
-  when a card let a player choose. The board's plot overlay shows it.
+  when a card let a player choose. While a player is choosing who wins a tie (The Moon Door), `initiativeTie` carries
+  the tied comparison's values and who is choosing, or no chooser while the first player picks between two such players.
+  If the chooser leaves first, initiative is compared again among the players still in the game.
+  The board's plot overlay shows both.
 - Plot selection follows advance-information dependencies (the Bloodraven FAQ). Independent players
   choose together, a player who can see another's plot waits for it, the first player breaks
   cycles, and confirmed choices can't change.

@@ -16,6 +16,14 @@ import { remSize } from '../../../cardScale';
 import { nameOf } from './followTarget';
 import { Heading, OverlayBackdrop, OverlayButton, zoom } from './OverlayParts';
 import { Constants } from '../../../constants';
+import {
+    initiativeAwaited,
+    initiativePlan,
+    initiativeStart,
+    plotsAgain,
+    plotsTurned,
+    tieSettles
+} from './initiativeReveal';
 import TypingNote from '../TypingNote';
 
 const replayListeners = new Set();
@@ -131,6 +139,7 @@ const useOverlays = ({
     gameOver,
     roundsEnded,
     initiativeRound,
+    asked,
     enabled
 }) => {
     const [queue, setQueue] = useState([]);
@@ -177,6 +186,9 @@ const useOverlays = ({
         .map(nameOf)
         .join('|');
     const last = useRef(null);
+    const [turned, setTurned] = useState(null);
+    const awaited =
+        !gameOver && initiativeAwaited({ phase, turned, round: initiativeRound, players: live });
     const before = last.current;
     const revealed =
         enabled &&
@@ -210,8 +222,9 @@ const useOverlays = ({
             add({ key: 'start', major: 'start' });
         }
         const before = last.current;
-        last.current = { plots, plotOf, titles, eliminated, roundsEnded, initiativeRound };
+        last.current = { plots, plotOf, titles, eliminated, roundsEnded, initiativeRound, asked };
         if (revealed) {
+            setTurned(plotsTurned({ round: before?.initiativeRound, players: live }));
             add({
                 key: revealKey,
                 minor: 'plots',
@@ -236,6 +249,18 @@ const useOverlays = ({
                 }
             }
         }
+        const again = plotsAgain({
+            phase,
+            before,
+            round: initiativeRound,
+            revealing: !!revealed,
+            awaited,
+            asked,
+            queue
+        });
+        if (again && !gameOver) {
+            add({ ...again, cards: live.map((player) => player.activePlot?.uuid).filter(Boolean) });
+        }
         if (before && !gameOver && roundsEnded > before.roundsEnded) {
             add({ key: `round:${roundsEnded}`, minor: 'round', round: roundsEnded });
         }
@@ -256,10 +281,16 @@ const useOverlays = ({
         gameOver,
         revealed,
         revealKey,
+        awaited,
+        asked,
+        queue,
         add
     ]);
 
     const current = queue[0];
+    const onClosing = useCallback(() => {
+        setQueue(([shown, ...rest]) => (shown ? [{ ...shown, closing: true }, ...rest] : rest));
+    }, []);
     const done = useCallback(() => {
         setQueue(([shown, ...rest]) => {
             if (shown) {
@@ -268,8 +299,11 @@ const useOverlays = ({
             return rest;
         });
     }, [gameId]);
-    const waiting = [...claiming, ...queue.slice(1).flatMap((overlay) => overlay.cards ?? [])];
-    return { current, done, waiting };
+    const waiting = [
+        ...claiming,
+        ...queue.slice(1).flatMap((overlay) => (overlay.again ? [] : (overlay.cards ?? [])))
+    ];
+    return { current, onClosing, done, waiting, awaited };
 };
 
 const HideCards = ({ uuids }) =>
@@ -517,6 +551,9 @@ const Name = ({ player, size = 1.1, you = false, avatar = true, className, style
 const ContinueButton = ({ seconds, delay = 0, onContinue }) => {
     const wait = still() ? 0 : delay;
     useEffect(() => {
+        if (!seconds) {
+            return;
+        }
         const timer = setTimeout(onContinue, wait + seconds * 1000);
         return () => clearTimeout(timer);
     }, [seconds, wait, onContinue]);
@@ -526,11 +563,13 @@ const ContinueButton = ({ seconds, delay = 0, onContinue }) => {
             onClick={onContinue}
             className='hud-zoom pointer-events-auto relative min-w-36 overflow-hidden rounded-md border border-gold bg-panel/90 px-6 py-1.5 text-sm font-semibold text-ink hover:bg-panel/90'
         >
-            <span
-                aria-hidden
-                className='absolute inset-0 origin-left bg-gold/35'
-                style={{ animation: `overlay-timer ${seconds}s linear ${wait}ms both` }}
-            />
+            {!!seconds && (
+                <span
+                    aria-hidden
+                    className='absolute inset-0 origin-left bg-gold/35'
+                    style={{ animation: `overlay-timer ${seconds}s linear ${wait}ms both` }}
+                />
+            )}
             <span className='relative'>Continue</span>
         </button>
     );
@@ -614,7 +653,7 @@ const contentHeight = (root) => {
 const minCardScale = 0.35;
 const fairCardScale = 0.6;
 const minInterfaceShare = 0.6;
-const useCardScale = (rootRef, across, tall) => {
+const useCardScale = (rootRef, across, tall, content) => {
     const [scale, setScale] = useState(1);
     const [share, setShare] = useState(1);
     // Each measure is checked for fit, even where the first guess comes out as it was
@@ -669,7 +708,7 @@ const useCardScale = (rootRef, across, tall) => {
         } else if (scale > minCardScale) {
             setScale(Math.max(minCardScale, Math.floor(scale * step * 20) / 20));
         }
-    }, [rootRef, scale, share, measured]);
+    }, [rootRef, scale, share, measured, content]);
     return scale;
 };
 
@@ -1405,65 +1444,26 @@ const FaceUp = ({ code, art, orientation, delay }) => (
     </div>
 );
 
-const initiativePlan = (result, from) => {
-    const top = Math.max(...result.values.map((value) => value.initiative));
-    const tied = result.initiativeTied
-        ? result.values.filter((value) => value.initiative === top).map((value) => value.name)
-        : [];
-    const pillsAt = from;
-    if (tied.length === 0) {
-        const decideAt = pillsAt + 400;
-        return { tied, powerTied: [], pillsAt, decideAt, doneAt: decideAt + 350 };
-    }
-    const tiedAt = pillsAt + 350;
-    const powerAt = tiedAt + 300;
-    const tiedValues = result.values.filter((value) => tied.includes(value.name));
-    const lowest = Math.min(...tiedValues.map((value) => value.power));
-    const powerTied =
-        result.powerTied && !result.chosenBy
-            ? tiedValues.filter((value) => value.power === lowest).map((value) => value.name)
-            : [];
-    const powerTiedAt = powerAt + 250;
-    const strikeAt = powerTied.length > 0 ? powerTiedAt + 200 : undefined;
-    const coinAt = strikeAt !== undefined ? strikeAt + 200 : undefined;
-    const decideAt =
-        coinAt !== undefined
-            ? coinAt + coinTime + 50
-            : result.chosenBy
-              ? tiedAt + 300
-              : powerAt + 300;
-    return {
-        tied,
-        powerTied,
-        pillsAt,
-        tiedAt,
-        powerAt,
-        powerTiedAt,
-        strikeAt,
-        coinAt,
-        decideAt,
-        doneAt: decideAt + 350
-    };
-};
-
 // A stat pill: ringed gold as tied from markAt, green or faded from winAt. The rings and colours sit on inner spans,
 // as the pop-in animation holds the outer one.
-const InitiativeStat = ({ stat, value, delay, markAt, winAt, win }) => (
-    <span className='overlay-pop inline-flex' style={after(delay)}>
+const InitiativeStat = ({ stat, value, delay, markAt, winAt, win, pending }) => (
+    <span data-settle='' className='overlay-pop inline-flex' style={after(delay)}>
         <span
             className={classNames(
-                'inline-flex rounded-full',
+                'relative inline-flex rounded-full',
+                pending && 'initiative-pending',
                 markAt !== undefined && [
                     'overlay-tie',
-                    win ? 'overlay-tie-won' : 'overlay-tie-lost'
+                    winAt !== undefined && (win ? 'overlay-tie-won' : 'overlay-tie-lost')
                 ]
             )}
-            style={{ '--tie-delay': `${markAt ?? 0}ms`, '--win-delay': `${winAt}ms` }}
+            style={{ '--tie-delay': `${markAt ?? 0}ms`, '--win-delay': `${winAt ?? 0}ms` }}
         >
             <span
                 className={classNames(
-                    'inline-flex items-center rounded-full border border-white/25 bg-panel/90 font-bold tabular-nums text-ink',
-                    win ? 'overlay-win' : 'overlay-lose'
+                    'inline-flex items-center rounded-full border bg-panel/90 font-bold tabular-nums text-ink',
+                    pending ? 'border-gold/50' : 'border-white/25',
+                    winAt !== undefined && (win ? 'overlay-win' : 'overlay-lose')
                 )}
                 style={{
                     gap: ui(0.25),
@@ -1477,13 +1477,14 @@ const InitiativeStat = ({ stat, value, delay, markAt, winAt, win }) => (
                     alt=''
                     style={{ width: ui(1.25), height: ui(1.25) }}
                 />
-                {value}
+                <span key={value} className='initiative-tick'>
+                    {value}
+                </span>
             </span>
         </span>
     </span>
 );
 
-const coinTime = 800;
 const coinFace =
     'absolute inset-0 flex items-center justify-center overflow-hidden rounded-full border-[3px] border-gold bg-[radial-gradient(circle_at_35%_30%,#fde68a,#d97706_60%,#92400e)] font-display font-semibold text-gold shadow-[0_6px_16px_rgba(0,0,0,0.6)] backface-hidden';
 const Coin = ({ winner, delay }) => (
@@ -1517,17 +1518,18 @@ const Coin = ({ winner, delay }) => (
     </div>
 );
 
-const InitiativeStats = ({ value, plan, win, showPower }) => {
-    const tied = plan.tied.includes(value.name);
+const InitiativeStats = ({ value, shownAt, plan, win, showPower }) => {
+    const tied = plan?.tied.includes(value.name);
     return (
         <div className='flex items-center' style={{ gap: ui(0.375) }}>
             <InitiativeStat
                 stat='initiative'
                 value={value.initiative}
-                delay={plan.pillsAt}
+                delay={shownAt}
                 markAt={tied ? plan.tiedAt : undefined}
-                winAt={plan.decideAt}
+                winAt={plan?.decideAt}
                 win={win}
+                pending={!plan}
             />
             {tied && showPower && (
                 <InitiativeStat
@@ -1548,7 +1550,12 @@ const verdictLine =
 const InitiativeVerdict = ({ result, plan, me }) => {
     const nameFor = (name) => (me && name === nameOf(me) ? 'You' : name);
     const winner = nameFor(result.winner);
-    const chooser = result.chosenBy && nameFor(result.chosenBy);
+    const chooser = nameFor(result.choosing ? result.chooser : result.chosenBy);
+    const choice = !result.choosing
+        ? `${chooser} chose the winner`
+        : chooser
+          ? `${chooser} ${chooser === 'You' ? 'are' : 'is'} choosing who wins initiative…`
+          : 'Choosing who decides the tie…';
     return (
         <div className='hud-zoom flex max-w-full flex-col items-center gap-1.5'>
             {plan.tied.length > 0 && (
@@ -1559,31 +1566,102 @@ const InitiativeVerdict = ({ result, plan, me }) => {
                         })}
                         style={{ '--strike-delay': `${plan.strikeAt ?? 0}ms` }}
                     >
-                        {chooser
-                            ? `Tied · ${chooser} ${chooser === 'You' ? 'choose' : 'chooses'}`
-                            : 'Tied · lowest power wins'}
+                        Initiative Tied · lowest power wins
                     </span>
                 </div>
             )}
-            {plan.strikeAt !== undefined && (
+            {plan.choiceAt !== undefined && (
+                <div
+                    key={result.choosing ? 'choosing' : 'chosen'}
+                    className={verdictLine}
+                    style={after(plan.choiceAt)}
+                >
+                    {choice}
+                </div>
+            )}
+            {plan.powerTied.length > 0 && (
                 <div className={verdictLine} style={after(plan.strikeAt)}>
-                    Still tied · winner chosen at random
+                    Power Tied · winner chosen at random
                 </div>
             )}
             {plan.coinAt !== undefined && <Coin winner={result.winner} delay={plan.coinAt} />}
-            <div
-                className='overlay-after max-w-full text-center font-display text-lg font-semibold text-gold [text-shadow:0_1px_6px_#000]'
-                style={after(plan.decideAt)}
-            >
-                {`${winner} ${winner === 'You' ? 'win' : 'wins'} initiative`}
-            </div>
+            {plan.decideAt !== undefined && (
+                <div
+                    className='overlay-after max-w-full text-center font-display text-lg font-semibold text-gold [text-shadow:0_1px_6px_#000]'
+                    style={after(plan.decideAt)}
+                >
+                    {`${winner} ${winner === 'You' ? 'win' : 'wins'} initiative`}
+                </div>
+            )}
         </div>
     );
 };
 
-const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, onLanded }) => {
+const placesIn = (root) =>
+    new Map([
+        ...[...root.children].map((block) => [block, { x: 0, y: block.offsetTop }]),
+        ...[...root.querySelectorAll('[data-settle]')].map((element) => [
+            element,
+            { x: element.offsetLeft, y: 0 }
+        ])
+    ]);
+const useSettle = (rootRef, content) => {
+    const last = useRef({ content, places: new Map() });
+    useLayoutEffect(() => {
+        const root = rootRef.current;
+        if (!root) {
+            return;
+        }
+        const { content: shown, places: from } = last.current;
+        last.current = { content, places: placesIn(root) };
+        if (shown === content || still()) {
+            return;
+        }
+        // After useCardScale's own passes, which would otherwise measure the blocks part way through the slide
+        queueMicrotask(() => {
+            for (const [element, { x, y }] of placesIn(root)) {
+                const was = from.get(element);
+                if (was && (was.x !== x || was.y !== y)) {
+                    element.animate(
+                        [{ translate: `${was.x - x}px ${was.y - y}px` }, { translate: '0 0' }],
+                        { duration: 350, easing: 'cubic-bezier(.3,.8,.3,1)' }
+                    );
+                }
+            }
+        });
+    });
+};
+
+const askedLook = 500;
+const tieLook = 900;
+
+const Minor = ({
+    overlay,
+    initiative,
+    initiativeTie,
+    awaited,
+    asked,
+    players,
+    me,
+    portrait,
+    seconds,
+    released,
+    onClosing,
+    onLanded
+}) => {
     const rootRef = useRef(null);
-    const [leaving, setLeaving] = useState(false);
+    const [leaving, setLeaving] = useState(null);
+    const [openedAt] = useState(() => performance.now());
+    const [initiativeFrom, setInitiativeFrom] = useState(null);
+    const [tieShown, setTieShown] = useState(null);
+    // What it showed as it began to leave stays until it has gone, even if the result comes meanwhile
+    const waiting =
+        overlay.minor === 'plots' &&
+        initiativeFrom === null &&
+        (leaving ? leaving.waiting : awaited);
+    const tie = waiting ? (leaving ? leaving.tie : initiativeTie) : null;
+    const content =
+        initiativeFrom !== null ? 'result' : tie ? 'choosing' : waiting ? 'waiting' : 'opening';
     const live = players.filter((player) => !player.eliminated);
     const out =
         overlay.minor === 'out' ? players.find((player) => nameOf(player) === overlay.name) : null;
@@ -1599,28 +1677,74 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
             : [columnsOf(rankedRows) * 7.5, 5 + rankedRows.length * 13],
         out: [out ? groupWidth(out) + 4 : 10, 16]
     }[overlay.minor];
-    const scale = useCardScale(rootRef, across, tall);
+    const scale = useCardScale(rootRef, across, tall, content);
+    useSettle(rootRef, content);
     useToss(rootRef);
     const land = useFlights(rootRef);
     const finish = useCallback(() => {
         if (leaving) {
             return;
         }
-        setLeaving(true);
+        setLeaving({ waiting, tie });
+        onClosing();
         land().then(onLanded, onLanded);
-    }, [leaving, land, onLanded]);
+    }, [leaving, waiting, tie, land, onClosing, onLanded]);
 
     const outToss = 100;
     const flipOf = (index) => flyTime + 80 + index * 130;
+    const namedAt = (index) => (overlay.again ? flyTime / 2 : flipOf(index) + flipTime / 2);
     const titleLanded = (index) => flyTime + 60 + index * 90;
-    const fresh =
-        overlay.minor === 'plots' && initiative && initiative.round !== overlay.initiativeBefore
-            ? initiative
-            : null;
-    const plan = fresh && initiativePlan(fresh, flipOf(live.length - 1) + flipTime);
-    const valueOf = (player) => fresh?.values.find((value) => value.name === nameOf(player));
+    const turnedAt = overlay.again ? flyTime : flipOf(live.length - 1) + flipTime;
+    const arrived =
+        overlay.minor === 'plots' && initiative && initiative.round !== overlay.initiativeBefore;
+    if (arrived && initiativeFrom === null && !leaving) {
+        setInitiativeFrom(initiativeStart({ turnedAt, openedAt, now: performance.now() }));
+    }
+    if (tie && !tieShown && !leaving) {
+        const now = performance.now();
+        setTieShown({ at: now, from: initiativeStart({ turnedAt, openedAt, now }) });
+    }
+    const fresh = initiativeFrom !== null ? initiative : null;
+    const comparison =
+        fresh ?? (tie && tieShown ? { ...tie, initiativeTied: true, choosing: true } : null);
+    const choseIt = !!me && overlay.again && fresh?.chosenBy === nameOf(me);
+    const tieFrom = tieShown?.from ?? (choseIt ? initiativeFrom - tieSettles : null);
+    const plan =
+        comparison && initiativePlan(comparison, initiativeFrom ?? tieFrom, fresh && tieFrom);
+    const closeAt =
+        plan?.choiceAt !== undefined && tieShown
+            ? tieShown.at + plan.choiceAt + tieLook
+            : openedAt + turnedAt + askedLook;
+    useEffect(() => {
+        if (!waiting || !asked) {
+            return;
+        }
+        const timer = setTimeout(finish, Math.max(0, closeAt - performance.now()));
+        return () => clearTimeout(timer);
+    }, [waiting, asked, finish, closeAt]);
+    const statsOf = (player) => {
+        const value =
+            comparison?.values.find((each) => each.name === nameOf(player)) ??
+            (waiting && { name: nameOf(player), initiative: player.stats?.initiative ?? 0 });
+        return (
+            value && (
+                <InitiativeStats
+                    value={value}
+                    shownAt={turnedAt}
+                    plan={plan}
+                    win={fresh?.winner === value.name}
+                    showPower={plan?.choiceAt === undefined}
+                />
+            )
+        );
+    };
+    const heading = {
+        plots: 'Plots revealed',
+        titles: 'Titles chosen',
+        round: `End of round ${overlay.round}`
+    }[overlay.minor];
     const intro = {
-        plots: plan ? plan.doneAt : flipOf(live.length - 1) + flipTime,
+        plots: plan ? plan.doneAt : turnedAt,
         titles: titleLanded(live.length - 1) + 400,
         round: standingShown(ranked.length - 1),
         out: 1500
@@ -1629,6 +1753,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
     const onBoard = (card, area) => () =>
         (card?.uuid && document.querySelector(`[data-flip="${CSS.escape(card.uuid)}"]`)) || area();
     const plotZone = (player) => () => boardOf(player)?.querySelector('[data-flip-layers]');
+    const plotOnBoard = (player) => onBoard(player.activePlot, plotZone(player));
     const plotDeckOf = (player) => () =>
         boardOf(player)?.querySelector('[data-flip-source="plot deck"]') ?? plotZone(player)();
     const titleSlot = (player) => () =>
@@ -1641,7 +1766,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
             className={classNames(
                 'relative isolate flex h-full w-full flex-col items-center justify-center gap-5 p-4',
                 {
-                    'overlay-leaving': leaving,
+                    'overlay-leaving': !!leaving,
                     '**:data-fly:invisible': released
                 }
             )}
@@ -1654,15 +1779,7 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                     className='overlay-flash opacity-0 pointer-events-none absolute inset-0 bg-[radial-gradient(circle,rgba(229,122,114,0.4),transparent_60%)]'
                 />
             )}
-            {overlay.minor !== 'out' && (
-                <Heading className='overlay-text text-xl'>
-                    {overlay.minor === 'plots'
-                        ? 'Plots revealed'
-                        : overlay.minor === 'titles'
-                          ? 'Titles chosen'
-                          : `End of round ${overlay.round}`}
-                </Heading>
-            )}
+            {heading && <Heading className='overlay-text text-xl'>{heading}</Heading>}
             {overlay.minor === 'plots' && (
                 <Rows
                     rows={seats}
@@ -1670,37 +1787,46 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                     render={(player, index) => (
                         <div className='flex min-w-0 max-w-full flex-col items-center gap-3'>
                             <Flier
-                                from={plotDeckOf(player)}
-                                to={onBoard(player.activePlot, plotZone(player))}
+                                from={overlay.again ? plotOnBoard(player) : plotDeckOf(player)}
+                                to={plotOnBoard(player)}
                                 tilt={tiltOf(`${nameOf(player)}:${player.activePlot?.code}`, 0, 2)}
                             >
-                                <FaceUp
-                                    code={player.activePlot?.code}
-                                    art={player.activePlot?.art}
-                                    orientation='horizontal'
-                                    delay={flipOf(index)}
-                                />
+                                {overlay.again ? (
+                                    <CardImage
+                                        code={player.activePlot?.code}
+                                        art={player.activePlot?.art}
+                                        orientation='horizontal'
+                                        className={cardShadow}
+                                    />
+                                ) : (
+                                    <FaceUp
+                                        code={player.activePlot?.code}
+                                        art={player.activePlot?.art}
+                                        orientation='horizontal'
+                                        delay={flipOf(index)}
+                                    />
+                                )}
                             </Flier>
                             <Name
                                 player={player}
                                 size={1}
                                 you={player === me}
                                 className='overlay-after'
-                                style={after(flipOf(index) + flipTime / 2)}
+                                style={after(namedAt(index))}
                             />
-                            {plan && valueOf(player) && (
-                                <InitiativeStats
-                                    value={valueOf(player)}
-                                    plan={plan}
-                                    win={fresh.winner === nameOf(player)}
-                                    showPower={!fresh.chosenBy}
-                                />
-                            )}
+                            {statsOf(player)}
                         </div>
                     )}
                 />
             )}
-            {plan && <InitiativeVerdict result={fresh} plan={plan} me={me} />}
+            {waiting && !plan && (
+                <div className='hud-zoom max-w-full'>
+                    <div className={verdictLine} style={after(turnedAt + 200)}>
+                        Waiting for interrupts…
+                    </div>
+                </div>
+            )}
+            {plan && <InitiativeVerdict result={comparison} plan={plan} me={me} />}
             {overlay.minor === 'titles' && (
                 <Rows
                     rows={seats}
@@ -1784,7 +1910,12 @@ const Minor = ({ overlay, initiative, players, me, portrait, seconds, released, 
                 </div>
             )}
             <div className='overlay-text'>
-                <ContinueButton seconds={seconds} delay={intro} onContinue={finish} />
+                <ContinueButton
+                    key={content}
+                    seconds={waiting ? undefined : seconds}
+                    delay={intro}
+                    onContinue={finish}
+                />
             </div>
         </div>
     );
@@ -1799,6 +1930,9 @@ const OverlayView = ({
     onButtonClick,
     portrait,
     seconds,
+    awaited,
+    asked,
+    onClosing,
     onDone
 }) => {
     const [released, setReleased] = useState(false);
@@ -1846,11 +1980,15 @@ const OverlayView = ({
                             <Minor
                                 overlay={overlay}
                                 initiative={game?.initiative}
+                                initiativeTie={game?.initiativeTie}
+                                awaited={awaited}
+                                asked={asked}
                                 players={players}
                                 me={me}
                                 portrait={portrait}
                                 seconds={seconds}
                                 released={released}
+                                onClosing={onClosing}
                                 onLanded={close}
                             />
                         )}
@@ -1874,7 +2012,9 @@ const BoardOverlays = ({ thisPlayer, otherPlayers, isPlaying, buttons, onButtonC
             (messages ?? []).filter((entry) => entry?.message?.alert?.type === 'endofround').length,
         [messages]
     );
-    const { current, done, waiting } = useOverlays({
+    const me = isPlaying ? thisPlayer : null;
+    const asked = !!me?.isActivePrompt;
+    const { current, onClosing, done, waiting, awaited } = useOverlays({
         gameId: currentGame?.id,
         players,
         phase: thisPlayer?.phase,
@@ -1882,15 +2022,20 @@ const BoardOverlays = ({ thisPlayer, otherPlayers, isPlaying, buttons, onButtonC
         gameOver: !!currentGame?.gameOver,
         roundsEnded,
         initiativeRound: currentGame?.initiative?.round,
+        asked,
         enabled: overlays.enabled
     });
-    const me = isPlaying ? thisPlayer : null;
     const portrait = mode === 'narrow';
     const showing = overlays.enabled && !!current;
     useLayoutEffect(() => {
         setFlipPaused(showing);
         return () => setFlipPaused(false);
     }, [showing]);
+    const pulsing = awaited && !showing;
+    useLayoutEffect(() => {
+        document.documentElement.toggleAttribute('data-initiative-awaited', pulsing);
+        return () => document.documentElement.removeAttribute('data-initiative-awaited');
+    }, [pulsing]);
 
     if (!overlays.enabled) {
         return null;
@@ -1913,6 +2058,9 @@ const BoardOverlays = ({ thisPlayer, otherPlayers, isPlaying, buttons, onButtonC
                             onButtonClick={onButtonClick}
                             portrait={portrait}
                             seconds={overlays.seconds}
+                            awaited={awaited}
+                            asked={asked}
+                            onClosing={onClosing}
                             onDone={done}
                         />
                     </div>,
