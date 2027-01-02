@@ -148,6 +148,7 @@
 }
 
 .overlay-tie {
+    --tie-end: none;
     animation:
         overlay-tie 350ms ease-out var(--tie-delay, 0ms) both,
         var(--tie-end) 400ms ease-out var(--win-delay, 0ms) both;
@@ -609,6 +610,52 @@
     .overlay-crown,
     .overlay-glory,
     .overlay-dimmed {
+        animation: none;
+    }
+}
+
+.initiative-pending::after,
+[data-initiative-awaited] .initiative-stat::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 999px;
+    pointer-events: none;
+    box-shadow:
+        0 0 0 2px var(--gold),
+        0 0 10px var(--gold);
+    animation: initiative-pulse 900ms ease-in-out infinite alternate;
+}
+[data-initiative-awaited] .initiative-stat::after {
+    inset: 3px 1px;
+}
+@keyframes initiative-pulse {
+    from {
+        opacity: 0.1;
+    }
+    to {
+        opacity: 0.85;
+    }
+}
+.initiative-tick {
+    display: inline-block;
+    animation: initiative-tick 450ms ease-out;
+}
+@keyframes initiative-tick {
+    from {
+        color: var(--gold);
+        scale: 1.7;
+    }
+}
+[data-motion='off'] .initiative-pending::after,
+[data-motion='off'] .initiative-stat::after,
+[data-motion='off'] .initiative-tick {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .initiative-pending::after,
+    .initiative-stat::after,
+    .initiative-tick {
         animation: none;
     }
 }

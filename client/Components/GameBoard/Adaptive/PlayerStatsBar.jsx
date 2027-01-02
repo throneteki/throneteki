@@ -254,6 +254,7 @@ const PlayerStatsBar = ({
                         style={placeOf(index + 1)}
                         title={stat.name}
                         className={classNames(statClass, {
+                            'initiative-stat relative': stat.code === 'initiative',
                             '-mx-0.5': compact && !vertical && player.chessClock
                         })}
                         height={statHeight}

@@ -1184,6 +1184,7 @@ class Game extends EventEmitter {
 
         this.round = 0;
         this.initiativeResult = undefined;
+        this.initiativeTie = undefined;
 
         this.continue();
     }
@@ -1888,6 +1889,7 @@ class Game extends EventEmitter {
                 winners: this.results ? [].concat(this.results.winner ?? []) : undefined,
                 winReason: this.results?.winReason,
                 initiative: this.initiativeResult,
+                initiativeTie: this.initiativeTie,
                 gameFormat: this.gameFormat,
                 gameVariant: this.gameVariant,
                 maxPlayers: this.maxPlayers,
